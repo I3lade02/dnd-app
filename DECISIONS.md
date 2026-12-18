@@ -245,3 +245,18 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   do paměti. Předvolby drží v `user://juice.json`. Při spuštění tří oken přes `scripts/run_local.sh` mají
   hráčská okna vlastní předvolby `juice_hrac1.json` a `juice_hrac2.json` a začínají ztlumená, aby se stejný
   zásah neozval třikrát. Obojí lze změnit v horní liště mapy.
+
+## Grafika mapy (po M12)
+
+- **2026-12-18 – Textury povrchů z Meshy místo kreslení kódem.** Na výslovné přání uživatele (mění pravidlo
+  zadání „grafiku kresli kódem“ jen pro povrchy mapy). 12 textur (10 podlah, zdivo, skála) přes Meshy
+  text-to-image (`nano-banana-pro`), celkem 108 kreditů. Prompty a postup v `client/theme/tiles/PROMPTS.md`.
+  Surové výstupy v `meshy_output/` jsou mimo git (`.gitignore`) i mimo Godot (`.gdignore`, jinak by se 1024px
+  originály zabalily do exportu – web by narostl ze 3 na 18 MB). Chybí-li textura, kreslí se barva jako dřív.
+  Před zveřejněním repa ověř podmínky Meshy pro vygenerované obrázky ve svém tarifu.
+- **2026-12-18 – Jak se textury kreslí.** Textura pokrývá 4 × 4 políčka a každé políčko bere svou výseč podle
+  polohy, takže vzor plynule navazuje (`UISkin.TILE_SPAN`). Opakování rozbíjí jemné nepravidelné ztmavení
+  (šum podle id mapy, `UISkin.GRIME`). Zdi mají stín na sousední podlaze a světlou hranu; zeď na políčku
+  „rock“ je skalní stěna, jinak zdivo. Dveře jsou dřevěné křídlo osazené podle sousedních zdí (otevřené
+  vyklopené, zamčené s kováním). Šrafování obtížného terénu jen bez textury – s texturou je obtížnost
+  vidět na povrchu (a hledání cesty ji započítá). Jas textur: `UISkin.TILE_TINT`.

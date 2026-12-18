@@ -87,9 +87,14 @@ Poslední aktualizace: 2026-12-18
   Nastavení se ukládá lokálně. Vypnutí animací, vrácení akce a nový snímek stavu ukončí rozehrané efekty.
   Při obnovení spojení se doplní log a režim stolu zachová pohled hráčů. DC u žádosti o hod vidí jen DM.
 
+- **Grafika mapy (po M12).** Povrchy mapy (kámen, dlaždice, hlína, suť, voda, bláto, křoví, tráva, led, dřevo),
+  zdivo a skalní stěny mají textury vygenerované v Meshy. Zdi vrhají stín na podlahu, dveře jsou dřevěné
+  (otevřené, zamčené, svislé), opakování vzoru tlumí nepravidelné ztmavení. Platí pro souboj, průzkum,
+  režim stolu i editor map. Tokeny postav a monster jsou zatím kolečka s iniciálami (další krok).
+
 ## Jak ověřeno
 
-- `scripts/test.sh` – 196 testů, všechny procházejí. Síťové testy zahrnují souboj tří klientů a obnovení
+- `scripts/test.sh` – 196 testů, všechny procházejí (i po přidání textur mapy). Síťové testy zahrnují souboj tří klientů a obnovení
   spojení stolu přihlášeného přes účet DM. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
   kostky, rychlost, zvuky, vrácení akce a doplnění logu po výpadku.
 - Godot 4.7.2 načetl všech 110 skriptů kontrolovaných přes `tools/check_scripts.gd`.
@@ -107,6 +112,8 @@ Poslední aktualizace: 2026-12-18
   JSON režim, homebrew monstrum v encounteru a v souboji, postup na úroveň 3 s homebrew podtřídou, počitadla.
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
+- `tools/ui_tiles.gd` – snímek ukázkové mapy se všemi povrchy, zdmi a dveřmi (kontrola textur, i s `--zoom=1.9`).
+  `tools/make_tiles.gd` připraví textury ze surových obrázků (postup v `client/theme/tiles/PROMPTS.md`).
 - `tools/web_check.py` – webový export M12 v headless Chrome. Hráč se přihlásil k místnímu serveru
   a otevřel rozběhnutý souboj. Na snímku je mlha i ovládání animací a zvuku. Konzole bez chyb skriptů.
 

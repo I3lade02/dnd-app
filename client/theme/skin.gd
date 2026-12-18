@@ -54,6 +54,43 @@ static func floor_color(tile: String) -> Color:
 	return FLOOR.get(tile, FLOOR["stone"])
 
 
+# --- Textury povrchů (client/theme/tiles, vygenerované v Meshy a upravené tools/make_tiles.gd) ----------------
+# Jedna textura pokrývá TILE_SPAN × TILE_SPAN políček (každé políčko kreslí svou výseč podle polohy na mapě,
+# takže vzor plynule navazuje). Chybí-li textura, kreslí se plná barva z FLOOR jako dřív.
+const TILE_DIR := "res://client/theme/tiles/"
+const TILE_SPAN := 4
+const TILE_TINT := {
+	"stone": Color(0.82, 0.82, 0.82), "tiles": Color(0.78, 0.74, 0.68), "dirt": Color(0.85, 0.85, 0.85),
+	"rubble": Color(0.85, 0.85, 0.85), "water": Color(0.9, 0.92, 0.95), "mud": Color(0.9, 0.9, 0.9),
+	"brush": Color(0.85, 0.85, 0.85), "grass": Color(0.76, 0.78, 0.74), "ice": Color(0.74, 0.77, 0.8),
+	"wood": Color(0.85, 0.85, 0.85), "rock": Color(0.8, 0.8, 0.8), "wall": Color(0.92, 0.92, 0.92),
+}
+const WALL_SHADOW := Color(0, 0, 0, 0.5)       # stín zdi na sousední podlaze
+const WALL_RIM := Color(1, 0.95, 0.85, 0.16)    # světlá hrana horní plochy zdi
+const GRIME := 0.34                            # síla nepravidelného ztmavení (rozbíjí opakování vzoru)
+const GRID_LINE_TEX := Color(0, 0, 0, 0.24)
+
+static var _tex_cache: Dictionary = {}
+
+
+static func tile_texture(tile: String) -> Texture2D:
+	if _tex_cache.has(tile):
+		return _tex_cache[tile]
+	var path := TILE_DIR + tile + ".png"
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_tex_cache[tile] = tex
+	return tex
+
+
+static func wall_texture(tile: String) -> Texture2D:
+	# Zeď na skále = přírodní stěna jeskyně, jinak zdivo.
+	return tile_texture("rock" if tile == "rock" else "wall")
+
+
+static func tile_tint(tile: String) -> Color:
+	return TILE_TINT.get(tile, Color.WHITE)
+
+
 static func token_color(c: Dictionary) -> Color:
 	var tc := str(c.get("token_color", ""))
 	if tc != "" and tc.begins_with("#"):

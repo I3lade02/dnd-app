@@ -17,3 +17,6 @@ users.json
 
 # macOS
 .DS_Store
+
+# Surové výstupy z Meshy (zpracované textury jsou v client/theme/tiles)
+meshy_output/

@@ -51,12 +51,15 @@ var _dragging := false
 var _drag_from := Vector2.ZERO
 var _time := 0.0
 var _centered_map := ""
+var _grime: ImageTexture = null       # nepravidelné ztmavení přes mapu (rozbíjí opakování textur)
+var _grime_key := ""
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_CLICK
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # textury povrchů se při oddálení nemihotají
 	resized.connect(func():
 		if _centered_map == "" and not view().is_empty():
 			sync_from_state())
@@ -421,6 +424,7 @@ func _draw() -> void:
 	var x1 := clampi(c1.x + 2, 0, w)
 	var y0 := clampi(c0.y - 1, 0, h)
 	var y1 := clampi(c1.y + 2, 0, h)
+	var textured := false
 	for y in range(y0, y1):
 		for x in range(x0, x1):
 			var i := y * w + x
@@ -429,46 +433,69 @@ func _draw() -> void:
 			if unknown:
 				draw_rect(r, UISkin.FLOOR["unknown"])
 				continue
-			var tile := "stone"
-			if y < floor_l.size() and x < floor_l[y].size():
-				tile = str(floor_l[y][x])
+			var tile := _tile_at(floor_l, x, y)
 			if walls.size() > i and int(walls[i]) == 1 and tile != "unknown":
-				draw_rect(r, UISkin.WALL)
-				draw_rect(r.grow(-cz * 0.08), UISkin.WALL_EDGE.darkened(0.25), false, maxf(1.0, cz * 0.03))
+				var wt := UISkin.wall_texture(tile)
+				if wt != null:
+					_draw_tiled(wt, r, x, y, UISkin.tile_tint("rock" if tile == "rock" else "wall"))
+					textured = true
+				else:
+					draw_rect(r, UISkin.WALL)
+					draw_rect(r.grow(-cz * 0.08), UISkin.WALL_EDGE.darkened(0.25), false, maxf(1.0, cz * 0.03))
 				continue
-			var col := UISkin.floor_color(tile)
-			if (x + y) % 2 == 0:
-				col = col.lightened(0.04)
-			draw_rect(r, col)
+			var tex := UISkin.tile_texture(tile)
+			if tex != null:
+				_draw_tiled(tex, r, x, y, UISkin.tile_tint(tile))
+				textured = true
+			else:
+				var col := UISkin.floor_color(tile)
+				if (x + y) % 2 == 0:
+					col = col.lightened(0.04)
+				draw_rect(r, col)
 			if tile == "water":
+				# Jemné vlnky přes texturu – voda „žije“.
 				for k in 2:
 					var yy := r.position.y + r.size.y * (0.35 + k * 0.3) + sin(_time * 2.0 + x + k) * 2.0
-					draw_line(Vector2(r.position.x + cz * 0.15, yy), Vector2(r.position.x + cz * 0.85, yy), Color(0.6, 0.8, 1.0, 0.35), maxf(1.0, cz * 0.03))
-			elif tile == "rubble" or (diff.size() > i and int(diff[i]) == 1):
+					draw_line(Vector2(r.position.x + cz * 0.15, yy), Vector2(r.position.x + cz * 0.85, yy),
+						Color(0.7, 0.88, 1.0, 0.16 if tex != null else 0.35), maxf(1.0, cz * 0.03))
+			elif tex == null and (tile == "rubble" or (diff.size() > i and int(diff[i]) == 1)):
+				# Šrafování obtížného terénu jen bez textury – s texturou je obtížnost vidět na povrchu.
 				var step := cz / 4.0
 				for k in 4:
 					var a := r.position + Vector2(k * step, 0)
 					draw_line(a, a + Vector2(step, step * 1.0), Color(0.2, 0.13, 0.07, 0.55), maxf(1.0, cz * 0.03))
 				draw_circle(r.position + Vector2(cz * 0.3, cz * 0.65), cz * 0.07, Color(0.3, 0.24, 0.18))
 				draw_circle(r.position + Vector2(cz * 0.7, cz * 0.4), cz * 0.05, Color(0.3, 0.24, 0.18))
+	if textured:
+		_draw_grime(w, h, cz, str(view().get("map_id", m.get("id", ""))))
+		_draw_wall_edges(walls, fog_mask, w, h, x0, x1, y0, y1, cz)
 	# Mřížka
+	var gl := UISkin.GRID_LINE_TEX if textured else UISkin.GRID_LINE
 	for x in range(x0, x1 + 1):
-		draw_line(world_to_screen(Vector2(x * CELL, y0 * CELL)), world_to_screen(Vector2(x * CELL, y1 * CELL)), UISkin.GRID_LINE, 1.0)
+		draw_line(world_to_screen(Vector2(x * CELL, y0 * CELL)), world_to_screen(Vector2(x * CELL, y1 * CELL)), gl, 1.0)
 	for y in range(y0, y1 + 1):
-		draw_line(world_to_screen(Vector2(x0 * CELL, y * CELL)), world_to_screen(Vector2(x1 * CELL, y * CELL)), UISkin.GRID_LINE, 1.0)
+		draw_line(world_to_screen(Vector2(x0 * CELL, y * CELL)), world_to_screen(Vector2(x1 * CELL, y * CELL)), gl, 1.0)
 	# Dveře
 	for did in g.get("doors", {}):
 		var d: Dictionary = g["doors"][did]
 		var dc: Array = d.get("cell", [0, 0])
 		var r2 := Rect2(world_to_screen(Vector2(dc[0], dc[1]) * CELL), Vector2(cz, cz))
 		var opened := bool(d.get("open", false))
-		if opened:
-			draw_rect(r2.grow(-cz * 0.1), UISkin.DOOR, false, maxf(2.0, cz * 0.06))
+		var wood := UISkin.tile_texture("wood")
+		if wood == null:
+			if opened:
+				draw_rect(r2.grow(-cz * 0.1), UISkin.DOOR, false, maxf(2.0, cz * 0.06))
+			else:
+				draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR)
+				draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR.darkened(0.4), false, 2.0)
+				if bool(d.get("locked", false)):
+					draw_circle(r2.get_center(), cz * 0.1, Color(0.85, 0.75, 0.3))
 		else:
-			draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR)
-			draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR.darkened(0.4), false, 2.0)
-			if bool(d.get("locked", false)):
-				draw_circle(r2.get_center(), cz * 0.1, Color(0.85, 0.75, 0.3))
+			# Zdi vlevo/vpravo = dveře leží vodorovně přes průchod, jinak svisle.
+			var dx := int(dc[0])
+			var dy := int(dc[1])
+			var across := _wall_at(walls, fog_mask, w, h, dx - 1, dy) == 1 or _wall_at(walls, fog_mask, w, h, dx + 1, dy) == 1
+			_draw_door(r2, cz, wood, across, opened, bool(d.get("locked", false)))
 		if bool(d.get("secret", false)) and _dm():
 			_dashed_rect(r2.grow(-cz * 0.05), Color(0.9, 0.9, 0.5, 0.9))
 	# Dekorace (neblokují pohyb)
@@ -550,6 +577,104 @@ func _draw() -> void:
 		extra_draw.call(self)
 	if dm_mode_text != "":
 		_text(Vector2(12, size.y - 16), dm_mode_text, 16, UISkin.ACCENT, true)
+
+
+func _tile_at(floor_l: Array, x: int, y: int) -> String:
+	if y < floor_l.size() and x < floor_l[y].size():
+		return str(floor_l[y][x])
+	return "stone"
+
+
+func _draw_tiled(tex: Texture2D, r: Rect2, x: int, y: int, tint: Color) -> void:
+	# Políčko kreslí výseč textury podle své polohy – sousední políčka na sebe plynule navazují.
+	var span := UISkin.TILE_SPAN
+	var px := tex.get_width() / float(span)
+	draw_texture_rect_region(tex, r, Rect2((x % span) * px, (y % span) * px, px, px), tint)
+
+
+func _draw_door(r: Rect2, cz: float, wood: Texture2D, across: bool, opened: bool, locked: bool) -> void:
+	# Dřevěné křídlo osazené ve zdi (s kováním); otevřené je vyklopené o 90° podél pantu.
+	var thick := cz * 0.24
+	var length := cz * 1.02
+	var c := r.get_center()
+	var rot := 0.0 if across else PI / 2.0
+	if opened:
+		# Pant v levém/horním rohu průchodu, křídlo kolmo do místnosti.
+		c = r.position + (Vector2(thick * 0.5, cz * 0.5) if across else Vector2(cz * 0.5, thick * 0.5))
+		rot += PI / 2.0
+		length = cz * 0.92
+	draw_set_transform(c, rot, Vector2.ONE)
+	var slab := Rect2(Vector2(-length / 2.0, -thick / 2.0), Vector2(length, thick))
+	draw_rect(Rect2(slab.position + Vector2(2, 3), slab.size), Color(0, 0, 0, 0.45))
+	var tw := float(wood.get_width())
+	draw_texture_rect_region(wood, slab, Rect2(0, 0, tw * 0.5, tw * 0.5 * thick / length), Color(0.95, 0.85, 0.75))
+	draw_rect(slab, Color(0.16, 0.09, 0.04), false, maxf(1.5, cz * 0.03))
+	var band := Color(0.12, 0.12, 0.13, 0.9)
+	for f in [0.22, 0.78]:
+		var bx: float = slab.position.x + length * float(f)
+		draw_line(Vector2(bx, slab.position.y), Vector2(bx, slab.end.y), band, maxf(2.0, cz * 0.05))
+	if locked and not opened:
+		draw_circle(Vector2.ZERO, cz * 0.085, Color(0.2, 0.17, 0.1))
+		draw_circle(Vector2.ZERO, cz * 0.065, Color(0.86, 0.72, 0.3))
+		draw_rect(Rect2(Vector2(-cz * 0.012, -cz * 0.01), Vector2(cz * 0.024, cz * 0.045)), Color(0.15, 0.12, 0.08))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _wall_at(walls: Array, fog_mask: Array, w: int, h: int, x: int, y: int) -> int:
+	# 1 = zeď, 0 = známá podlaha, -1 = mimo mapu nebo neznámé (mlha hráče).
+	if x < 0 or y < 0 or x >= w or y >= h:
+		return -1
+	var i := y * w + x
+	if fog_mask.size() > i and int(fog_mask[i]) == 0:
+		return -1
+	return 1 if walls.size() > i and int(walls[i]) == 1 else 0
+
+
+func _draw_wall_edges(walls: Array, fog_mask: Array, w: int, h: int, x0: int, x1: int, y0: int, y1: int, cz: float) -> void:
+	# Zdi dostanou „výšku“: stín padající na sousední podlahu a světlou hranu horní plochy.
+	var depth := cz * 0.3
+	var clear := Color(UISkin.WALL_SHADOW, 0.0)
+	# Pro každý směr (nahoru, vpravo, dolů, vlevo): soused a rohy sdílené hrany v jednotkách políčka.
+	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	var edge_a := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
+	var edge_b := [Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			if _wall_at(walls, fog_mask, w, h, x, y) != 0:
+				continue
+			var o := world_to_screen(Vector2(x, y) * CELL)
+			for k in 4:
+				var d: Vector2i = dirs[k]
+				if _wall_at(walls, fog_mask, w, h, x + d.x, y + d.y) != 1:
+					continue
+				var a: Vector2 = o + edge_a[k] * cz
+				var b: Vector2 = o + edge_b[k] * cz
+				var inward := Vector2(-d.x, -d.y) * depth
+				draw_polygon(PackedVector2Array([a, b, b + inward, a + inward]),
+					PackedColorArray([UISkin.WALL_SHADOW, UISkin.WALL_SHADOW, clear, clear]))
+				# Hrana zdi: tmavá linka na rozhraní a světlý okraj na horní ploše zdi.
+				draw_line(a, b, Color(0, 0, 0, 0.55), maxf(1.5, cz * 0.035))
+				var lip := Vector2(d.x, d.y) * maxf(1.5, cz * 0.035)
+				draw_line(a + lip, b + lip, UISkin.WALL_RIM, maxf(1.0, cz * 0.03))
+
+
+func _draw_grime(w: int, h: int, cz: float, map_id: String) -> void:
+	# Nepravidelné ztmavení (šum) přes celou mapu, plynule rozmazané – textury se pak neopakují tak nápadně.
+	var key := "%s:%d:%d" % [map_id, w, h]
+	if key != _grime_key or _grime == null:
+		_grime_key = key
+		var px := 4
+		var img := Image.create(w * px, h * px, false, Image.FORMAT_RGBA8)
+		var noise := FastNoiseLite.new()
+		noise.seed = abs(hash(map_id)) % 100000
+		noise.frequency = 0.045
+		noise.fractal_octaves = 3
+		for yy in h * px:
+			for xx in w * px:
+				var n := (noise.get_noise_2d(xx, yy) + 1.0) * 0.5
+				img.set_pixel(xx, yy, Color(0, 0, 0, clampf(pow(n, 1.6) * UISkin.GRIME * 1.6, 0.0, UISkin.GRIME)))
+		_grime = ImageTexture.create_from_image(img)
+	draw_texture_rect(_grime, Rect2(world_to_screen(Vector2.ZERO), Vector2(w, h) * cz), false)
 
 
 func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
