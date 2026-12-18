@@ -41,21 +41,31 @@ Poslední aktualizace: 2026-12-18
   webový klient v prohlížeči (headless Chrome) – přihlášení, kampaň i živý souboj přes `ws://…:9080`.
   **Neověřeno (nesmělo se):** build Docker image, nginx v kontejneru, nasazení na k3s.
 
+- **M8 – Průzkum**: režim průzkumu (DM: Mapy » „Průzkum zde“) s volným pohybem tokenů, náhledem cesty,
+  dveřmi, zámkem pohybu hráčů, štětcem mlhy (1 / 3×3 / 5×5), odkrýváním oblastí, panelem oblasti (text
+  k přečtení „Poslat hráčům“, poznámka DM), NPC tokeny (i skryté) a generátorem rychlých NPC z tabulek;
+  handouty všem / jednomu hráči (okno u hráče, seznam ve Wiki); žádost o hod; souboj spuštěný z průzkumu
+  zachová pozice a po souboji se do průzkumu vrátí. **Editor map** (Mapy » Upravit / + Nová mapa): podlaha
+  (10 druhů dlaždic), zdi, guma, obdélník, dveře (zavřené / zamčené / skryté / otevřené), pasti s poznámkou,
+  dekorace, oblasti s textem a poznámkou, spawn body, velikost, mlha, undo/redo (Ctrl+Z / Ctrl+Y),
+  export/import JSON. **Režim stolu** (`?view=table`, `--view=table`, `run_local.sh --table`).
+
 ## Jak ověřeno
 
 - `scripts/test.sh` – 150 testů (jednotkové + integrační síťový souboj), všechny procházejí.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
+- `tools/ui_explore.gd` – UI test s okny pro M8: průzkum, mlha, NPC, handout, souboj z průzkumu, editor map,
+  režim stolu (screenshoty).
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
 
-## Rozpracováno / zbývá (M8+)
+## Rozpracováno / zbývá (M9+)
 
-- Editor map (štětec po vrstvách, dveře, pasti, oblasti) – zatím jen demo mapa a ukládání map přes `dm.save_map`.
 - Encounter builder v UI (filtr CR, rozmístění) – zatím encountery z dat + přidání monstra za běhu souboje.
-- Homebrew editor, deník party / recapy, plánovač sezení, nástěnka, downtime, mapa světa, režim stolu (`?view=table`),
-  průzkum mimo souboj (volný pohyb tokenů), handouty, generátor NPC v UI (tabulky jmen už jsou v datech).
+- Homebrew editor, deník party / recapy, plánovač sezení, nástěnka, downtime, mapa světa.
+- Handouty s obrázkem (spec: „později“).
 - Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení), level up.
 
 ## Známé chyby a omezení
@@ -73,6 +83,7 @@ Poslední aktualizace: 2026-12-18
 - **Prohlížeč:** `scripts/export_web.sh`, server (`scripts/run_server.sh`, nebo `run_local.sh`), `scripts/serve_web.sh`
   → <http://localhost:8060> (v síti `http://<IP Macu>:8060`). Proti `--dev` serveru jde rychlé přihlášení
   `http://localhost:8060/?dev=hrac1`.
+- **Režim stolu (TV):** `scripts/run_local.sh --table` nebo v prohlížeči `http://localhost:8060/?dev=dm&view=table`.
 - **Jedno okno bez serveru:** spusť klienta (`"$GODOT" --path .`) → „Hrát lokálně bez serveru“ (DM ovládá vše).
 - **Ovládání mapy:** pravé tlačítko táhnout / WASD / šipky = posun, kolečko = zoom; klik na pole = náhled cesty,
   druhý klik = pohyb; Esc nebo pravý klik = zrušit výběr cíle.

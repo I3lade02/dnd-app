@@ -64,6 +64,10 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_prefs(conn_id, camp, uid, p, rid)
 		Protocol.ROLL_REQUEST_ANSWER:
 			_roll_request_answer(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.EXPLORE_MOVE:
+			_explore_move(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.EXPLORE_DOOR:
+			_explore_door(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAT_SEND:
 			var text := str(p.get("text", "")).strip_edges().left(500)
 			if text == "":
@@ -211,6 +215,61 @@ func roll_request_result(camp: Campaign, req: Dictionary, physical: int, g: Stri
 		"kind": kind, "key": key, "label": req.get("label", ""), "results": results, "kept": kept, "bonus": bonus, "total": total,
 		"dc": int(req.get("dc", 10)), "success": total >= int(req.get("dc", 10)), "physical": physical > 0},
 		("dm+player:" + owner) if owner != "" else "dm", g)
+
+
+func _explore_move(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	var tid := str(p.get("token_id", ""))
+	var why := Exploration.can_move(camp.state, tid, uid, is_dm)
+	if why == "" and camp.combat.is_active():
+		why = "Probíhá souboj."
+	if why != "":
+		_err(conn_id, "cannot_move", why, rid)
+		return
+	var to_a: Array = p.get("to", [0, 0])
+	var to := Vector2i(int(to_a[0]), int(to_a[1]))
+	var res := Exploration.find_path(camp.state, tid, to, not is_dm)
+	if not res["ok"]:
+		_err(conn_id, "cannot_move", res["reason"], rid)
+		return
+	if res["path"].is_empty():
+		_ok(conn_id, rid)
+		return
+	var tok: Dictionary = camp.state["explore"]["tokens"][tid]
+	var vis := "dm" if bool(tok.get("hidden", false)) else "all"
+	_commit(camp, [camp.emit(Exploration.TOKEN_MOVED, {"token_id": tid, "name": tok.get("name", ""), "from": tok.get("pos", [0, 0]).duplicate(),
+		"to": [to.x, to.y], "path": res["path"]}, vis)])
+	_ok(conn_id, rid)
+
+
+func _explore_door(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	if not Exploration.is_active(camp.state) or camp.combat.is_active():
+		_err(conn_id, "no_explore", "Neprobíhá průzkum.", rid)
+		return
+	var did := str(p.get("door_id", ""))
+	var mid := str(camp.state["explore"]["map_id"])
+	var m: Dictionary = camp.state["maps"].get(mid, {}).duplicate(true)
+	var door: Dictionary = {}
+	for o in m.get("layers", {}).get("objects", []):
+		if o.get("id", "") == did and o.get("kind", "") == "door":
+			door = o
+	if door.is_empty():
+		_err(conn_id, "bad_door", "Neznámé dveře.", rid)
+		return
+	if not is_dm:
+		if bool(door.get("secret", false)) and str(door.get("state", "closed")) != "open":
+			_err(conn_id, "bad_door", "Neznámé dveře.", rid)
+			return
+		if not Exploration.door_adjacent(camp.state, did, uid):
+			_err(conn_id, "too_far", "Musíš stát u dveří.", rid)
+			return
+		if bool(door.get("locked", false)):
+			_err(conn_id, "locked", "Dveře jsou zamčené.", rid)
+			return
+	door["state"] = "open" if bool(p.get("open", true)) else "closed"
+	var g := camp.next_group()
+	_commit(camp, [camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm", g),
+		camp.emit(Campaign.DOOR_TOGGLED, {"door_id": did, "open": door["state"] == "open", "by": camp.state["members"].get(uid, {}).get("name", "")}, "all", g)])
+	_ok(conn_id, rid)
 
 
 func _set_pending(camp: Campaign, pending) -> void:
@@ -487,7 +546,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				if p.has("locked"):
 					dd["locked"] = bool(p["locked"])
 				evs.append(camp.emit(EventTypes.DOOR_CHANGED, dd, "all", g))
-			var mid := str(p.get("map_id", cs.data.get("map_id", "")))
+			var mid := str(p.get("map_id", cs.data.get("map_id", "") if in_combat else camp.state.get("explore", {}).get("map_id", "")))
 			var m: Dictionary = camp.state["maps"].get(mid, {}).duplicate(true)
 			if not m.is_empty():
 				for o in m.get("layers", {}).get("objects", []):
@@ -528,6 +587,58 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				# Volná postava (ovládá DM) – hodí se hned digitálně.
 				_commit(camp, evs)
 				evs = [roll_request_result(camp, req, -1, g)]
+		"explore_start":
+			var emid := str(p.get("map_id", ""))
+			if not camp.state["maps"].has(emid):
+				_err(conn_id, "bad_map", "Neznámá mapa.", rid)
+				return
+			var toks := Exploration.start_tokens(camp.state, emid, p.get("character_ids", []))
+			evs.append(camp.emit(Exploration.STARTED, {"map_id": emid, "map_name": camp.state["maps"][emid].get("name", ""),
+				"tokens": toks}, "all", g))
+		"explore_end":
+			if not Exploration.is_active(camp.state):
+				_err(conn_id, "no_explore", "Neprobíhá průzkum.", rid)
+				return
+			evs.append(camp.emit(Exploration.ENDED, {}, "all", g))
+		"explore_token":
+			if not Exploration.is_active(camp.state):
+				_err(conn_id, "no_explore", "Neprobíhá průzkum.", rid)
+				return
+			var etoks: Dictionary = camp.state["explore"]["tokens"]
+			var tid := str(p.get("token_id", ""))
+			var tok: Dictionary
+			if tid != "" and etoks.has(tid):
+				tok = etoks[tid].duplicate(true)
+				for k in ["name", "token_color", "side"]:
+					if p.has(k):
+						tok[k] = str(p[k]).left(40)
+				if p.has("hidden"):
+					tok["hidden"] = bool(p["hidden"])
+				if p.has("cell"):
+					tok["pos"] = [int(p["cell"][0]), int(p["cell"][1])]
+			else:
+				var ec: Array = p.get("cell", [0, 0])
+				tok = Exploration.npc_token("npc_%d" % (camp.seq + 1), str(p.get("name", "NPC")), str(p.get("token_color", "")),
+					Vector2i(int(ec[0]), int(ec[1])), bool(p.get("hidden", false)), str(p.get("side", "neutral")))
+			evs.append(camp.emit(Exploration.TOKEN_SET, {"token": tok}, "dm" if bool(tok.get("hidden", false)) else "all", g))
+		"explore_remove":
+			if not camp.state.get("explore", {}).get("tokens", {}).has(str(p.get("token_id", ""))):
+				_err(conn_id, "bad_token", "Neznámý token.", rid)
+				return
+			evs.append(camp.emit(Exploration.TOKEN_REMOVED, {"token_id": str(p["token_id"])}, "all", g))
+		"send_handout":
+			var htext := str(p.get("text", "")).strip_edges().left(4000)
+			if htext == "":
+				_err(conn_id, "empty", "Handout je prázdný.", rid)
+				return
+			var hto := str(p.get("to", ""))
+			if hto != "" and not camp.is_member(hto):
+				_err(conn_id, "bad_user", "Neznámý hráč.", rid)
+				return
+			var ho := {"id": "ho_%d" % (camp.seq + 1), "title": str(p.get("title", "")).strip_edges().left(80), "text": htext,
+				"to": hto, "kind": "read_aloud" if str(p.get("kind", "")) == "read_aloud" else "handout",
+				"ts": int(Time.get_unix_time_from_system())}
+			evs.append(camp.emit(Exploration.HANDOUT_SENT, {"handout": ho}, "all" if hto == "" else "dm+player:" + hto, g))
 		"save_wiki":
 			var wo: Dictionary = p.get("obj", {})
 			if str(wo.get("id", "")) == "":
@@ -596,7 +707,15 @@ func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
 		var pcid := "pc_" + str(chid)
 		var cr2 := CharacterBuilder.to_creature(ch2, db, pcid)
 		cr2["token_color"] = str(ch2.get("token_color", ""))
-		var pos := _free_cell(tg, cells, taken)
+		var pos := Vector2i(-1, -1)
+		var ex: Dictionary = camp.state.get("explore", {})
+		if str(ex.get("map_id", "")) == map_id and ex.get("tokens", {}).has(pcid):
+			var ep: Array = ex["tokens"][pcid].get("pos", [0, 0])
+			var epv := Vector2i(int(ep[0]), int(ep[1]))
+			if not taken.has(epv) and tg.in_bounds(epv) and not tg.is_wall(epv):
+				pos = epv
+		if pos.x < 0:
+			pos = _free_cell(tg, cells, taken)
 		cr2["pos"] = [pos.x, pos.y]
 		taken[pos] = true
 		creatures[pcid] = cr2
@@ -698,6 +817,16 @@ func end_combat(camp: Campaign, g: String) -> Array:
 	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "rounds": cs.data.get("round", 0),
 		"participants": synced.keys()}, "all", g))
 	evs.append(camp.emit(Campaign.CHARACTERS_SYNCED, {"characters": synced}, "all", g))
+	# Průzkum na téže mapě pokračuje: postavy zůstanou tam, kde souboj skončil.
+	var ex: Dictionary = camp.state.get("explore", {})
+	if str(ex.get("map_id", "")) != "" and str(ex.get("map_id", "")) == str(cs.data.get("map_id", "")):
+		var posd := {}
+		for c2 in cs.creatures():
+			var tid := str(c2.get("id", ""))
+			if ex.get("tokens", {}).has(tid):
+				posd[tid] = c2.get("pos", [0, 0]).duplicate()
+		if posd.size() > 0:
+			evs.append(camp.emit(Exploration.POSITIONS, {"positions": posd}, "all", g))
 	_set_pending(camp, null)
 	return evs
 

@@ -112,6 +112,9 @@ static func validate_map(m: Dictionary) -> Array:
 	_req(errs, "map", m, ["id", "name", "width", "height", "layers"])
 	var w := int(m.get("width", 0))
 	var h := int(m.get("height", 0))
+	if w < 1 or h < 1 or w > 120 or h > 120:
+		errs.append("map/%s: velikost musí být 1–120 × 1–120" % m.get("id"))
+		return errs
 	var layers: Dictionary = m.get("layers", {})
 	for ln in ["floor", "walls"]:
 		var l: Array = layers.get(ln, [])
@@ -125,6 +128,17 @@ static func validate_map(m: Dictionary) -> Array:
 		var c: Array = o.get("cell", [])
 		if c.size() != 2 or int(c[0]) < 0 or int(c[1]) < 0 or int(c[0]) >= w or int(c[1]) >= h:
 			errs.append("map/%s: objekt %s mimo mapu" % [m.get("id"), o.get("id")])
+	var seen := {}
+	for o2 in layers.get("objects", []):
+		var oid := str(o2.get("id", ""))
+		if oid == "" or seen.has(oid):
+			errs.append("map/%s: objekt bez id nebo duplicitní id %s" % [m.get("id"), oid])
+		seen[oid] = true
+	for a in m.get("areas", []):
+		for c2 in a.get("cells", []):
+			if not (c2 is Array) or c2.size() != 2 or int(c2[0]) < 0 or int(c2[1]) < 0 or int(c2[0]) >= w or int(c2[1]) >= h:
+				errs.append("map/%s: oblast %s má pole mimo mapu" % [m.get("id"), a.get("id")])
+				break
 	return errs
 
 

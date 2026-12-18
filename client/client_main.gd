@@ -26,6 +26,8 @@ var user: Dictionary = {}
 var prefs: Dictionary = {}
 var stay_in_lobby := false
 var _was_in_combat := false
+var _was_exploring := false
+var table_mode := false
 var _status_text := ""
 var _roll_panel: Control = null
 
@@ -67,6 +69,11 @@ func _ready() -> void:
 			args["dev-user"] = q["dev"]
 		if q.has("campaign"):
 			args["campaign"] = q["campaign"]
+		if q.has("view"):
+			args["view"] = q["view"]
+	table_mode = str(args.get("view", "")) == "table"
+	if table_mode:
+		DisplayServer.window_set_title("Tabletop – stůl")
 	if args.has("dev-user"):
 		dev_user = str(args["dev-user"])
 		auto_open = str(args.get("campaign", "demo"))
@@ -225,7 +232,7 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 				if auto_open != "":
 					var cid := auto_open
 					auto_open = ""
-					conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0})
+					conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0, "view": "table" if table_mode else ""})
 				else:
 					_show_list()
 				conn.request(Protocol.CAMPAIGN_LIST)
@@ -233,7 +240,11 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 			if p.has("campaign_id") and screen is CampaignListScreen:
 				open_campaign(str(p["campaign_id"]))
 	cs.handle(t, p)
-	if t == Protocol.EVENTS and not (screen is CombatScreen):
+	if t == Protocol.EVENTS and not table_mode:
+		for e in p.get("events", []):
+			if e.get("type", "") == Exploration.HANDOUT_SENT and not cs.is_dm() and not bool(p.get("catch_up", false)):
+				HandoutView.show_handout(ui, e.get("data", {}).get("handout", {}))
+	if t == Protocol.EVENTS and not (screen is CombatScreen) and not (screen is ExploreScreen):
 		for e in p.get("events", []):
 			if e.get("type", "") == Campaign.ROLL_REQUEST_RESULT:
 				var d: Dictionary = e.get("data", {})
@@ -241,7 +252,7 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 				if d.has("success"):
 					msg += " – " + ("úspěch" if bool(d["success"]) else "neúspěch")
 				show_toast(msg)
-	if t == Protocol.CAMPAIGN_SNAPSHOT and not (screen_kind in ["campaign", "combat", "creator"]):
+	if t == Protocol.CAMPAIGN_SNAPSHOT and not (screen_kind in ["campaign", "combat", "creator", "explore", "table"]):
 		_show_campaign_or_combat()
 
 
@@ -263,14 +274,37 @@ func _on_server_error(code: String, message: String) -> void:
 func _on_state_changed() -> void:
 	_update_roll_request()
 	var inc := cs.in_combat()
-	if inc and not _was_in_combat:
+	var exp := cs.exploring()
+	if (inc and not _was_in_combat) or (exp and not _was_exploring):
 		stay_in_lobby = false
+	var combat_ended := _was_in_combat and not inc
 	_was_in_combat = inc
-	if screen_kind == "campaign" and inc and not stay_in_lobby:
-		_show_combat()
-	elif screen_kind == "combat" and not inc:
+	_was_exploring = exp
+	if table_mode:
+		if screen_kind in ["campaign", "combat", "explore"]:
+			_show_table()
+		return
+	if not (screen_kind in ["campaign", "combat", "explore"]):
+		return
+	var want := _wanted_screen()
+	if want == screen_kind:
+		return
+	if combat_ended:
 		show_toast("Souboj skončil.")
-		_show_campaign()
+	match want:
+		"combat": _show_combat()
+		"explore": _show_explore()
+		_: _show_campaign()
+
+
+func _wanted_screen() -> String:
+	if stay_in_lobby:
+		return "campaign"
+	if cs.in_combat():
+		return "combat"
+	if cs.exploring():
+		return "explore"
+	return "campaign"
 
 
 func _update_roll_request() -> void:
@@ -355,7 +389,7 @@ func open_campaign(cid: String) -> void:
 	cs.reset_campaign()
 	if conn is NetClient:
 		(conn as NetClient).last_seq = 0
-	conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0})
+	conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0, "view": "table" if table_mode else ""})
 
 
 func _logout() -> void:
@@ -371,10 +405,33 @@ func _logout() -> void:
 
 
 func _show_campaign_or_combat() -> void:
-	if cs.in_combat() and not stay_in_lobby:
-		_show_combat()
-	else:
-		_show_campaign()
+	if table_mode:
+		_show_table()
+		return
+	match _wanted_screen():
+		"combat": _show_combat()
+		"explore": _show_explore()
+		_: _show_campaign()
+
+
+func _show_explore() -> void:
+	var s := ExploreScreen.new()
+	s.setup(cs)
+	s.send.connect(send)
+	s.leave.connect(func():
+		stay_in_lobby = true
+		_show_campaign())
+	_set_screen(s, "explore")
+
+
+func _show_table() -> void:
+	var s := TableScreen.new()
+	s.setup(cs)
+	s.back.connect(func():
+		conn.request(Protocol.CAMPAIGN_CLOSE, {})
+		cs.reset_campaign()
+		_show_list())
+	_set_screen(s, "table")
 
 
 func _show_campaign() -> void:
@@ -387,11 +444,25 @@ func _show_campaign() -> void:
 		_show_list())
 	s.to_combat.connect(func():
 		stay_in_lobby = false
-		_show_combat())
+		_show_campaign_or_combat())
 	s.new_character.connect(_show_creator)
 	s.show_sheet.connect(_show_sheet)
 	s.set_prefs.connect(func(pp): send(Protocol.PREFS_SET, pp))
+	s.edit_map.connect(_show_editor)
 	_set_screen(s, "campaign")
+
+
+func _show_editor(map_id: String) -> void:
+	var s := MapEditor.new()
+	s.setup(cs, map_id)
+	s.save_map.connect(func(m):
+		conn.request("dm.save_map", {"map": m}, func(t, p):
+			if t == Protocol.OK:
+				show_toast("Mapa uložena.")
+			else:
+				show_toast(str(p.get("message", "Chyba")), true)))
+	s.close.connect(_show_campaign)
+	_set_screen(s, "editor")
 
 
 func _show_combat() -> void:

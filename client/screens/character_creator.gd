@@ -16,14 +16,12 @@ var _summary: VBoxContainer
 var _name: LineEdit
 var _desc: TextEdit
 var _color: ColorPickerButton
-var _names: Dictionary = {}
 var _bonus_mode := "21"
 
 
 func setup(state: ClientState, content: ContentDB) -> void:
 	cs = state
 	db = content
-	_names = JsonUtil.load_file("res://data/tables/names.json") if FileAccess.file_exists("res://data/tables/names.json") else {}
 	ch = {"name": "", "species": "human", "class": "fighter", "background": "soldier", "level": 1,
 		"ability_method": "standard_array", "base_abilities": {"str": 15, "dex": 13, "con": 14, "int": 8, "wis": 12, "cha": 10},
 		"background_bonus": {}, "skills": [], "size": "medium"}
@@ -100,10 +98,10 @@ func _build() -> void:
 
 
 func _random_name() -> void:
-	var first: Array = _names.get("first_m", []) + _names.get("first_f", [])
-	if first.is_empty():
+	var n := NpcGen.first_name()
+	if n == "":
 		return
-	_name.text = str(first[randi() % first.size()])
+	_name.text = n
 	ch["name"] = _name.text
 	_rebuild_summary()
 

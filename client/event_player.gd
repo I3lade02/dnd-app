@@ -17,6 +17,10 @@ var _busy := false
 func enqueue(evs: Array) -> void:
 	for e in evs:
 		var t: String = e.get("type", "")
+		if t == Exploration.TOKEN_MOVED:
+			# Pohyb při průzkumu = stejná animace jako „moved“ v souboji.
+			e = {"type": "moved", "data": {"creature_id": str(e.get("data", {}).get("token_id", "")), "path": e.get("data", {}).get("path", [])}}
+			t = "moved"
 		if t == "moved" or t == "forced_movement":
 			var cid := str(e.get("data", {}).get("creature_id", ""))
 			grid.animating[cid] = int(grid.animating.get(cid, 0)) + 1
@@ -55,7 +59,7 @@ func _done_moving(cid: String) -> void:
 	var n := int(grid.animating.get(cid, 0)) - 1
 	if n <= 0:
 		grid.animating.erase(cid)
-		var c := cs.creature(cid)
+		var c := grid._cr(cid)
 		if not c.is_empty():
 			var p: Array = c.get("pos", [0, 0])
 			grid.vis_pos[cid] = Vector2(p[0], p[1])

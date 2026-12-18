@@ -249,6 +249,12 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 			r2.erase("dc")
 			rr[rid] = r2
 	out["roll_requests"] = rr
+	var hos := {}
+	for hid in s.get("handouts", {}):
+		var ho: Dictionary = s["handouts"][hid]
+		if str(ho.get("to", "")) == "" or str(ho.get("to", "")) == user_id:
+			hos[hid] = ho.duplicate(true)
+	out["handouts"] = hos
 	return out
 
 
@@ -268,6 +274,8 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 		return ev
 	var t: String = ev.get("type", "")
 	var d: Dictionary = ev.get("data", {})
+	if Exploration.EVENT_TYPES.has(t):
+		return Exploration.filter_event(ev, user_id, s)
 	var out: Dictionary = ev.duplicate(true)
 	var od: Dictionary = out["data"]
 	var creatures: Dictionary = cd.get("creatures", {})

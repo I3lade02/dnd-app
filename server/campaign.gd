@@ -29,6 +29,7 @@ const PREFS_SET := "prefs_set"
 const CAMPAIGN_SETTING := "campaign_setting_changed"
 const FOG_CHANGED := "fog_changed"
 const MAP_SAVED := "map_saved"
+const DOOR_TOGGLED := "door_toggled"           # jen pro log (stav dveří je v mapě)
 const ENCOUNTER_SAVED := "encounter_saved"
 const WIKI_SAVED := "wiki_saved"
 const CHAT_MESSAGE := "chat_message"
@@ -65,7 +66,7 @@ static func empty_state(campaign_id: String, name: String, dm_id: String, dm_nam
 		"settings": {"reaction_timeout": 30, "monster_rolls_public": false, "knockout_monsters": false,
 			"lock_player_movement": false, "publish_dc_results": true},
 		"characters": {}, "maps": {}, "encounters": {}, "wiki": {}, "prefs": {}, "fog": {},
-		"homebrew": {}, "roll_requests": {},
+		"homebrew": {}, "roll_requests": {}, "handouts": {}, "explore": {"map_id": "", "tokens": {}},
 	}
 
 
@@ -150,6 +151,9 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 			s["encounters"][d["encounter"]["id"]] = d["encounter"].duplicate(true)
 		WIKI_SAVED:
 			s["wiki"][d["obj"]["id"]] = d["obj"].duplicate(true)
+		Exploration.STARTED, Exploration.ENDED, Exploration.TOKEN_MOVED, Exploration.TOKEN_SET, Exploration.TOKEN_REMOVED, \
+				Exploration.POSITIONS, Exploration.HANDOUT_SENT:
+			Exploration.apply(s, str(ev.get("type", "")), d)
 		ROLL_REQUESTED:
 			if not s.has("roll_requests"):
 				s["roll_requests"] = {}

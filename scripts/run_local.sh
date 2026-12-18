@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # run_local.sh – ranní test: spustí vývojový server (--dev, demo kampaň, uživatelé bez hesel) a tři okna
 # klienta: DM (vlevo), hrac1 a hrac2 (vpravo nad sebou). Ctrl+C vše ukončí.
-# Použití: scripts/run_local.sh [--fresh]   (--fresh smaže vývojová data a začne znovu)
+# Použití: scripts/run_local.sh [--fresh] [--table]
+#   --fresh smaže vývojová data a začne znovu, --table otevře navíc okno „režim stolu“ (mapa pro TV)
 #   PORT (výchozí 9080), DEV_DATA_DIR (výchozí ~/dnd-app-data-dev – odděleně od ostrých dat)
 set -euo pipefail
 source "$(dirname "$0")/godot_path.sh"
 PORT="${PORT:-9080}"
 DEV_DATA_DIR="${DEV_DATA_DIR:-$HOME/dnd-app-data-dev}"
-if [[ "${1:-}" == "--fresh" ]]; then
+FRESH=0
+TABLE=0
+for a in "$@"; do
+  case "$a" in
+    --fresh) FRESH=1 ;;
+    --table) TABLE=1 ;;
+  esac
+done
+if [[ $FRESH == 1 ]]; then
   echo "Mažu vývojová data v $DEV_DATA_DIR"
   rm -rf "$DEV_DATA_DIR"
 fi
@@ -43,6 +52,11 @@ for user in dm hrac1 hrac2; do
   i=$((i+1))
   sleep 0.7
 done
+
+if [[ $TABLE == 1 ]]; then
+  "$GODOT" --path "$PROJECT_ROOT" -- --server-url="$URL" --dev-user=dm --view=table &
+  PIDS+=($!)
+fi
 
 echo "Běží: server ($URL) + okna dm, hrac1, hrac2. Ctrl+C ukončí vše."
 echo "Další hráč: \"$GODOT\" --path \"$PROJECT_ROOT\" -- --server-url=$URL --dev-user=hrac3"

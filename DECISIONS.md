@@ -107,3 +107,28 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   `~/dnd-app-data` (`run_server.sh`). `run_local.sh --fresh` je smaže.
 - **2026-12-18 – Ingress pro Tailscale používá `defaultBackend`** (doporučený tvar pro Tailscale operator); Funnel
   je zakomentovaný s varováním.
+
+## Průzkum, mapy, stůl (M8)
+
+- **2026-12-18 – Průzkum = stav kampaně `explore {map_id, tokens}`** (události `explore_*`), ne souboj. Pohyb je
+  volný bez tahů a bez limitu vzdálenosti; hráč smí jen přes odkryté, průchozí buňky a ne přes zavřené dveře
+  (BFS, diagonála neřeže roh zdi). DM smí kamkoli průchozí. · Mlha tak drží tajemství a DM má kontrolu.
+  · Změna: `Exploration.find_path`.
+- **2026-12-18 – Hráč otevře / zavře nezamčené dveře, u kterých stojí** (vzdálenost 1 pole); zamčené a skryté
+  jen DM.
+- **2026-12-18 – Souboj spuštěný na mapě průzkumu bere pozice postav z průzkumu** a po skončení souboje se pozice
+  vrátí do průzkumu. · Plynulý přechod průzkum ↔ souboj.
+- **2026-12-18 – Když nikdo nemá postavu (hra jen s DM / lokálně), na mapu průzkumu jdou všechny schválené
+  postavy.** Jinak jen postavy s hráčem (jako u souboje).
+- **2026-12-18 – Režim stolu (`?view=table`, `--view=table`) je pohled serveru pod zvláštním id `__table__`:**
+  vidí přesně to, co hráč bez postav (žádné skryté tokeny, pasti, DC, cizí šeptání). Přihlásit se musí člen
+  kampaně (typicky DM na druhém zařízení / TV). Texty k přečtení se zobrazí velkým písmem.
+- **2026-12-18 – Handouty jsou ve stavu kampaně** (`handouts`); šeptaný handout dostane jen adresát a DM.
+  „Poslat hráčům“ u oblasti mapy = handout typu „text k přečtení“.
+- **2026-12-18 – Dekorace na mapě (stůl, truhla, sud, sloup, socha, oheň, schody, postel, kosti) neblokují pohyb
+  ani výhled** – jsou jen vizuální. Skrytou dekoraci vidí jen DM.
+- **2026-12-18 – Editor map: nová mapa 20×14 s okrajem ze skály, max. velikost 120×120;** zvětšení doplní skálu
+  (zeď). Undo/redo v editoru drží 60 kroků (kopie mapy). Export/import JSON přes schránku (na webu nelze
+  bezpečně číst soubory bez dalších knihoven).
+- **2026-12-18 – Rychlé NPC se generuje v klientovi z `data/tables/*.json`** (jméno, povolání, povaha, touha);
+  „Uložit do wiki“ vytvoří tajný záznam NPC.

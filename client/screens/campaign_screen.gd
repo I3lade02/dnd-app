@@ -9,6 +9,7 @@ signal to_combat
 signal new_character
 signal show_sheet(char_id: String)
 signal set_prefs(prefs: Dictionary)
+signal edit_map(map_id: String)
 
 var cs: ClientState
 var db: ContentDB
@@ -19,6 +20,7 @@ var _chars: VBoxContainer
 var _fights: VBoxContainer
 var _wiki: HBoxContainer
 var _members: VBoxContainer
+var _maps: VBoxContainer
 var _wiki_sel := ""
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
@@ -56,6 +58,7 @@ func _build() -> void:
 	_wiki.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_wiki.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wscroll.add_child(_wiki)
+	_maps = _tab("Mapy")
 	_members = _tab("Členové")
 	log_panel = LogPanel.new()
 	log_panel.cs = cs
@@ -96,6 +99,7 @@ func refresh() -> void:
 	_refresh_chars()
 	_refresh_fights()
 	_refresh_wiki()
+	_refresh_maps()
 	_refresh_members()
 
 
@@ -105,8 +109,8 @@ func _refresh_header() -> void:
 	_header.add_child(UITheme.title(str(cs.campaign.get("name", "")), 24))
 	_header.add_child(UITheme.label("  %s" % ("DM" if cs.is_dm() else "hráč"), 15, UISkin.ACCENT))
 	_header.add_child(UITheme.expand(Control.new()))
-	if cs.in_combat():
-		var b := UITheme.button("Do souboje", func(): to_combat.emit())
+	if cs.in_combat() or cs.exploring():
+		var b := UITheme.button("» Do souboje" if cs.in_combat() else "» Na mapu", func(): to_combat.emit())
 		b.add_theme_color_override("font_color", UISkin.ACCENT)
 		_header.add_child(b)
 	# Předvolby hráče: fyzické kostky, příležitostné útoky
@@ -387,6 +391,21 @@ func _refresh_wiki() -> void:
 		list.add_child(UITheme.button("+ Nový záznam", func():
 			_wiki_sel = "__new"
 			_refresh_wiki()))
+	# Handouty (hráč: co dostal, DM: co poslal)
+	var hs: Array = cs.campaign.get("handouts", {}).values()
+	hs.sort_custom(func(a, b): return int(a.get("ts", 0)) > int(b.get("ts", 0)))
+	if hs.size() > 0 or cs.is_dm():
+		list.add_child(HSeparator.new())
+		list.add_child(UITheme.label("HANDOUTY", 13, UISkin.ACCENT))
+	for h in hs:
+		var hb := Button.new()
+		hb.text = (str(h.get("title", "")) if str(h.get("title", "")) != "" else "(bez názvu)") + \
+			((" » " + cs.member_name(str(h["to"]))) if cs.is_dm() and str(h.get("to", "")) != "" else "")
+		hb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hb.pressed.connect(func(): HandoutView.show_handout(self, h))
+		list.add_child(hb)
+	if cs.is_dm():
+		list.add_child(UITheme.button("Poslat handout…", func(): HandoutView.open_send_dialog(self, cs, func(t, p): send.emit(t, p))))
 	_wiki.add_child(list)
 	var detail := VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -425,6 +444,61 @@ func _refresh_wiki() -> void:
 		o["players_know"] = pk.button_pressed
 		_wiki_sel = str(o["id"])
 		send.emit("dm.save_wiki", {"obj": o})))
+
+
+# --- Mapy -----------------------------------------------------------------------------------
+
+func _refresh_maps() -> void:
+	UITheme.clear(_maps)
+	_maps.add_child(UITheme.title("Mapy", 22))
+	var maps: Array = cs.campaign.get("maps", {}).values()
+	maps.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
+	var cur := str(cs.explore.get("map_id", ""))
+	if cur != "":
+		var m0: Dictionary = cs.campaign.get("maps", {}).get(cur, {})
+		_maps.add_child(UITheme.hbox([UITheme.label("Probíhá průzkum: " + str(m0.get("name", cur)), 16, UISkin.ACCENT),
+			UITheme.button("» Na mapu", func(): to_combat.emit())]))
+	if not cs.is_dm():
+		if cur == "":
+			_maps.add_child(UITheme.label("Až DM otevře mapu k průzkumu, objeví se tady.", 15, UISkin.TEXT_DIM))
+		return
+	for m in maps:
+		var mid := str(m.get("id", ""))
+		var row := HBoxContainer.new()
+		var info := UITheme.vbox([UITheme.label(str(m.get("name", mid)), 17),
+			UITheme.label("%d × %d polí, oblastí: %d" % [int(m.get("width", 0)), int(m.get("height", 0)), m.get("areas", []).size()], 13, UISkin.TEXT_DIM)], 2)
+		row.add_child(UITheme.expand(info))
+		if mid == cur:
+			row.add_child(UITheme.button("Ukončit průzkum", func(): send.emit("dm.explore_end", {})))
+		else:
+			row.add_child(UITheme.button("Průzkum zde", func(): send.emit("dm.explore_start", {"map_id": mid}),
+				"Otevře mapu hráčům: postavy hráčů se objeví na spawn bodech a mohou chodit"))
+		row.add_child(UITheme.button("Upravit", func(): edit_map.emit(mid)))
+		row.add_child(UITheme.button("Kopírovat JSON", func():
+			DisplayServer.clipboard_set(JSON.stringify(m, "  "))
+			_status("JSON mapy zkopírován do schránky."), "Export mapy (JSON do schránky)"))
+		_maps.add_child(UITheme.panel(row, 8))
+	var actions := HBoxContainer.new()
+	actions.add_child(UITheme.button("+ Nová mapa", func(): edit_map.emit("")))
+	actions.add_child(UITheme.button("Importovat JSON…", _dlg_import_map))
+	_maps.add_child(actions)
+
+
+func _status(t: String) -> void:
+	var l := UITheme.label(t, 14, UISkin.OK)
+	_maps.add_child(l)
+
+
+func _dlg_import_map() -> void:
+	var te := TextEdit.new()
+	te.custom_minimum_size = Vector2(520, 300)
+	te.placeholder_text = "Vlož JSON mapy (formát jako „Kopírovat JSON“)"
+	_dialog("Importovat mapu", te, "Importovat", func():
+		var parsed = JSON.parse_string(te.text)
+		if not (parsed is Dictionary) or str(parsed.get("id", "")) == "":
+			_status("Neplatný JSON mapy.")
+			return
+		send.emit("dm.save_map", {"map": parsed}))
 
 
 # --- Členové --------------------------------------------------------------------------------

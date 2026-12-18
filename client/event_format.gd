@@ -184,6 +184,20 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return _b("Družina si dává %s odpočinek" % ("dlouhý" if str(d.get("kind", "")) == "long_rest" else "krátký"), UISkin.ACCENT)
 		Campaign.MEMBER_JOINED:
 			return _b("%s se přidává ke kampani" % str(d.get("username", "")), UISkin.ACCENT2)
+		Exploration.STARTED:
+			return _b("Průzkum: %s" % str(d.get("map_name", "")), UISkin.ACCENT)
+		Exploration.ENDED:
+			return _b("Průzkum skončil", UISkin.TEXT_DIM)
+		Exploration.HANDOUT_SENT:
+			var h: Dictionary = d.get("handout", {})
+			var what := "Text k přečtení" if str(h.get("kind", "")) == "read_aloud" else "Handout"
+			var who := (" pro " + cs.member_name(str(h["to"]))) if str(h.get("to", "")) != "" else ""
+			return _b("%s%s: %s" % [what, who, str(h.get("title", ""))], UISkin.ACCENT2)
+		Exploration.TOKEN_SET:
+			if cs.is_dm():
+				return _b("Token %s%s" % [str(d.get("token", {}).get("name", "")), " (skrytý)" if bool(d.get("token", {}).get("hidden", false)) else ""], UISkin.TEXT_DIM)
+		Campaign.DOOR_TOGGLED:
+			return _b("%s %s dveře" % [str(d.get("by", "")), "otevírá" if bool(d.get("open", false)) else "zavírá"], UISkin.TEXT_DIM)
 	return ""
 
 

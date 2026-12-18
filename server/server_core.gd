@@ -5,6 +5,8 @@
 class_name ServerCore
 extends RefCounted
 
+const TABLE_UID := "__table__"
+
 const INVITE_ALPHABET := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # bez 0/O, 1/l/I
 
 var data_dir: String = ""
@@ -216,6 +218,7 @@ func handle(conn_id: int, msg: Dictionary) -> void:
 			send(conn_id, Protocol.OK, {"campaign_id": cid}, rid)
 			send(conn_id, Protocol.CAMPAIGN_LIST_RESULT, {"campaigns": list_for(str(user["id"]))})
 		Protocol.CAMPAIGN_OPEN:
+			conns[conn_id]["view"] = "table" if str(p.get("view", "")) == "table" else ""
 			open_campaign(conn_id, str(p.get("campaign_id", "")), int(p.get("last_seq", 0)), rid)
 		Protocol.CAMPAIGN_CLOSE:
 			conns[conn_id]["campaign_id"] = ""
@@ -253,7 +256,7 @@ func open_campaign(conn_id: int, cid: String, last_seq: int, rid: String = "") -
 		send_error(conn_id, "no_access", "Kampaň neexistuje nebo k ní nemáš přístup.", rid)
 		return
 	conns[conn_id]["campaign_id"] = cid
-	var uid := str(user["id"])
+	var uid := view_uid(conn_id)
 	var is_dm := camp.is_dm(uid)
 	# Události od last_seq (reconnect) – jen ty, které uživatel smí vidět.
 	if last_seq > 0 and last_seq < camp.seq:
@@ -282,11 +285,21 @@ func prompt_for(camp: Campaign, uid: String) -> Dictionary:
 	return out
 
 
+func view_uid(conn_id: int) -> String:
+	# Režim stolu (?view=table) vidí hru jako hráč bez postav – pod zvláštním id, které není členem kampaně.
+	var cinfo: Dictionary = conns.get(conn_id, {})
+	if str(cinfo.get("view", "")) == "table":
+		return TABLE_UID
+	return str(cinfo.get("user", {}).get("id", ""))
+
+
 func view_for(camp: Campaign, uid: String) -> Dictionary:
 	var is_dm := camp.is_dm(uid)
 	var map_id := str(camp.combat.data.get("map_id", ""))
 	var fog := camp.fog_for(map_id) if map_id != "" else {}
-	return {"seq": camp.seq, "campaign": Visibility.filter_campaign(camp.state, uid, is_dm),
+	var camp_view := Visibility.filter_campaign(camp.state, uid, is_dm)
+	camp_view.erase("explore")
+	return {"seq": camp.seq, "campaign": camp_view, "explore": Exploration.view(camp.state, uid, is_dm),
 		"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm),
 		"you": {"user_id": uid, "role": camp.role_of(uid), "is_dm": is_dm, "characters": camp.characters_of(uid),
 			"prefs": camp.prefs_of(uid)},
@@ -304,7 +317,7 @@ func broadcast(camp: Campaign, events: Array) -> void:
 		var cinfo: Dictionary = conns[conn_id]
 		if cinfo.get("campaign_id", "") != camp.id or cinfo.get("user", {}).is_empty():
 			continue
-		var uid := str(cinfo["user"]["id"])
+		var uid := view_uid(conn_id)
 		var is_dm := camp.is_dm(uid)
 		var evs: Array = []
 		for ev in events:
@@ -330,7 +343,7 @@ func _notify_prompt(camp: Campaign) -> void:
 		var cinfo: Dictionary = conns[conn_id]
 		if cinfo.get("campaign_id", "") != camp.id or cinfo.get("user", {}).is_empty():
 			continue
-		var uid := str(cinfo["user"]["id"])
+		var uid := view_uid(conn_id)
 		if str(p.get("to", "")) == uid or camp.is_dm(uid):
 			send(conn_id, Protocol.REACTION_PROMPT, prompt_for(camp, uid))
 

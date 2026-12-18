@@ -29,7 +29,9 @@ const ROLL_PHYSICAL_RESULT := "roll.physical_result"
 const EXPLORE_MOVE_TOKEN := "explore.move_token"
 const PREFS_SET := "prefs.set"
 const CHAT_SEND := "chat.send"
-const ROLL_REQUEST_ANSWER := "roll.request_answer"   # {req_id, result?} – odpověď hráče na žádost DM o hod
+const ROLL_REQUEST_ANSWER := "roll.request_answer"
+const EXPLORE_MOVE := "explore.move"      # {token_id, to: [x, y]} – volný pohyb při průzkumu
+const EXPLORE_DOOR := "explore.door"      # {door_id, open} – hráč u dveří je otevře / zavře   # {req_id, result?} – odpověď hráče na žádost DM o hod
 const PING := "ping"
 
 # Server → klient

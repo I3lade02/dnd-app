@@ -10,6 +10,11 @@ signal cell_hovered(cell: Vector2i)
 const CELL := UISkin.CELL
 
 var cs: ClientState
+var source: Dictionary = {}          # jiný zdroj než souboj: {grid, map_id, creatures} (průzkum, editor, stůl)
+var map_override: Dictionary = {}    # mapa přímo (editor) místo cs.campaign.maps
+var as_player := false               # kreslit jako hráč (režim stolu: bez pastí a poloprůhledné mlhy)
+var show_dm_fog := true
+var extra_draw: Callable             # dodatečné kreslení (editor: oblasti, spawny, výběr)
 var cam := Vector2(40, 40)
 var zoom := 0.9
 var hover := Vector2i(-1, -1)
@@ -43,7 +48,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_CLICK
 	resized.connect(func():
-		if _centered_map == "" and cs != null and not cs.combat.is_empty():
+		if _centered_map == "" and not view().is_empty():
 			sync_from_state())
 
 
@@ -65,14 +70,30 @@ func cell_center(c: Vector2) -> Vector2:
 	return (c + Vector2(0.5, 0.5)) * CELL
 
 
+func view() -> Dictionary:
+	if not source.is_empty():
+		return source
+	return cs.combat if cs != null else {}
+
+
+func _cr(cid: String) -> Dictionary:
+	return view().get("creatures", {}).get(cid, {})
+
+
+func _dm() -> bool:
+	return cs != null and cs.is_dm() and not as_player
+
+
 func grid_data() -> Dictionary:
-	return cs.combat.get("grid", {}) if cs != null else {}
+	return view().get("grid", {})
 
 
 func map_data() -> Dictionary:
+	if not map_override.is_empty():
+		return map_override
 	if cs == null:
 		return {}
-	return cs.campaign.get("maps", {}).get(str(cs.combat.get("map_id", "")), {})
+	return cs.campaign.get("maps", {}).get(str(view().get("map_id", "")), {})
 
 
 func center_on(cell: Vector2) -> void:
@@ -93,9 +114,7 @@ func center_map() -> void:
 
 func sync_from_state() -> void:
 	# Tokeny, které se zrovna neanimují, skočí na pozici ze stavu.
-	if cs == null:
-		return
-	var crs: Dictionary = cs.combat.get("creatures", {})
+	var crs: Dictionary = view().get("creatures", {})
 	for cid in crs:
 		if not animating.has(cid):
 			var p: Array = crs[cid].get("pos", [0, 0])
@@ -103,7 +122,7 @@ func sync_from_state() -> void:
 	for cid in vis_pos.keys():
 		if not crs.has(cid):
 			vis_pos.erase(cid)
-	var mid := str(cs.combat.get("map_id", ""))
+	var mid := str(view().get("map_id", ""))
 	if mid != _centered_map and size.x > 10:
 		_centered_map = mid
 		center_map()
@@ -112,7 +131,7 @@ func sync_from_state() -> void:
 
 func float_text(cid: String, text: String, color: Color, big: bool = false) -> void:
 	var p: Vector2 = vis_pos.get(cid, Vector2.ZERO)
-	var c := cs.creature(cid)
+	var c := _cr(cid)
 	var n := Creature.size_cells(c) if not c.is_empty() else 1
 	floaters.append({"pos": (p + Vector2(n / 2.0, 0.1)) * CELL, "text": text, "color": color, "t": 0.0, "dur": 1.3, "big": big})
 	queue_redraw()
@@ -208,7 +227,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), UISkin.BG)
-	if cs == null or cs.combat.is_empty():
+	if view().is_empty():
 		return
 	var g := grid_data()
 	var w := int(g.get("w", 0))
@@ -277,10 +296,21 @@ func _draw() -> void:
 			draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR.darkened(0.4), false, 2.0)
 			if bool(d.get("locked", false)):
 				draw_circle(r2.get_center(), cz * 0.1, Color(0.85, 0.75, 0.3))
-		if bool(d.get("secret", false)) and cs.is_dm():
+		if bool(d.get("secret", false)) and _dm():
 			_dashed_rect(r2.grow(-cz * 0.05), Color(0.9, 0.9, 0.5, 0.9))
+	# Dekorace (neblokují pohyb)
+	for o in m.get("layers", {}).get("objects", []):
+		if str(o.get("kind", "")) == "decor":
+			var oc: Array = o.get("cell", [0, 0])
+			var ox := int(oc[0])
+			var oy := int(oc[1])
+			if ox < x0 or ox >= x1 or oy < y0 or oy >= y1:
+				continue
+			if fog_mask.size() > oy * w + ox and int(fog_mask[oy * w + ox]) == 0:
+				continue
+			_draw_decor(str(o.get("deco", "")), Rect2(world_to_screen(Vector2(ox, oy) * CELL), Vector2(cz, cz)), bool(o.get("hidden", false)))
 	# Pasti a skryté objekty (jen DM – hráči je nedostanou)
-	if cs.is_dm():
+	if _dm():
 		for o in m.get("layers", {}).get("objects", []):
 			if str(o.get("kind", "")) == "trap":
 				var tc: Array = o.get("cell", [0, 0])
@@ -293,13 +323,13 @@ func _draw() -> void:
 	for c in area:
 		draw_rect(Rect2(world_to_screen(Vector2(c) * CELL), Vector2(cz, cz)), UISkin.OVERLAY_AREA)
 	if range_ft > 0 and selected_cid != "" and vis_pos.has(selected_cid):
-		var sc := Creature.size_cells(cs.creature(selected_cid))
+		var sc := Creature.size_cells(_cr(selected_cid))
 		var center := world_to_screen((vis_pos[selected_cid] + Vector2(sc, sc) / 2.0) * CELL)
 		var rad := (range_ft / 5.0 + sc / 2.0) * cz
 		draw_arc(center, rad, 0, TAU, 96, UISkin.OVERLAY_RANGE, 2.0)
 	if path.size() > 0:
 		var pts := PackedVector2Array()
-		var sel_n := Creature.size_cells(cs.creature(selected_cid)) if selected_cid != "" else 1
+		var sel_n := Creature.size_cells(_cr(selected_cid)) if selected_cid != "" else 1
 		if selected_cid != "" and vis_pos.has(selected_cid):
 			pts.append(world_to_screen((vis_pos[selected_cid] + Vector2(sel_n, sel_n) / 2.0) * CELL))
 		for p in path:
@@ -316,14 +346,14 @@ func _draw() -> void:
 	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:
 		draw_rect(Rect2(world_to_screen(Vector2(hover) * CELL), Vector2(cz, cz)), Color(1, 1, 1, 0.5), false, 1.5)
 	# Tokeny (mrtví pod živými)
-	var crs: Dictionary = cs.combat.get("creatures", {})
+	var crs: Dictionary = view().get("creatures", {})
 	var ids: Array = crs.keys()
 	ids.sort_custom(func(a, b): return int(Creature.is_dead(crs[a])) > int(Creature.is_dead(crs[b])))
 	for cid in ids:
 		_draw_token(crs[cid], font, cz)
 	# Mlha pro DM (poloprůhledně) – hráči mají neznámé buňky už černé.
-	if cs.is_dm():
-		var fog: Dictionary = cs.campaign.get("fog", {}).get(str(cs.combat.get("map_id", "")), {})
+	if _dm() and show_dm_fog:
+		var fog: Dictionary = cs.campaign.get("fog", {}).get(str(view().get("map_id", "")), m.get("fog", {}))
 		if bool(fog.get("enabled", false)):
 			var rev := {}
 			for c2 in fog.get("revealed", []):
@@ -339,6 +369,8 @@ func _draw() -> void:
 		var col: Color = f["color"]
 		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 		_text(pos, f["text"], 30 if f["big"] else 22, col, true, true)
+	if extra_draw.is_valid():
+		extra_draw.call(self)
 	if dm_mode_text != "":
 		_text(Vector2(12, size.y - 16), dm_mode_text, 16, UISkin.ACCENT, true)
 
@@ -379,13 +411,13 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 		if frac > 0.0:
 			draw_arc(center, rad + 3.0, -PI / 2, -PI / 2 + TAU * frac, 48, ring_col, 4.0)
 	# Aktivní / vybraný / cíl
-	if cid == cs.current_id():
+	if cs != null and cid == cs.current_id():
 		draw_arc(center, rad + 8.0, 0, TAU, 48, UISkin.ACCENT, 3.0)
 	if cid == selected_cid:
 		draw_arc(center, rad + 12.0, 0, TAU, 48, Color(1, 1, 1, 0.85), 2.0)
 	if target_ids.has(cid):
 		var pulse := 0.6 + 0.4 * sin(_time * 6.0)
-		var hostile := Creature.is_hostile(cs.creature(selected_cid), c) if selected_cid != "" else true
+		var hostile := Creature.is_hostile(_cr(selected_cid), c) if selected_cid != "" else true
 		var tcol := Color(1, 0.3, 0.25, pulse) if hostile else Color(1, 0.85, 0.35, pulse)
 		draw_arc(center, rad + 8.0, 0, TAU, 48, tcol, 3.0)
 	if chosen_ids.has(cid):
@@ -418,6 +450,63 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 		var bp := center + Vector2(-sw.x / 2.0 - 3, rad + 4)
 		draw_rect(Rect2(bp, Vector2(sw.x + 6, fs2 + 4)), Color(0, 0, 0, 0.7))
 		draw_string(font, bp + Vector2(3, fs2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(1, 0.85, 0.5))
+
+
+func _draw_decor(kind: String, r: Rect2, hidden: bool) -> void:
+	var c := r.get_center()
+	var s := r.size.x
+	var a := 0.5 if hidden else 1.0
+	var wood := Color(0.55, 0.38, 0.2, a)
+	var dark := Color(0.2, 0.13, 0.07, a)
+	var lw := maxf(1.0, s * 0.04)
+	match kind:
+		"table":
+			var t := Rect2(r.position + Vector2(s * 0.12, s * 0.25), Vector2(s * 0.76, s * 0.5))
+			draw_rect(t, wood)
+			draw_rect(t, dark, false, lw)
+		"chest":
+			var t2 := Rect2(r.position + Vector2(s * 0.2, s * 0.3), Vector2(s * 0.6, s * 0.42))
+			draw_rect(t2, Color(0.45, 0.28, 0.12, a))
+			draw_rect(Rect2(t2.position + Vector2(0, t2.size.y * 0.35), Vector2(t2.size.x, s * 0.06)), Color(0.85, 0.7, 0.3, a))
+			draw_rect(t2, dark, false, lw)
+		"barrel":
+			draw_circle(c, s * 0.3, wood)
+			draw_arc(c, s * 0.3, 0, TAU, 24, dark, lw)
+			draw_arc(c, s * 0.18, 0, TAU, 24, dark, lw)
+		"pillar":
+			draw_circle(c + Vector2(2, 3), s * 0.33, Color(0, 0, 0, 0.3 * a))
+			draw_circle(c, s * 0.33, Color(0.6, 0.6, 0.62, a))
+			draw_arc(c, s * 0.33, 0, TAU, 24, Color(0.3, 0.3, 0.33, a), lw)
+		"statue":
+			var pts := PackedVector2Array([c + Vector2(0, -s * 0.35), c + Vector2(s * 0.3, 0), c + Vector2(0, s * 0.35), c + Vector2(-s * 0.3, 0)])
+			draw_colored_polygon(pts, Color(0.7, 0.72, 0.75, a))
+			draw_circle(c, s * 0.1, Color(0.45, 0.47, 0.5, a))
+		"fire":
+			var fl := 0.85 + 0.15 * sin(_time * 9.0 + r.position.x)
+			draw_circle(c, s * 0.3 * fl, Color(0.95, 0.45, 0.1, 0.8 * a))
+			draw_circle(c, s * 0.16 * fl, Color(1.0, 0.85, 0.3, a))
+		"stairs":
+			for k in 4:
+				var yy := r.position.y + s * (0.2 + k * 0.18)
+				draw_line(Vector2(r.position.x + s * 0.15, yy), Vector2(r.end.x - s * 0.15, yy), Color(0.85, 0.82, 0.75, a), lw * 1.5)
+		"bed":
+			var t3 := Rect2(r.position + Vector2(s * 0.22, s * 0.1), Vector2(s * 0.56, s * 0.8))
+			draw_rect(t3, Color(0.55, 0.2, 0.2, a))
+			draw_rect(Rect2(t3.position, Vector2(t3.size.x, s * 0.2)), Color(0.9, 0.88, 0.82, a))
+		"bones":
+			draw_line(c + Vector2(-s * 0.25, -s * 0.15), c + Vector2(s * 0.25, s * 0.15), Color(0.9, 0.88, 0.8, a), lw * 2.0)
+			draw_line(c + Vector2(-s * 0.2, s * 0.2), c + Vector2(s * 0.15, -s * 0.2), Color(0.9, 0.88, 0.8, a), lw * 2.0)
+			draw_circle(c + Vector2(s * 0.22, -s * 0.22), s * 0.08, Color(0.9, 0.88, 0.8, a))
+		_:
+			draw_circle(c, s * 0.2, Color(0.7, 0.7, 0.7, a))
+
+
+func text_at(pos: Vector2, text: String, fs: int, col: Color) -> void:
+	_text(pos, text, fs, col, true)
+
+
+func cell_rect(c: Vector2i) -> Rect2:
+	return Rect2(world_to_screen(Vector2(c) * CELL), Vector2(CELL * zoom, CELL * zoom))
 
 
 func _text(pos: Vector2, text: String, fs: int, col: Color, outline: bool = false, centered: bool = false) -> void:

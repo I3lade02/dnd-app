@@ -15,6 +15,7 @@ const MAX_LOG := 600
 var seq: int = 0
 var campaign: Dictionary = {}
 var combat: Dictionary = {}
+var explore: Dictionary = {}        # průzkum: {map_id, tokens, grid} nebo {}
 var you: Dictionary = {}
 var prompt: Dictionary = {}
 var prompt_received_at: int = 0
@@ -29,6 +30,7 @@ func handle(t: String, p: Dictionary) -> void:
 		Protocol.CAMPAIGN_SNAPSHOT:
 			campaign = p.get("campaign", {})
 			combat = p.get("combat", {})
+			explore = p.get("explore", {})
 			you = p.get("you", {})
 			seq = int(p.get("seq", seq))
 			_set_prompt(p.get("prompt", {}))
@@ -38,6 +40,8 @@ func handle(t: String, p: Dictionary) -> void:
 				campaign = p["campaign"]
 			if p.has("combat"):
 				combat = p["combat"]
+			if p.has("explore"):
+				explore = p["explore"]
 			if p.has("you"):
 				you = p["you"]
 			seq = maxi(seq, int(p.get("seq", seq)))
@@ -82,6 +86,7 @@ func _set_prompt(p: Dictionary) -> void:
 func reset_campaign() -> void:
 	campaign = {}
 	combat = {}
+	explore = {}
 	you = {}
 	prompt = {}
 	log = []
@@ -101,6 +106,27 @@ func user_id() -> String:
 
 func in_combat() -> bool:
 	return bool(combat.get("active", false))
+
+
+func exploring() -> bool:
+	return str(explore.get("map_id", "")) != ""
+
+
+func explore_view() -> Dictionary:
+	# Průzkum ve tvaru, který kreslí GridView (tokeny jako „tvorové“ s pozicí).
+	if not exploring():
+		return {}
+	return {"map_id": explore["map_id"], "grid": explore.get("grid", {}), "creatures": explore.get("tokens", {})}
+
+
+func my_token_ids() -> Array:
+	var out: Array = []
+	for tid in explore.get("tokens", {}):
+		var t: Dictionary = explore["tokens"][tid]
+		var ch: Dictionary = campaign.get("characters", {}).get(str(t.get("char_id", "")), {})
+		if not ch.is_empty() and str(ch.get("owner_user_id", "")) == user_id():
+			out.append(tid)
+	return out
 
 
 func creature(cid: String) -> Dictionary:
