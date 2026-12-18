@@ -1,0 +1,101 @@
+# protocol.gd – síťový protokol: obálka {"t": typ, "id": id požadavku, "p": data}, textové JSON rámce.
+# Seznam typů zpráv (kap. 3.5 zadání) a pomocné funkce pro (de)serializaci.
+class_name Protocol
+extends RefCounted
+
+const VERSION := 1
+const DEFAULT_PORT := 9080
+const MAX_MESSAGE_BYTES := 4 * 1024 * 1024
+
+# Klient → server
+const AUTH_REGISTER := "auth.register"
+const AUTH_LOGIN := "auth.login"
+const AUTH_RESUME := "auth.resume"
+const AUTH_DEV := "auth.dev"
+const AUTH_LOGOUT := "auth.logout"
+const CAMPAIGN_LIST := "campaign.list"
+const CAMPAIGN_CREATE := "campaign.create"
+const CAMPAIGN_JOIN := "campaign.join"
+const CAMPAIGN_OPEN := "campaign.open"
+const CAMPAIGN_CLOSE := "campaign.close"
+const CHAR_CREATE := "char.create"
+const CHAR_UPDATE := "char.update"
+const CHAR_CLAIM := "char.claim"
+const CHAR_RELEASE := "char.release"
+const CHAR_ROLL_ABILITIES := "char.roll_abilities"
+const ACTION_REQUEST := "action.request"
+const REACTION_ANSWER := "reaction.answer"
+const ROLL_PHYSICAL_RESULT := "roll.physical_result"
+const EXPLORE_MOVE_TOKEN := "explore.move_token"
+const PREFS_SET := "prefs.set"
+const CHAT_SEND := "chat.send"
+const PING := "ping"
+
+# Server → klient
+const AUTH_OK := "auth.ok"
+const ERROR := "error"
+const OK := "ok"
+const CAMPAIGN_LIST_RESULT := "campaign.list"
+const CAMPAIGN_SNAPSHOT := "campaign.snapshot"
+const STATE_PATCH := "state.patch"
+const EVENTS := "events"
+const REACTION_PROMPT := "reaction.prompt"
+const ROLL_PROMPT := "roll.prompt"
+const ABILITY_ROLLS := "char.ability_rolls"
+const CHAT := "chat"
+const PONG := "pong"
+
+
+static func make(t: String, p: Dictionary = {}, id: String = "") -> String:
+	return JSON.stringify({"t": t, "id": id, "p": p})
+
+
+static func parse(text: String) -> Dictionary:
+	# Vrátí {t, id, p} nebo {} při chybě.
+	if text.length() > MAX_MESSAGE_BYTES:
+		return {}
+	var v = JsonUtil.parse(text)
+	if not (v is Dictionary) or not v.has("t"):
+		return {}
+	var p = v.get("p", {})
+	return {"t": str(v["t"]), "id": str(v.get("id", "")), "p": p if p is Dictionary else {}}
+
+
+static func error_msg(code: String, message: String, ref_id: String = "") -> Dictionary:
+	return {"t": ERROR, "id": ref_id, "p": {"code": code, "message": message, "ref_id": ref_id}}
+
+
+static func web_server_url(href: String) -> String:
+	# Odvození URL serveru z adresy stránky (kap. 3.2): ?ws= má přednost, port 8060 → ws://host:9080,
+	# jinak wss://host/ws (https) nebo ws://host/ws (http).
+	var q := href.find("?")
+	if q >= 0:
+		var query := href.substr(q + 1)
+		var hash_pos := query.find("#")
+		if hash_pos >= 0:
+			query = query.substr(0, hash_pos)
+		for part in query.split("&"):
+			if part.begins_with("ws="):
+				return part.substr(3).uri_decode()
+	var scheme := "http"
+	var rest := href
+	var sp := href.find("://")
+	if sp >= 0:
+		scheme = href.substr(0, sp)
+		rest = href.substr(sp + 3)
+	var slash := rest.find("/")
+	var hostport := rest if slash < 0 else rest.substr(0, slash)
+	var qq := hostport.find("?")
+	if qq >= 0:
+		hostport = hostport.substr(0, qq)
+	var host := hostport
+	var port := ""
+	var colon := hostport.rfind(":")
+	if colon >= 0 and not hostport.ends_with("]"):
+		host = hostport.substr(0, colon)
+		port = hostport.substr(colon + 1)
+	if port == "8060":
+		return "ws://%s:%d" % [host, DEFAULT_PORT]
+	if scheme == "https":
+		return "wss://%s/ws" % hostport
+	return "ws://%s/ws" % hostport

@@ -1,0 +1,290 @@
+# campaign.gd – jedna kampaň v paměti serveru: stav (řízený událostmi), souboj (CombatState), engine,
+# čekající výzva (reakce / fyzický hod) a ukládání do souborů:
+#   campaigns/<id>/campaign.json  – metadata (jméno, DM, členové, zvací kódy) pro rychlý seznam
+#   campaigns/<id>/events.jsonl   – append-only log všech událostí
+#   campaigns/<id>/snapshot.json  – stav každých 200 událostí (rychlé načtení)
+#   campaigns/<id>/pending.json   – rozpracovaná akce čekající na odpověď
+class_name Campaign
+extends RefCounted
+
+const SNAPSHOT_EVERY := 200
+
+# Události kampaně (mimo souboj)
+const CAMPAIGN_CREATED := "campaign_created"
+const MEMBER_JOINED := "member_joined"
+const CAMPAIGN_INFO := "campaign_info"
+const INVITE_CREATED := "invite_created"
+const INVITE_REVOKED := "invite_revoked"
+const CHARACTER_SAVED := "character_saved"
+const CHARACTER_APPROVED := "character_approved"
+const CHARACTER_CLAIMED := "character_claimed"
+const CHARACTER_DELETED := "character_deleted"
+const CHARACTERS_SYNCED := "characters_synced"
+const XP_AWARDED := "xp_awarded"
+const ITEM_GIVEN := "item_given"
+const REST_TAKEN := "rest_taken"
+const PREFS_SET := "prefs_set"
+const CAMPAIGN_SETTING := "campaign_setting_changed"
+const FOG_CHANGED := "fog_changed"
+const MAP_SAVED := "map_saved"
+const ENCOUNTER_SAVED := "encounter_saved"
+const WIKI_SAVED := "wiki_saved"
+const CHAT_MESSAGE := "chat_message"
+const HIDDEN_ROLL := "hidden_roll"
+const ACTION_REQUESTED := "action_requested"
+
+var id: String = ""
+var dir: String = ""
+var state: Dictionary = {}
+var combat: CombatState = CombatState.new()
+var combat_events: Array = []
+var seq: int = 0
+var engine: RulesEngine
+var dice: Dice
+var pending: ResolutionContext = null
+var pending_deadline: int = 0
+var _since_snapshot: int = 0
+var persist: bool = true
+
+
+func _init(campaign_id: String = "", campaign_dir: String = "") -> void:
+	id = campaign_id
+	dir = campaign_dir
+	persist = dir != ""
+	engine = RulesEngine.new(ContentDB.load_default())
+	dice = Dice.new(int(Time.get_ticks_usec()) ^ hash(campaign_id))
+
+
+static func empty_state(campaign_id: String, name: String, dm_id: String, dm_name: String) -> Dictionary:
+	return {
+		"id": campaign_id, "name": name, "description": "", "dm": dm_id, "created": int(Time.get_unix_time_from_system()),
+		"members": {dm_id: {"role": "dm", "name": dm_name}},
+		"invites": {},
+		"settings": {"reaction_timeout": 30, "monster_rolls_public": false, "knockout_monsters": false,
+			"lock_player_movement": false, "publish_dc_results": true},
+		"characters": {}, "maps": {}, "encounters": {}, "wiki": {}, "prefs": {}, "fog": {},
+		"homebrew": {},
+	}
+
+
+# --- Aplikace událostí ---------------------------------------------------------------
+
+func apply(ev: Dictionary) -> void:
+	# Aplikuje událost na stav (kampaň nebo souboj). Používá se při načtení i pro ruční (DM) události.
+	var t: String = ev.get("type", "")
+	if t == EventTypes.UNDO:
+		combat_events.append(ev)
+		combat.data = Replay.replay_combat(combat_events).data
+		combat.invalidate_grid()
+		return
+	if t == EventTypes.COMBAT_STARTED or EventTypes.COMBAT_SCOPE.has(t) or t == EventTypes.COMBAT_ENDED:
+		EventApplier.apply(combat, ev)
+		_track_combat(ev)
+		return
+	apply_campaign(state, ev)
+
+
+func _track_combat(ev: Dictionary) -> void:
+	var t: String = ev.get("type", "")
+	if t == EventTypes.COMBAT_STARTED:
+		combat_events = [ev]
+	elif t == EventTypes.COMBAT_ENDED:
+		combat_events = []
+	elif EventTypes.COMBAT_SCOPE.has(t) or t == EventTypes.UNDO:
+		combat_events.append(ev)
+
+
+static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
+	var d: Dictionary = ev.get("data", {})
+	match ev.get("type", ""):
+		CAMPAIGN_CREATED:
+			s.clear()
+			s.merge(d.get("state", {}).duplicate(true), true)
+		CAMPAIGN_INFO:
+			s["name"] = str(d.get("name", s.get("name", "")))
+			s["description"] = str(d.get("description", s.get("description", "")))
+		MEMBER_JOINED:
+			s["members"][d["user_id"]] = {"role": d.get("role", "player"), "name": d.get("username", "")}
+		INVITE_CREATED:
+			s["invites"][d["code"]] = {"active": true, "created": int(ev.get("ts", 0))}
+		INVITE_REVOKED:
+			if s["invites"].has(d["code"]):
+				s["invites"][d["code"]]["active"] = false
+		CHARACTER_SAVED:
+			var ch: Dictionary = d["character"].duplicate(true)
+			s["characters"][ch["id"]] = ch
+		CHARACTER_APPROVED:
+			var c: Dictionary = s["characters"].get(d["char_id"], {})
+			if not c.is_empty():
+				c["approved"] = bool(d.get("approved", true))
+				c["review_note"] = str(d.get("note", ""))
+		CHARACTER_CLAIMED:
+			var c2: Dictionary = s["characters"].get(d["char_id"], {})
+			if not c2.is_empty():
+				c2["owner_user_id"] = str(d.get("user_id", ""))
+		CHARACTER_DELETED:
+			s["characters"].erase(d["char_id"])
+		CHARACTERS_SYNCED, REST_TAKEN:
+			for cid in d.get("characters", {}):
+				s["characters"][cid] = d["characters"][cid].duplicate(true)
+		XP_AWARDED:
+			for cid in d.get("after", {}):
+				if s["characters"].has(cid):
+					s["characters"][cid]["xp"] = int(d["after"][cid])
+		ITEM_GIVEN:
+			var c3: Dictionary = s["characters"].get(d["char_id"], {})
+			if not c3.is_empty():
+				c3["inventory"] = d.get("inventory_after", c3.get("inventory", [])).duplicate(true)
+				c3["gold"] = int(d.get("gold_after", c3.get("gold", 0)))
+		PREFS_SET:
+			s["prefs"][d["user_id"]] = d.get("prefs", {}).duplicate(true)
+		CAMPAIGN_SETTING:
+			s["settings"][d["key"]] = d["value"]
+		FOG_CHANGED:
+			s["fog"][d["map_id"]] = {"enabled": bool(d.get("enabled", true)), "revealed": d.get("revealed", []).duplicate(true)}
+		MAP_SAVED:
+			s["maps"][d["map"]["id"]] = d["map"].duplicate(true)
+		ENCOUNTER_SAVED:
+			s["encounters"][d["encounter"]["id"]] = d["encounter"].duplicate(true)
+		WIKI_SAVED:
+			s["wiki"][d["obj"]["id"]] = d["obj"].duplicate(true)
+
+
+# --- Zápis událostí --------------------------------------------------------------------
+
+func next_group() -> String:
+	return "g%d" % (seq + 1)
+
+
+func record(events: Array) -> Array:
+	# Zapíše už aplikované události (z enginu) do logu: přidělí seq a čas.
+	var out: Array = []
+	for ev in events:
+		seq += 1
+		ev["seq"] = seq
+		ev["ts"] = int(Time.get_unix_time_from_system() * 1000.0)
+		_track_combat(ev)
+		_persist_event(ev)
+		out.append(ev)
+	_maybe_snapshot()
+	return out
+
+
+func emit(type: String, data: Dictionary, vis: String = "all", group: String = "") -> Dictionary:
+	# Vytvoří událost, aplikuje ji a zapíše.
+	seq += 1
+	var ev := {"seq": seq, "ts": int(Time.get_unix_time_from_system() * 1000.0), "group": group if group != "" else "g%d" % seq,
+		"type": type, "data": data, "vis": vis}
+	apply(ev)
+	_persist_event(ev)
+	_maybe_snapshot()
+	return ev
+
+
+func _persist_event(ev: Dictionary) -> void:
+	if persist:
+		JsonUtil.append_line(dir.path_join("events.jsonl"), ev)
+
+
+func _maybe_snapshot() -> void:
+	_since_snapshot += 1
+	if _since_snapshot >= SNAPSHOT_EVERY:
+		save_snapshot()
+
+
+func save_snapshot() -> void:
+	_since_snapshot = 0
+	if persist:
+		JsonUtil.save_file_atomic(dir.path_join("snapshot.json"), {"seq": seq, "state": state, "combat": combat.data})
+
+
+func save_meta() -> void:
+	if persist:
+		JsonUtil.save_file_atomic(dir.path_join("campaign.json"), meta(), " ")
+
+
+func meta() -> Dictionary:
+	return {"id": id, "name": state.get("name", ""), "dm": state.get("dm", ""), "members": state.get("members", {}),
+		"invites": state.get("invites", {}), "settings": state.get("settings", {}), "seq": seq}
+
+
+func save_pending() -> void:
+	if not persist:
+		return
+	var p := dir.path_join("pending.json")
+	if pending == null:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	else:
+		JsonUtil.save_file_atomic(p, {"ctx": pending.to_dict(), "deadline": pending_deadline})
+
+
+# --- Načtení ---------------------------------------------------------------------------
+
+func load_from_disk() -> bool:
+	var lines := JsonUtil.load_lines(dir.path_join("events.jsonl"))
+	var snap: Dictionary = JsonUtil.load_file(dir.path_join("snapshot.json"), {})
+	var start_seq := 0
+	if not snap.is_empty():
+		state = snap.get("state", {})
+		combat = CombatState.new(snap.get("combat", {}))
+		start_seq = int(snap.get("seq", 0))
+	# Události před snapshotem jen sledujeme (kvůli undo v probíhajícím souboji), novější aplikujeme.
+	combat_events = []
+	for ev in lines:
+		var s := int(ev.get("seq", 0))
+		if s <= start_seq:
+			_track_combat(ev)
+		else:
+			apply(ev)
+		seq = maxi(seq, s)
+	if not combat.is_active():
+		combat_events = []
+	combat.invalidate_grid()
+	_refresh_engine()
+	var pend: Dictionary = JsonUtil.load_file(dir.path_join("pending.json"), {})
+	if not pend.is_empty() and combat.is_active():
+		pending = ResolutionContext.from_dict(pend.get("ctx", {}))
+		pending_deadline = int(pend.get("deadline", 0))
+	return not state.is_empty()
+
+
+func _refresh_engine() -> void:
+	var hb: Dictionary = state.get("homebrew", {})
+	engine.content = ContentDB.fresh_with_homebrew(hb) if not hb.is_empty() else ContentDB.load_default()
+
+
+# --- Pomocné dotazy --------------------------------------------------------------------
+
+func role_of(user_id: String) -> String:
+	return str(state.get("members", {}).get(user_id, {}).get("role", ""))
+
+
+func is_dm(user_id: String) -> bool:
+	return role_of(user_id) == "dm"
+
+
+func is_member(user_id: String) -> bool:
+	return role_of(user_id) != ""
+
+
+func characters_of(user_id: String) -> Array:
+	var out: Array = []
+	for cid in state.get("characters", {}):
+		if str(state["characters"][cid].get("owner_user_id", "")) == user_id:
+			out.append(cid)
+	return out
+
+
+func prefs_of(user_id: String) -> Dictionary:
+	var p: Dictionary = {"physical": false, "oa_pref": "ask"}
+	p.merge(state.get("prefs", {}).get(user_id, {}), true)
+	return p
+
+
+func fog_for(map_id: String) -> Dictionary:
+	if state.get("fog", {}).has(map_id):
+		return state["fog"][map_id]
+	var m: Dictionary = state.get("maps", {}).get(map_id, {})
+	var f: Dictionary = m.get("fog", {"enabled": false, "revealed": []})
+	return {"enabled": bool(f.get("enabled", false)), "revealed": f.get("revealed", [])}

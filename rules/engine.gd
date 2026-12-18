@@ -144,6 +144,20 @@ func start_combat(state: CombatState, setup: Dictionary, dice_obj: Dice = null) 
 	return run(state, ctx, false)
 
 
+func manual(group: String) -> ResolutionContext:
+	# Pro ruční zásahy (DM): nový kontext; události se sbírají, vyzvedne je take_events().
+	_out = []
+	var ctx := ResolutionContext.new()
+	ctx.group = group
+	return ctx
+
+
+func take_events() -> Array:
+	var o := _out
+	_out = []
+	return o
+
+
 func _new_group() -> String:
 	_group_counter += 1
 	return "g%d_%d" % [Time.get_ticks_usec(), _group_counter]

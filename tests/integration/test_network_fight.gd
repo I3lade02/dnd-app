@@ -1,0 +1,254 @@
+# test_network_fight.gd – integrační test: server (WebSocket na portu 19080) + 3 boti (DM, hrac1, hrac2)
+# odehrají souboj „Hlídka goblinů“ včetně příležitostného útoku a reconnectu jednoho hráče; ověří shodu
+# stavů se serverem a filtrování viditelnosti.
+extends "res://tests/test_base.gd"
+
+const PORT := 19080
+
+var tree: SceneTree
+var server_node: Node
+var bots: Dictionary = {}     # name -> {net: NetClient, st: ClientState}
+var prompts_seen: Array = []
+var errors: Array = []
+
+
+func _start_server() -> void:
+	tree = Engine.get_main_loop() as SceneTree
+	var dir := OS.get_user_data_dir().path_join("itest_%d" % Time.get_ticks_usec())
+	server_node = Node.new()
+	server_node.set_script(load("res://server/server_main.gd"))
+	server_node.args = {"port": PORT, "data-dir": dir, "dev": true, "bind": "127.0.0.1"}
+	tree.root.add_child(server_node)
+	await tree.process_frame
+	if server_node.core != null:
+		server_node.core.log_enabled = false
+
+
+func _bot(name: String) -> Dictionary:
+	var net := NetClient.new()
+	var st := ClientState.new()
+	net.message.connect(func(t, p, _id):
+		st.handle(t, p)
+		if t == Protocol.ERROR:
+			errors.append("%s: %s" % [name, p.get("message", "")])
+		if t == Protocol.REACTION_PROMPT:
+			prompts_seen.append({"bot": name, "prompt": p}))
+	net.connect_to("ws://127.0.0.1:%d" % PORT)
+	var b := {"net": net, "st": st, "name": name}
+	bots[name] = b
+	return b
+
+
+func _pump(frames: int = 3) -> void:
+	for i in frames:
+		for n in bots:
+			bots[n]["net"].poll()
+		await tree.process_frame
+
+
+func _wait(cond: Callable, max_frames: int = 400) -> bool:
+	for i in max_frames:
+		if cond.call():
+			return true
+		await _pump(1)
+	return cond.call()
+
+
+func _req(b: Dictionary, t: String, p: Dictionary = {}) -> Dictionary:
+	var box := {"done": false, "t": "", "p": {}}
+	b["net"].request(t, p, func(rt, rp):
+		box["done"] = true
+		box["t"] = rt
+		box["p"] = rp)
+	await _wait(func(): return box["done"])
+	return box
+
+
+func _core() -> ServerCore:
+	return server_node.core
+
+
+func test_network_fight() -> void:
+	await _start_server()
+	var dm := _bot("dm")
+	var p1 := _bot("hrac1")
+	var p2 := _bot("hrac2")
+	assert_true(await _wait(func(): return dm["net"].is_open() and p1["net"].is_open() and p2["net"].is_open()), "připojení")
+	for b in [dm, p1, p2]:
+		var r := await _req(b, Protocol.AUTH_DEV, {"username": b["name"]})
+		assert_eq(r["t"], Protocol.AUTH_OK, "%s přihlášen" % b["name"])
+		var r2 := await _req(b, Protocol.CAMPAIGN_OPEN, {"campaign_id": "demo"})
+		assert_eq(r2["t"], Protocol.CAMPAIGN_SNAPSHOT)
+	# Hráči si vyberou postavy.
+	assert_eq((await _req(p1, Protocol.CHAR_CLAIM, {"char_id": "ch_thorin"}))["t"], Protocol.OK)
+	assert_eq((await _req(p2, Protocol.CHAR_CLAIM, {"char_id": "ch_pip"}))["t"], Protocol.OK)
+	# Hráč nesmí DM příkazy.
+	assert_eq((await _req(p1, "dm.start_combat", {"encounter_id": "enc_goblins"}))["t"], Protocol.ERROR)
+	# DM spustí encounter.
+	var rs := await _req(dm, "dm.start_combat", {"encounter_id": "enc_goblins", "reveal_hidden": false})
+	assert_eq(rs["t"], Protocol.OK, str(rs["p"]))
+	await _pump(5)
+	assert_true(dm["st"].in_combat())
+	assert_true(p1["st"].in_combat())
+	# Viditelnost: hráč nevidí HP goblinů ani skrytého Goblina 4.
+	var gob: Dictionary = p1["st"].creature("m1")
+	assert_false(gob.has("hp"), "hráč nevidí HP monstra")
+	assert_eq(gob.get("hp_status", ""), "unhurt")
+	assert_false(p1["st"].combat["creatures"].has("m4"), "skrytý goblin")
+	assert_true(dm["st"].combat["creatures"].has("m4"))
+	assert_eq(int(dm["st"].creature("m1").get("hp", 0)), 10)
+	# Příležitostný útok: DM posune goblina m1 k Thorinovi, Thorin na svém tahu odejde.
+	var oa_done := false
+	var reconnected := false
+	var turns := 0
+	var p2_dropped_at := -1
+	for step in 120:
+		if not dm["st"].in_combat():
+			break
+		var cur: String = dm["st"].current_id()
+		var cr: Dictionary = dm["st"].creature(cur)
+		var ctrl := str(cr.get("controller", ""))
+		var who: Dictionary = dm
+		for b in [p1, p2]:
+			if b["net"].user.get("id", "") == ctrl:
+				who = b
+		if not dm["st"].prompt.is_empty():
+			# Někdo čeká na odpověď (reakce): odpoví ten, komu patří (nebo DM).
+			var pr: Dictionary = dm["st"].prompt
+			var target: Dictionary = dm
+			for b in [p1, p2]:
+				if b["net"].user.get("id", "") == str(pr.get("to", "")):
+					target = b
+			await _req(target, Protocol.REACTION_ANSWER, {"prompt_id": pr["prompt_id"], "choice": "yes"})
+			await _pump(3)
+			continue
+		turns += 1
+		if cur == "pc_ch_thorin" and not oa_done:
+			var tp: Array = cr["pos"]
+			var rm := await _req(dm, "dm.move_token", {"creature_id": "m1", "to": [tp[0] + 1, tp[1]]})
+			assert_eq(rm["t"], Protocol.OK, str(rm["p"]))
+			await _pump(3)
+			var dest := [tp[0] - 1, tp[1]]
+			if tp[0] - 1 < 0 or not _free(dm["st"], dest):
+				dest = [tp[0], tp[1] + 1] if _free(dm["st"], [tp[0], tp[1] + 1]) else [tp[0], tp[1] - 1]
+			# Ustoupit o 2 pole, aby opustil dosah.
+			var dest2 := [dest[0] + (dest[0] - tp[0]), dest[1] + (dest[1] - tp[1])]
+			var mv := await _req(p1, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "move", "to": dest2 if _free(dm["st"], dest2) else dest}})
+			assert_eq(mv["t"], Protocol.OK, str(mv["p"]))
+			await _pump(4)
+			assert_false(dm["st"].prompt.is_empty(), "DM dostal výzvu k příležitostnému útoku")
+			assert_eq(str(dm["st"].prompt.get("kind", "")), "opportunity_attack")
+			assert_true(p1["st"].prompt.is_empty(), "hráč výzvu DM nevidí")
+			var pr2: Dictionary = dm["st"].prompt
+			assert_eq((await _req(dm, Protocol.REACTION_ANSWER, {"prompt_id": pr2["prompt_id"], "choice": "yes"}))["t"], Protocol.OK)
+			await _pump(4)
+			var found := false
+			for e in p1["st"].log:
+				if e.get("type", "") == "attack_resolved" and str(e["data"].get("attacker_id", "")) == "m1":
+					found = true
+			assert_true(found, "hráč vidí výsledek příležitostného útoku")
+			oa_done = true
+		elif cur == "pc_ch_pip" and not reconnected and p2_dropped_at < 0:
+			# Výpadek hráče 2 uprostřed souboje.
+			p2_dropped_at = dm["st"].seq
+			p2["net"].drop_connection()
+			await _pump(5)
+			await _req(dm, "dm.hidden_roll", {"dice": "1d20+2", "label": "Vnímání goblinů"})
+			assert_true(await _wait(func(): return p2["net"].is_open() and p2["net"].reconnects > 0, 600), "reconnect")
+			assert_true(await _wait(func(): return p2["st"].seq >= dm["st"].seq, 400), "hráč 2 dohnal stav")
+			reconnected = true
+		# Tah: útok na nejbližšího nepřítele, jinak pohyb k němu, pak konec tahu.
+		await _take_turn(who, cur)
+	print("    [itest] tahy=%d kolo=%d seq=%d souboj_aktivní=%s chyby=%d" % [turns, int(dm["st"].combat.get("round", 0)),
+		dm["st"].seq, str(dm["st"].in_combat()), errors.size()])
+	for c in dm["st"].combat.get("creatures", {}).values():
+		print("    [itest]   %s hp=%d pos=%s hidden=%s" % [c["name"], int(c.get("hp", 0)), str(c.get("pos")), str(c.get("hidden", false))])
+	for e in errors.slice(0, 5):
+		print("    [itest] chyba: ", e)
+	assert_true(oa_done, "příležitostný útok proběhl")
+	assert_true(reconnected, "reconnect proběhl")
+	assert_true(turns > 5, "odehráno víc tahů (%d)" % turns)
+	await _pump(5)
+	# Shoda stavu: každý bot má přesně to, co pro něj server vyfiltruje.
+	var camp: Campaign = _core().get_campaign("demo")
+	for b in [dm, p1, p2]:
+		var uid := str(b["net"].user["id"])
+		var expected: Dictionary = _core().view_for(camp, uid)
+		assert_eq(JSON.stringify(b["st"].combat, "", true), JSON.stringify(JsonUtil.normalize(expected["combat"]), "", true), "stav souboje %s" % b["name"])
+		assert_eq(b["st"].seq, camp.seq, "seq %s" % b["name"])
+	# Skrytý hod: hráč 2 ho po reconnectu dostal jen jako „DM hází za plentou“.
+	var hidden_seen := false
+	for e in p2["st"].log:
+		if e.get("type", "") == "roll" and bool(e["data"].get("hidden", false)):
+			hidden_seen = true
+			assert_false(e["data"].has("total"))
+	assert_true(hidden_seen, "skrytý hod dorazil i po reconnectu")
+	# Replay ze souboru = stav na serveru.
+	var replayed := Campaign.new("demo", camp.dir)
+	replayed.load_from_disk()
+	assert_eq(Replay.state_hash(replayed.combat), Replay.state_hash(camp.combat), "load z disku = živý stav")
+	for b in [dm, p1, p2]:
+		b["net"].close()
+	server_node.queue_free()
+	await tree.process_frame
+
+
+func _free(st: ClientState, cell: Array) -> bool:
+	var cs := st.combat_state()
+	var v := TacticalGrid.v2i(cell)
+	if not cs.grid().in_bounds(v) or cs.grid().is_blocked(v):
+		return false
+	return cs.creature_at(v) == ""
+
+
+func _take_turn(b: Dictionary, cur: String) -> void:
+	var st: ClientState = bots["dm"]["st"]
+	var cr: Dictionary = st.creature(cur)
+	if cr.is_empty() or int(cr.get("hp", 1)) <= 0:
+		await _req(b, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "end_turn"}})
+		await _pump(3)
+		await _answer_prompts()
+		return
+	var cs := st.combat_state()
+	var enemies := cs.enemies_of(cr).filter(func(e): return not Creature.is_dead(e) and not bool(e.get("hidden", false)))
+	if enemies.size() > 0 and cr.get("attacks", []).size() > 0:
+		enemies.sort_custom(func(a, c): return cs.gap_ft(cr, a) < cs.gap_ft(cr, c))
+		var target: Dictionary = enemies[0]
+		var atk: Dictionary = cr["attacks"][0]
+		if cs.gap_ft(cr, target) > int(atk.get("reach", 5)):
+			var reach := MoveAction.reachable_cells(cs, cr)
+			var best = null
+			var bd := 9999
+			for cell in reach:
+				var d := TacticalGrid.dist_cells(cell, Creature.pos(target))
+				if d < bd:
+					bd = d
+					best = cell
+			if best != null and best != Creature.pos(cr):
+				await _req(b, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "move", "to": [best.x, best.y]}})
+				await _pump(3)
+				await _answer_prompts()
+		cs = bots["dm"]["st"].combat_state()
+		cr = cs.creature(cur)
+		target = cs.creature(target["id"])
+		if not cr.is_empty() and not target.is_empty() and cs.gap_ft(cr, target) <= int(atk.get("reach", 5)) and int(cr.get("turn", {}).get("action", 0)) > 0:
+			await _req(b, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "attack", "attack_id": atk["id"], "target_id": target["id"]}})
+			await _pump(3)
+			await _answer_prompts()
+	if bots["dm"]["st"].current_id() == cur and bots["dm"]["st"].prompt.is_empty():
+		await _req(b, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "end_turn"}})
+		await _pump(3)
+		await _answer_prompts()
+
+
+func _answer_prompts() -> void:
+	for i in 10:
+		var pr: Dictionary = bots["dm"]["st"].prompt
+		if pr.is_empty():
+			return
+		var target: Dictionary = bots["dm"]
+		for n in bots:
+			if bots[n]["net"].user.get("id", "") == str(pr.get("to", "")):
+				target = bots[n]
+		await _req(target, Protocol.REACTION_ANSWER, {"prompt_id": pr["prompt_id"], "choice": "no"})
+		await _pump(3)

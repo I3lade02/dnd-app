@@ -27,7 +27,7 @@
    "id": "npc_vojta",
    "kind": "npc",
    "title": "Vojta, hostinský",
-   "body": "Hostinský U Rezavé podkovy. Ví o goblinech víc, než přiznává – platí jim výpalné.",
+   "body": "Hostinský U Rezavé podkovy. Ví o všem, co se ve vsi šustne, a rád si nechá zaplatit.",
    "links": [
     "loc_lomna"
    ],

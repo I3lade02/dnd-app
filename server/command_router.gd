@@ -1,0 +1,783 @@
+# command_router.gd – herní příkazy v otevřené kampani: postavy, akce v souboji, reakce, nastavení, chat
+# a příkazy DM (dm.*). Každá změna = události v logu kampaně; po každé změně se rozešle filtrovaný stav.
+# Neplatný požadavek → error, žádná událost.
+class_name CommandRouter
+extends RefCounted
+
+const SHORT_REST_RESOURCES := {"second_wind": 1, "adrenaline_rush": -1, "action_surge": -1, "channel_divinity": 1}
+
+var core  # ServerCore
+var ability_rolls: Dictionary = {}  # "<campaign>:<user>" -> poslední hody 4d6 (pro validaci metody „hod“)
+
+
+func _init(server_core) -> void:
+	core = server_core
+
+
+func _err(conn_id: int, code: String, msg: String, rid: String) -> void:
+	core.send_error(conn_id, code, msg, rid)
+
+
+func _ok(conn_id: int, rid: String, p: Dictionary = {}) -> void:
+	core.send(conn_id, Protocol.OK, p, rid)
+
+
+func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictionary, rid: String) -> void:
+	var uid := str(user["id"])
+	if not camp.is_member(uid):
+		_err(conn_id, "no_access", "Nejsi členem kampaně.", rid)
+		return
+	var is_dm := camp.is_dm(uid)
+	if t.begins_with("dm.") and not is_dm:
+		_err(conn_id, "not_dm", "Tohle smí jen DM.", rid)
+		return
+	match t:
+		Protocol.CHAR_ROLL_ABILITIES:
+			var d := Dice.new(int(Time.get_ticks_usec()))
+			var rolls := Dice.ability_rolls_4d6(d)
+			var totals: Array = rolls.map(func(r): return r["total"])
+			ability_rolls[camp.id + ":" + uid] = totals
+			core.send(conn_id, Protocol.ABILITY_ROLLS, {"rolls": rolls, "totals": totals}, rid)
+		Protocol.CHAR_CREATE:
+			_char_create(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_UPDATE:
+			_char_update(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_CLAIM:
+			var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+			if ch.is_empty() or not bool(ch.get("approved", false)) or str(ch.get("owner_user_id", "")) != "":
+				_err(conn_id, "cannot_claim", "Tuto postavu si nelze vzít.", rid)
+				return
+			_commit(camp, [camp.emit(Campaign.CHARACTER_CLAIMED, {"char_id": ch["id"], "user_id": uid})])
+			_ok(conn_id, rid)
+		Protocol.CHAR_RELEASE:
+			var ch2: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+			if ch2.is_empty() or (str(ch2.get("owner_user_id", "")) != uid and not is_dm):
+				_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+				return
+			_commit(camp, [camp.emit(Campaign.CHARACTER_CLAIMED, {"char_id": ch2["id"], "user_id": ""})])
+			_ok(conn_id, rid)
+		Protocol.ACTION_REQUEST:
+			_action(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.REACTION_ANSWER, Protocol.ROLL_PHYSICAL_RESULT:
+			_answer(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.PREFS_SET:
+			_prefs(conn_id, camp, uid, p, rid)
+		Protocol.CHAT_SEND:
+			var text := str(p.get("text", "")).strip_edges().left(500)
+			if text == "":
+				return
+			var to := str(p.get("to", ""))
+			var vis := "all"
+			if to != "":
+				vis = "dm+player:" + (to if is_dm else uid)
+			_commit(camp, [camp.emit(Campaign.CHAT_MESSAGE, {"from": uid, "from_name": camp.state["members"][uid].get("name", ""),
+				"text": text, "to": to}, vis)])
+			_ok(conn_id, rid)
+		_:
+			if t.begins_with("dm."):
+				_dm(conn_id, camp, uid, t.substr(3), p, rid)
+			else:
+				_err(conn_id, "unknown", "Neznámý příkaz %s." % t, rid)
+
+
+func _commit(camp: Campaign, events: Array) -> void:
+	core.broadcast(camp, events)
+
+
+# --- Postavy -----------------------------------------------------------------------------
+
+func _char_create(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	var choices: Dictionary = p.get("choices", {})
+	if str(choices.get("ability_method", "")) == "roll":
+		choices["rolled"] = ability_rolls.get(camp.id + ":" + uid, [])
+	var db := camp.engine.content as ContentDB
+	var b := CharacterBuilder.build(choices, db)
+	if not b["ok"]:
+		_err(conn_id, "invalid_character", "\n".join(b["errors"]), rid)
+		return
+	var ch: Dictionary = b["character"]
+	ch["id"] = "ch_" + Crypto.new().generate_random_bytes(4).hex_encode()
+	ch["owner_user_id"] = str(p.get("owner_user_id", "")) if is_dm else uid
+	ch["approved"] = is_dm
+	ch["description"] = str(choices.get("description", "")).left(1000)
+	ch["token_color"] = str(choices.get("token_color", "#4a7fc0"))
+	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch})])
+	_ok(conn_id, rid, {"char_id": ch["id"]})
+
+
+func _char_update(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	var old: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+	if old.is_empty() or (str(old.get("owner_user_id", "")) != uid and not is_dm):
+		_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+		return
+	var ch: Dictionary = old.duplicate(true)
+	# Popis a poznámky smí měnit vlastník vždy; celé volby jen před schválením (nebo DM).
+	for k in ["notes", "description", "token_color"]:
+		if p.has(k):
+			ch[k] = str(p[k]).left(4000)
+	if p.has("choices") and (is_dm or not bool(old.get("approved", false))):
+		var b := CharacterBuilder.build(p["choices"], camp.engine.content)
+		if not b["ok"]:
+			_err(conn_id, "invalid_character", "\n".join(b["errors"]), rid)
+			return
+		var nc: Dictionary = b["character"]
+		for k in ["id", "owner_user_id", "description", "token_color", "notes", "xp"]:
+			if ch.has(k):
+				nc[k] = ch[k]
+		nc["approved"] = is_dm and bool(old.get("approved", false))
+		ch = nc
+	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch})])
+	_ok(conn_id, rid)
+
+
+# --- Souboj: akce a reakce ------------------------------------------------------------------
+
+func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	if not camp.combat.is_active():
+		_err(conn_id, "no_combat", "Neprobíhá souboj.", rid)
+		return
+	if camp.pending != null:
+		_err(conn_id, "waiting", "Čeká se na odpověď (reakce nebo hod).", rid)
+		return
+	var actor_id := str(p.get("actor_id", ""))
+	var action: Dictionary = p.get("action", {})
+	var v := camp.engine.validate(camp.combat, {"user_id": uid, "is_dm": is_dm}, actor_id, action)
+	if not v["ok"]:
+		_err(conn_id, "invalid_action", v["reason"], rid)
+		return
+	var group := camp.next_group()
+	var evs: Array = []
+	evs.append(camp.emit(Campaign.ACTION_REQUESTED, {"actor_id": actor_id, "action": action, "user_id": uid}, "dm", group))
+	var actor := camp.combat.creature(actor_id)
+	if bool(actor.get("hidden", false)) and ["attack", "cast"].has(str(action.get("type", ""))):
+		evs.append(camp.emit(EventTypes.HIDDEN_CHANGED, {"creature_id": actor_id, "hidden": false}, "all", group))
+	var a2: Dictionary = action.duplicate(true)
+	a2["_group"] = group
+	var r := camp.engine.resolve(camp.combat, actor_id, a2, camp.dice)
+	evs.append_array(camp.record(r["events"]))
+	_set_pending(camp, r["pending"])
+	_commit(camp, evs)
+	_ok(conn_id, rid)
+
+
+func _set_pending(camp: Campaign, pending) -> void:
+	camp.pending = pending
+	camp.pending_deadline = 0
+	if pending != null:
+		var to := int(pending.prompt.get("timeout", 0))
+		if to > 0:
+			camp.pending_deadline = core.now_ms() + to * 1000
+	camp.save_pending()
+
+
+func _answer(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	if camp.pending == null:
+		_err(conn_id, "no_prompt", "Na nic se nečeká.", rid)
+		return
+	var pr: Dictionary = camp.pending.prompt
+	if str(p.get("prompt_id", "")) != str(pr.get("prompt_id", "")):
+		_err(conn_id, "stale_prompt", "Tahle výzva už neplatí.", rid)
+		return
+	if str(pr.get("to", "")) != uid and not is_dm:
+		_err(conn_id, "not_yours", "Tahle výzva není pro tebe.", rid)
+		return
+	var ans := {"choice": str(p.get("choice", "no"))}
+	if p.has("results"):
+		ans["results"] = p["results"]
+	if bool(p.get("digital", false)):
+		ans["digital"] = true
+	if p.has("option"):
+		ans["option"] = p["option"]
+	answer_pending(camp, ans)
+	_ok(conn_id, rid)
+
+
+func answer_pending(camp: Campaign, ans: Dictionary) -> void:
+	var r := camp.engine.resume(camp.combat, camp.pending, ans, camp.dice)
+	var evs := camp.record(r["events"])
+	_set_pending(camp, r["pending"])
+	_commit(camp, evs)
+
+
+func _prefs(conn_id: int, camp: Campaign, uid: String, p: Dictionary, rid: String) -> void:
+	var prefs := camp.prefs_of(uid)
+	if p.has("physical"):
+		prefs["physical"] = bool(p["physical"])
+	if p.has("oa_pref") and ["ask", "never", "always"].has(str(p["oa_pref"])):
+		prefs["oa_pref"] = str(p["oa_pref"])
+	var evs: Array = [camp.emit(Campaign.PREFS_SET, {"user_id": uid, "prefs": prefs}, "player:" + uid)]
+	if camp.combat.is_active():
+		evs.append(camp.emit(EventTypes.DICE_MODE_SET, {"user_id": uid, "physical": prefs["physical"], "oa_pref": prefs["oa_pref"]}, "dm+player:" + uid))
+	_commit(camp, evs)
+	_ok(conn_id, rid)
+
+
+# --- Příkazy DM ---------------------------------------------------------------------------
+
+func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, rid: String) -> void:
+	var cs := camp.combat
+	var in_combat := cs.is_active()
+	var cid := str(p.get("creature_id", ""))
+	var needs_combat := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token",
+		"move_token", "end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "reveal_token",
+		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital"]
+	if needs_combat.has(cmd) and not in_combat:
+		_err(conn_id, "no_combat", "Neprobíhá souboj.", rid)
+		return
+	if ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "move_any_token", "move_token", "remove_combatant",
+			"reveal_token", "trigger_ready"].has(cmd) and not cs.has_creature(cid):
+		_err(conn_id, "bad_target", "Neznámý tvor.", rid)
+		return
+	var blocked_by_pending := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "move_any_token", "move_token",
+		"end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "trigger_ready", "end_combat", "start_combat",
+		"edit_roll"]
+	if camp.pending != null and blocked_by_pending.has(cmd):
+		_err(conn_id, "waiting", "Nejdřív se musí vyřešit výzva (nebo ji zruš přes Vrátit).", rid)
+		return
+	var g := camp.next_group()
+	var evs: Array = []
+	match cmd:
+		"start_combat":
+			var res := start_combat(camp, p)
+			if not res["ok"]:
+				_err(conn_id, "cannot_start", res["reason"], rid)
+				return
+			evs = res["events"]
+		"set_hp":
+			var c := cs.creature(cid)
+			var hp := clampi(int(p.get("hp", 0)), 0, maxi(int(c.get("hp_max", 1)), int(p.get("hp", 0))))
+			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "hp", "target_id": cid, "before": c.get("hp", 0), "after": hp}, "all", g))
+			if hp > 0 and Conditions.has(c, "unconscious"):
+				evs.append(camp.emit(EventTypes.CONDITION_REMOVED, {"target_id": cid, "condition": "unconscious", "reason": "dm"}, "all", g))
+			elif hp == 0 and int(c.get("hp", 0)) > 0:
+				if c.get("kind", "") == "pc":
+					evs.append(camp.emit(EventTypes.CONDITION_ADDED, {"target_id": cid, "condition": "unconscious", "source_id": "dm", "ends": {}, "tag": "dying"}, "all", g))
+				else:
+					evs.append(camp.emit(EventTypes.DIED, {"creature_id": cid, "reason": "dm"}, "all", g))
+		"set_temp_hp":
+			var c2 := cs.creature(cid)
+			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "temp_hp", "target_id": cid, "before": c2.get("temp_hp", 0), "after": maxi(0, int(p.get("temp_hp", 0)))}, "all", g))
+		"add_condition", "remove_condition":
+			var cond := str(p.get("condition", ""))
+			if not Conditions.ALL.has(cond):
+				_err(conn_id, "bad_condition", "Neznámý stav.", rid)
+				return
+			var ctx := camp.engine.manual(g)
+			if cmd == "add_condition":
+				var extra := {}
+				if cond == "exhaustion":
+					extra["levels"] = int(p.get("levels", 1))
+				camp.engine.add_condition(cs, ctx, cid, cond, "dm", {}, extra)
+			else:
+				camp.engine.remove_condition(cs, ctx, cid, cond, "dm")
+			evs = camp.record(camp.engine.take_events())
+		"undo":
+			var grp := ""
+			if camp.pending != null:
+				grp = camp.pending.group
+				_set_pending(camp, null)
+			else:
+				grp = Replay.last_undoable_group(camp.combat_events)
+			if grp == "":
+				_err(conn_id, "nothing_to_undo", "Není co vrátit.", rid)
+				return
+			evs.append(camp.emit(EventTypes.UNDO, {"group": grp}, "all", g))
+		"move_any_token", "move_token":
+			var to: Array = p.get("to", [])
+			var cell := TacticalGrid.v2i(to)
+			if to.size() != 2 or not cs.grid().in_bounds(cell):
+				_err(conn_id, "bad_cell", "Neplatné pole.", rid)
+				return
+			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "pos", "target_id": cid, "before": cs.creature(cid).get("pos", [0, 0]), "after": [cell.x, cell.y]}, "all", g))
+		"end_turn":
+			var cur := cs.current_id()
+			var r := camp.engine.resolve(cs, cur, {"type": "end_turn", "_group": g}, camp.dice)
+			evs = camp.record(r["events"])
+			_set_pending(camp, r["pending"])
+		"reorder_initiative":
+			var order: Array = p.get("order", [])
+			var have: Array = cs.data.get("order", []).duplicate()
+			var o2: Array = order.duplicate()
+			have.sort()
+			o2.sort()
+			if have != o2:
+				_err(conn_id, "bad_order", "Pořadí musí obsahovat všechny účastníky.", rid)
+				return
+			evs.append(camp.emit(EventTypes.INITIATIVE_REORDERED, {"order": order}, "all", g))
+		"add_combatant":
+			var res2 := add_combatant(camp, p, g)
+			if not res2["ok"]:
+				_err(conn_id, "cannot_add", res2["reason"], rid)
+				return
+			evs = res2["events"]
+		"remove_combatant":
+			if cs.current_id() == cid:
+				var r2 := camp.engine.resolve(cs, cid, {"type": "end_turn", "_group": g}, camp.dice)
+				evs.append_array(camp.record(r2["events"]))
+				if r2["pending"] != null:
+					_set_pending(camp, r2["pending"])
+			evs.append(camp.emit(EventTypes.COMBATANT_REMOVED, {"creature_id": cid}, "all", g))
+		"reveal_token":
+			evs.append(camp.emit(EventTypes.HIDDEN_CHANGED, {"creature_id": cid, "hidden": bool(p.get("hidden", false))}, "all", g))
+		"grant_inspiration":
+			if cs.has_creature(cid):
+				evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "field", "field": "inspiration", "target_id": cid, "before": cs.creature(cid).get("inspiration", false), "after": true}, "all", g))
+			else:
+				var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+				if ch.is_empty():
+					_err(conn_id, "bad_target", "Neznámý tvor nebo postava.", rid)
+					return
+				var c3: Dictionary = ch.duplicate(true)
+				c3["heroic_inspiration"] = true
+				evs.append(camp.emit(Campaign.CHARACTER_SAVED, {"character": c3}, "all", g))
+		"trigger_ready":
+			var v := camp.engine.validate(cs, {"user_id": uid, "is_dm": true}, cid, {"type": "trigger_ready"})
+			if not v["ok"]:
+				_err(conn_id, "invalid_action", v["reason"], rid)
+				return
+			var r3 := camp.engine.resolve(cs, cid, {"type": "trigger_ready", "_group": g}, camp.dice)
+			evs = camp.record(r3["events"])
+			_set_pending(camp, r3["pending"])
+		"set_reaction_timeout":
+			var secs := clampi(int(p.get("seconds", 30)), 5, 600)
+			evs.append(camp.emit(Campaign.CAMPAIGN_SETTING, {"key": "reaction_timeout", "value": secs}, "all", g))
+			if in_combat:
+				evs.append(camp.emit(EventTypes.SETTING_CHANGED, {"key": "reaction_timeout", "value": secs}, "all", g))
+		"set_setting":
+			var key := str(p.get("key", ""))
+			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results"].has(key):
+				_err(conn_id, "bad_setting", "Neznámé nastavení.", rid)
+				return
+			evs.append(camp.emit(Campaign.CAMPAIGN_SETTING, {"key": key, "value": bool(p.get("value", false))}, "all", g))
+			if in_combat:
+				evs.append(camp.emit(EventTypes.SETTING_CHANGED, {"key": key, "value": bool(p.get("value", false))}, "all", g))
+		"force_digital":
+			var target_user := str(p.get("user_id", ""))
+			evs.append(camp.emit(EventTypes.DICE_MODE_SET, {"user_id": target_user, "physical": false}, "dm+player:" + target_user, g))
+			if camp.pending != null and str(camp.pending.prompt.get("kind", "")) == "physical_roll" and str(camp.pending.prompt.get("to", "")) == target_user:
+				_commit(camp, evs)
+				answer_pending(camp, {"choice": "roll", "digital": true})
+				_ok(conn_id, rid)
+				return
+		"end_combat":
+			evs = end_combat(camp, g)
+		"hidden_roll":
+			var expr := str(p.get("dice", "1d20"))
+			var parsed := Dice.parse(expr)
+			if parsed["terms"].is_empty():
+				_err(conn_id, "bad_dice", "Neplatný zápis kostek.", rid)
+				return
+			var rr := camp.dice.roll_expr(expr)
+			evs.append(camp.emit(Campaign.HIDDEN_ROLL, {"dice": expr, "results": rr["results"], "total": rr["total"],
+				"label": str(p.get("label", "")).left(80), "public": bool(p.get("public", false))}, "all", g))
+		"award_xp":
+			var amount := int(p.get("amount", 0))
+			var ids: Array = p.get("char_ids", [])
+			var after := {}
+			for chid in ids:
+				var ch2: Dictionary = camp.state["characters"].get(str(chid), {})
+				if not ch2.is_empty():
+					after[chid] = maxi(0, int(ch2.get("xp", 0)) + amount)
+			if after.is_empty():
+				_err(conn_id, "bad_target", "Vyber postavy.", rid)
+				return
+			evs.append(camp.emit(Campaign.XP_AWARDED, {"char_ids": ids, "amount": amount, "after": after}, "all", g))
+		"give_item":
+			var ch3: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+			if ch3.is_empty():
+				_err(conn_id, "bad_target", "Neznámá postava.", rid)
+				return
+			var inv: Array = ch3.get("inventory", []).duplicate(true)
+			var item := str(p.get("item", "")).strip_edges()
+			var qty := int(p.get("qty", 1))
+			if item != "":
+				var found := false
+				for it in inv:
+					if it.get("item", "") == item:
+						it["qty"] = int(it.get("qty", 1)) + qty
+						found = true
+				if not found:
+					inv.append({"item": item, "qty": qty})
+				inv = inv.filter(func(it): return int(it.get("qty", 1)) > 0)
+			evs.append(camp.emit(Campaign.ITEM_GIVEN, {"char_id": ch3["id"], "item": item, "qty": qty, "gold": int(p.get("gold", 0)),
+				"inventory_after": inv, "gold_after": maxi(0, int(ch3.get("gold", 0)) + int(p.get("gold", 0)))}, "all", g))
+		"short_rest", "long_rest":
+			if in_combat:
+				_err(conn_id, "in_combat", "Odpočinek nejde během souboje.", rid)
+				return
+			evs.append(camp.emit(Campaign.REST_TAKEN, {"kind": cmd, "characters": rest_result(camp, cmd == "long_rest", p.get("char_ids", []))}, "all", g))
+		"approve_character":
+			var ch4: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+			if ch4.is_empty():
+				_err(conn_id, "bad_target", "Neznámá postava.", rid)
+				return
+			evs.append(camp.emit(Campaign.CHARACTER_APPROVED, {"char_id": ch4["id"], "approved": bool(p.get("approved", true)), "note": str(p.get("note", ""))}, "all", g))
+		"delete_character":
+			evs.append(camp.emit(Campaign.CHARACTER_DELETED, {"char_id": str(p.get("char_id", ""))}, "all", g))
+		"create_invite":
+			evs.append(camp.emit(Campaign.INVITE_CREATED, {"code": core.new_invite_code()}, "dm", g))
+			core.update_meta(camp)
+		"revoke_invite":
+			evs.append(camp.emit(Campaign.INVITE_REVOKED, {"code": str(p.get("code", ""))}, "dm", g))
+			core.update_meta(camp)
+		"reveal_area", "hide_area":
+			var res3 := fog_change(camp, p, cmd == "reveal_area")
+			if not res3["ok"]:
+				_err(conn_id, "bad_area", res3["reason"], rid)
+				return
+			evs.append(camp.emit(Campaign.FOG_CHANGED, res3["data"], "dm", g))
+		"door":
+			var did := str(p.get("door_id", ""))
+			if in_combat and cs.data["grid"].get("doors", {}).has(did):
+				var dd: Dictionary = {"door_id": did, "open": bool(p.get("open", true))}
+				if p.has("locked"):
+					dd["locked"] = bool(p["locked"])
+				evs.append(camp.emit(EventTypes.DOOR_CHANGED, dd, "all", g))
+			var mid := str(p.get("map_id", cs.data.get("map_id", "")))
+			var m: Dictionary = camp.state["maps"].get(mid, {}).duplicate(true)
+			if not m.is_empty():
+				for o in m.get("layers", {}).get("objects", []):
+					if o.get("id", "") == did:
+						o["state"] = "open" if bool(p.get("open", true)) else "closed"
+						if p.has("locked"):
+							o["locked"] = bool(p["locked"])
+						if p.has("secret"):
+							o["secret"] = bool(p["secret"])
+				evs.append(camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm", g))
+		"save_map":
+			var mp: Dictionary = p.get("map", {})
+			var errs := ContentValidator.validate_map(mp)
+			if errs.size() > 0:
+				_err(conn_id, "bad_map", "\n".join(errs), rid)
+				return
+			evs.append(camp.emit(Campaign.MAP_SAVED, {"map": mp}, "dm", g))
+		"save_encounter":
+			var en: Dictionary = p.get("encounter", {})
+			if str(en.get("id", "")) == "":
+				_err(conn_id, "bad_encounter", "Encounter musí mít id.", rid)
+				return
+			evs.append(camp.emit(Campaign.ENCOUNTER_SAVED, {"encounter": en}, "dm", g))
+		"save_wiki":
+			var wo: Dictionary = p.get("obj", {})
+			if str(wo.get("id", "")) == "":
+				_err(conn_id, "bad_wiki", "Objekt musí mít id.", rid)
+				return
+			evs.append(camp.emit(Campaign.WIKI_SAVED, {"obj": wo}, "all" if bool(wo.get("players_know", false)) else "dm", g))
+		"edit_roll":
+			var res4 := edit_roll(camp, str(p.get("roll_id", "")), p.get("results", []))
+			if not res4["ok"]:
+				_err(conn_id, "cannot_edit", res4["reason"], rid)
+				return
+			evs = res4["events"]
+		_:
+			_err(conn_id, "unknown", "Neznámý příkaz DM: %s" % cmd, rid)
+			return
+	_commit(camp, evs)
+	_ok(conn_id, rid)
+
+
+# --- Start a konec souboje ------------------------------------------------------------------------
+
+func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
+	if camp.combat.is_active():
+		return {"ok": false, "reason": "Souboj už probíhá."}
+	var db: ContentDB = camp.engine.content
+	var enc: Dictionary = camp.state["encounters"].get(str(p.get("encounter_id", "")), {})
+	var map_id := str(enc.get("map_id", p.get("map_id", "")))
+	var m: Dictionary = camp.state["maps"].get(map_id, {})
+	if m.is_empty():
+		return {"ok": false, "reason": "Encounter nebo mapa neexistuje."}
+	var grid := TacticalGrid.data_from_map(m)
+	var tg := TacticalGrid.from_data(grid)
+	var creatures := {}
+	var taken := {}
+	# Monstra
+	var n := 0
+	var monsters: Array = enc.get("monsters", []).duplicate(true)
+	monsters.append_array(p.get("monsters", []))
+	for mon in monsters:
+		n += 1
+		var mcid := "m%d" % n
+		var cr := db.monster_to_creature(str(mon.get("monster_id", "")), mcid, str(mon.get("name", "")), not bool(p.get("roll_hp", false)), camp.dice)
+		if cr.is_empty():
+			continue
+		cr["pos"] = mon.get("cell", [0, 0]).duplicate()
+		cr["hidden"] = bool(mon.get("hidden", false)) and not bool(p.get("reveal_hidden", true))
+		for cell in Creature.footprint(cr):
+			taken[cell] = true
+		creatures[mcid] = cr
+	# Postavy: vybrané, jinak všechny schválené s vlastníkem.
+	var char_ids: Array = p.get("character_ids", [])
+	if char_ids.is_empty():
+		for chid in camp.state["characters"]:
+			var ch: Dictionary = camp.state["characters"][chid]
+			if bool(ch.get("approved", false)) and str(ch.get("owner_user_id", "")) != "" and not bool(ch.get("dead", false)):
+				char_ids.append(chid)
+	if char_ids.is_empty():
+		return {"ok": false, "reason": "Žádná postava – hráči si musí vybrat postavy (nebo je vyber ručně)."}
+	var cells: Array = enc.get("party_cells", []).duplicate()
+	for sp in m.get("spawns", []):
+		cells.append(sp.get("cell", [0, 0]))
+	for chid in char_ids:
+		var ch2: Dictionary = camp.state["characters"].get(str(chid), {})
+		if ch2.is_empty():
+			continue
+		var pcid := "pc_" + str(chid)
+		var cr2 := CharacterBuilder.to_creature(ch2, db, pcid)
+		cr2["token_color"] = str(ch2.get("token_color", ""))
+		var pos := _free_cell(tg, cells, taken)
+		cr2["pos"] = [pos.x, pos.y]
+		taken[pos] = true
+		creatures[pcid] = cr2
+	var physical := {}
+	var oa := {}
+	for uid in camp.state.get("members", {}):
+		var pr := camp.prefs_of(uid)
+		physical[uid] = bool(pr.get("physical", false))
+		oa[uid] = str(pr.get("oa_pref", "ask"))
+	var settings: Dictionary = camp.state.get("settings", {}).duplicate()
+	var g := camp.next_group()
+	var setup := {"combat_id": "combat_%d" % (camp.seq + 1), "creatures": creatures, "grid": grid, "map_id": map_id,
+		"encounter_id": enc.get("id", ""), "settings": settings, "physical": physical, "oa_pref": oa,
+		"surprised": p.get("surprised", []), "_group": g}
+	var r := camp.engine.start_combat(camp.combat, setup, camp.dice)
+	var evs := camp.record(r["events"])
+	_set_pending(camp, r["pending"])
+	return {"ok": true, "events": evs}
+
+
+func _free_cell(tg: TacticalGrid, preferred: Array, taken: Dictionary) -> Vector2i:
+	for c in preferred:
+		var v := TacticalGrid.v2i(c)
+		if tg.in_bounds(v) and not tg.is_blocked(v) and not taken.has(v):
+			return v
+	# Nejbližší volné pole k prvnímu preferovanému (nebo k [1,1]).
+	var origin := TacticalGrid.v2i(preferred[0]) if preferred.size() > 0 else Vector2i(1, 1)
+	var best := origin
+	var bd := 99999
+	for y in tg.h:
+		for x in tg.w:
+			var v2 := Vector2i(x, y)
+			if tg.is_blocked(v2) or taken.has(v2):
+				continue
+			var d := TacticalGrid.dist_cells(origin, v2)
+			if d < bd:
+				bd = d
+				best = v2
+	return best
+
+
+func add_combatant(camp: Campaign, p: Dictionary, g: String) -> Dictionary:
+	var cs := camp.combat
+	var db: ContentDB = camp.engine.content
+	var cr := {}
+	if p.has("monster_id"):
+		var k := 1
+		while cs.has_creature("m%d" % k):
+			k += 1
+		cr = db.monster_to_creature(str(p["monster_id"]), "m%d" % k, str(p.get("name", "")), true, camp.dice)
+	elif p.has("char_id"):
+		var ch: Dictionary = camp.state["characters"].get(str(p["char_id"]), {})
+		if not ch.is_empty() and not cs.has_creature("pc_" + str(ch["id"])):
+			cr = CharacterBuilder.to_creature(ch, db, "pc_" + str(ch["id"]))
+			cr["token_color"] = str(ch.get("token_color", ""))
+	if cr.is_empty():
+		return {"ok": false, "reason": "Neznámé monstrum nebo postava."}
+	var cell := TacticalGrid.v2i(p.get("cell", [1, 1]))
+	var taken := {}
+	for c in cs.creatures():
+		for f in Creature.footprint(c):
+			taken[f] = true
+	var pos := _free_cell(cs.grid(), [[cell.x, cell.y]], taken)
+	cr["pos"] = [pos.x, pos.y]
+	cr["hidden"] = bool(p.get("hidden", false))
+	var roll := camp.dice.roll_die(20)
+	var total := roll + int(cr.get("initiative_bonus", 0))
+	var order: Array = cs.data.get("order", []).duplicate()
+	var idx := order.size()
+	for i in order.size():
+		if int(cs.data.get("initiative", {}).get(order[i], {}).get("total", 0)) < total:
+			idx = i
+			break
+	order.insert(idx, cr["id"])
+	var evs: Array = []
+	evs.append(camp.emit(EventTypes.COMBATANT_ADDED, {"creature": cr, "order": order}, "all", g))
+	evs.append(camp.emit(EventTypes.ROLL, {"roll_id": g + ":init", "roller_id": cr["id"], "kind": "initiative", "dice": "1d20",
+		"results": [roll], "kept": [roll], "modifier": int(cr.get("initiative_bonus", 0)), "total": total, "adv": "none",
+		"physical": false, "hidden": cr.get("kind", "") != "pc"}, "all", g))
+	evs.append(camp.emit(EventTypes.INITIATIVE_SET, {"creature_id": cr["id"], "total": total,
+		"dex": int(cr.get("abilities", {}).get("dex", 10)), "tiebreak": 0}, "all", g))
+	return {"ok": true, "events": evs}
+
+
+func end_combat(camp: Campaign, g: String) -> Array:
+	var cs := camp.combat
+	var synced := {}
+	var xp := 0
+	var defeated: Array = []
+	for c in cs.creatures():
+		var chid := str(c.get("char_id", ""))
+		if c.get("kind", "") == "pc" and chid != "" and camp.state["characters"].has(chid):
+			synced[chid] = CharacterBuilder.sync_from_creature(camp.state["characters"][chid], c)
+		elif c.get("side", "") == "enemy" and (Creature.is_dead(c) or int(c.get("hp", 1)) <= 0):
+			var m := (camp.engine.content as ContentDB).monster(str(c.get("monster_id", "")))
+			xp += int(m.get("xp", 0))
+			defeated.append(c.get("name", ""))
+	var evs: Array = []
+	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "rounds": cs.data.get("round", 0),
+		"participants": synced.keys()}, "all", g))
+	evs.append(camp.emit(Campaign.CHARACTERS_SYNCED, {"characters": synced}, "all", g))
+	_set_pending(camp, null)
+	return evs
+
+
+# --- Odpočinek, mlha, úprava hodu ---------------------------------------------------------------
+
+func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
+	var out := {}
+	var db: ContentDB = camp.engine.content
+	var all_ids: Array = ids if ids.size() > 0 else camp.state["characters"].keys()
+	for chid in all_ids:
+		var ch: Dictionary = camp.state["characters"].get(str(chid), {})
+		if ch.is_empty() or bool(ch.get("dead", false)):
+			continue
+		var c: Dictionary = ch.duplicate(true)
+		var d := CharacterBuilder.derive(c, db)
+		var hpmax := int(d["hp_max"])
+		var hp: Dictionary = c.get("hp", {"max": hpmax, "current": hpmax, "temp": 0})
+		var hd: Dictionary = c.get("hit_dice", {"die": "d8", "total": 1, "spent": 0})
+		var res: Dictionary = c.get("resources", {})
+		if long_rest:
+			hp["current"] = hpmax
+			hp["temp"] = 0
+			hd["spent"] = maxi(0, int(hd.get("spent", 0)) - maxi(1, int(int(hd.get("total", 1)) / 2)))
+			for r in res:
+				if res[r] is Dictionary:
+					res[r]["current"] = int(res[r].get("max", 0))
+			for k in c.get("slots", {}):
+				c["slots"][k]["current"] = int(c["slots"][k].get("max", 0))
+			for k in c.get("free_casts", {}):
+				c["free_casts"][k]["current"] = int(c["free_casts"][k].get("max", 1))
+			var conds: Array = []
+			for x in c.get("conditions", []):
+				var cx: Dictionary = x if x is Dictionary else {"id": str(x)}
+				if cx.get("id", "") == "exhaustion":
+					if int(cx.get("level", 1)) > 1:
+						cx["level"] = int(cx.get("level", 1)) - 1
+						conds.append(cx)
+				elif not ["unconscious", "prone"].has(cx.get("id", "")):
+					conds.append(cx)
+			c["conditions"] = conds
+			c["death_saves"] = {"s": 0, "f": 0}
+			c["mage_armor"] = false
+		else:
+			# Krátký: utratí kostky životů, dokud chybí HP (výchozí chování, DM může HP upravit).
+			var die := int(str(hd.get("die", "d8")).substr(1))
+			var con := Ability.mod(int(d["abilities"].get("con", 10)))
+			while int(hp.get("current", 0)) < hpmax and int(hd.get("spent", 0)) < int(hd.get("total", 1)):
+				var roll := camp.dice.roll_die(die)
+				hp["current"] = mini(hpmax, int(hp["current"]) + maxi(1, roll + con))
+				hd["spent"] = int(hd.get("spent", 0)) + 1
+			for r in res:
+				if SHORT_REST_RESOURCES.has(r) and res[r] is Dictionary:
+					var amt := int(SHORT_REST_RESOURCES[r])
+					var mx := int(res[r].get("max", 0))
+					res[r]["current"] = mx if amt < 0 else mini(mx, int(res[r].get("current", 0)) + amt)
+		hp["max"] = hpmax
+		c["hp"] = hp
+		c["hit_dice"] = hd
+		c["resources"] = res
+		out[chid] = c
+	return out
+
+
+func fog_change(camp: Campaign, p: Dictionary, reveal: bool) -> Dictionary:
+	var mid := str(p.get("map_id", camp.combat.data.get("map_id", "")))
+	var m: Dictionary = camp.state["maps"].get(mid, {})
+	if m.is_empty():
+		return {"ok": false, "reason": "Neznámá mapa."}
+	var fog := camp.fog_for(mid)
+	var rev := {}
+	for c in fog.get("revealed", []):
+		rev[Vector2i(int(c[0]), int(c[1]))] = true
+	var cells: Array = []
+	if bool(p.get("all", false)):
+		for y in int(m.get("height", 0)):
+			for x in int(m.get("width", 0)):
+				cells.append([x, y])
+	elif p.has("area_id"):
+		for a in m.get("areas", []):
+			if a.get("id", "") == str(p["area_id"]):
+				cells = a.get("cells", [])
+	else:
+		cells = p.get("cells", [])
+	for c in cells:
+		var v := Vector2i(int(c[0]), int(c[1]))
+		if reveal:
+			rev[v] = true
+		else:
+			rev.erase(v)
+	var out: Array = []
+	for v2 in rev:
+		out.append([v2.x, v2.y])
+	out.sort()
+	var enabled := bool(p.get("enabled", fog.get("enabled", true)))
+	return {"ok": true, "data": {"map_id": mid, "enabled": enabled, "revealed": out}}
+
+
+func edit_roll(camp: Campaign, roll_id: String, new_results: Array) -> Dictionary:
+	# Úprava výsledku hodu: vrátí celou skupinu (akci) a přehraje ji znovu se stejnými hody,
+	# jen upravený hod má nové hodnoty. Odpovědi na výzvy se použijí stejné.
+	var evs: Array = camp.combat_events
+	var group := ""
+	for e in evs:
+		if e.get("type", "") == EventTypes.ROLL and str(e.get("data", {}).get("roll_id", "")) == roll_id:
+			group = str(e.get("group", ""))
+	if group == "":
+		return {"ok": false, "reason": "Hod nenalezen (lze upravit jen hody v aktuálním souboji)."}
+	if Replay.last_undoable_group(evs) != group:
+		return {"ok": false, "reason": "Upravit lze jen hod z poslední akce."}
+	var action: Dictionary = {}
+	var actor := ""
+	for e2 in JsonUtil.load_lines(camp.dir.path_join("events.jsonl")) if camp.persist else []:
+		if str(e2.get("group", "")) == group and e2.get("type", "") == Campaign.ACTION_REQUESTED:
+			action = e2["data"]["action"]
+			actor = str(e2["data"]["actor_id"])
+	if action.is_empty():
+		return {"ok": false, "reason": "Tuto akci nelze přehrát znovu."}
+	var forced: Array = []
+	var answers: Array = []
+	for e3 in evs:
+		if str(e3.get("group", "")) != group:
+			continue
+		if e3.get("type", "") == EventTypes.ROLL:
+			var res: Array = e3["data"].get("results", [])
+			if str(e3["data"].get("roll_id", "")) == roll_id:
+				if new_results.size() != res.size():
+					return {"ok": false, "reason": "Počet kostek nesouhlasí (%d)." % res.size()}
+				res = new_results
+			forced.append_array(res)
+		elif e3.get("type", "") == EventTypes.REACTION_ANSWERED:
+			answers.append({"choice": e3["data"].get("choice", "no")})
+	var out: Array = []
+	var g := camp.next_group()
+	out.append(camp.emit(EventTypes.UNDO, {"group": group, "reason": "edit_roll"}, "all", g))
+	var d := Dice.new(1)
+	d.force(forced)
+	var a2: Dictionary = action.duplicate(true)
+	a2["_group"] = g
+	out.append(camp.emit(Campaign.ACTION_REQUESTED, {"actor_id": actor, "action": action, "user_id": "dm", "edited": true}, "dm", g))
+	var saved_phys: Dictionary = camp.combat.data.get("physical", {}).duplicate()
+	camp.combat.data["physical"] = {}
+	var r := camp.engine.resolve(camp.combat, actor, a2, d)
+	var collected: Array = r["events"]
+	var guard := 0
+	while r["pending"] != null and guard < 20:
+		guard += 1
+		var ans: Dictionary = answers.pop_front() if answers.size() > 0 else {"choice": "no"}
+		r = camp.engine.resume(camp.combat, r["pending"], ans, d)
+		collected.append_array(r["events"])
+	camp.combat.data["physical"] = saved_phys
+	out.append_array(camp.record(collected))
+	camp.dice = Dice.new(int(Time.get_ticks_usec()))
+	return {"ok": true, "events": out}

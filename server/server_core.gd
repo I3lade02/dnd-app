@@ -1,0 +1,358 @@
+# server_core.gd – jádro serveru nezávislé na transportu: spojení, přihlášení, seznam/založení/otevření kampaní,
+# rozesílání filtrovaných událostí a stavu, timeouty reakcí. Herní příkazy zpracuje CommandRouter.
+# Transport (WebSocket v server_main.gd nebo loopback pro hot-seat) volá connect_client / handle_text / tick
+# a předá funkci `sender(conn_id, text)` pro odesílání.
+class_name ServerCore
+extends RefCounted
+
+const INVITE_ALPHABET := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # bez 0/O, 1/l/I
+
+var data_dir: String = ""
+var dev: bool = false
+var auth: Auth
+var campaigns: Dictionary = {}       # id -> Campaign (načtené)
+var index: Dictionary = {}           # id -> meta (všechny kampaně na disku)
+var conns: Dictionary = {}           # conn_id -> {user: {}, campaign_id, ip, token}
+var sender: Callable                 # func(conn_id: int, text: String)
+var router: CommandRouter
+var now_override: int = -1
+var log_enabled: bool = true
+var _crypto := Crypto.new()
+
+
+func _init(dir: String, dev_mode: bool = false, send_fn: Callable = Callable()) -> void:
+	data_dir = dir
+	dev = dev_mode
+	sender = send_fn
+	DirAccess.make_dir_recursive_absolute(data_dir.path_join("campaigns"))
+	auth = Auth.new(data_dir)
+	router = CommandRouter.new(self)
+	_load_index()
+	if dev:
+		DevSeed.seed(self)
+
+
+func log_line(text: String) -> void:
+	if log_enabled:
+		print("[server] ", text)
+
+
+func now_ms() -> int:
+	return now_override if now_override >= 0 else int(Time.get_unix_time_from_system() * 1000.0)
+
+
+# --- Kampaně na disku -----------------------------------------------------------------
+
+func _load_index() -> void:
+	index = {}
+	var base := data_dir.path_join("campaigns")
+	var d := DirAccess.open(base)
+	if d == null:
+		return
+	for sub in d.get_directories():
+		var meta: Dictionary = JsonUtil.load_file(base.path_join(sub).path_join("campaign.json"), {})
+		if not meta.is_empty():
+			index[sub] = meta
+
+
+func campaign_dir(cid: String) -> String:
+	return data_dir.path_join("campaigns").path_join(cid)
+
+
+func get_campaign(cid: String) -> Campaign:
+	if campaigns.has(cid):
+		return campaigns[cid]
+	if not index.has(cid):
+		return null
+	var c := Campaign.new(cid, campaign_dir(cid))
+	if not c.load_from_disk():
+		return null
+	campaigns[cid] = c
+	return c
+
+
+func create_campaign(name: String, dm_user: Dictionary, cid: String = "") -> Campaign:
+	if cid == "":
+		cid = "c_" + _crypto.generate_random_bytes(5).hex_encode()
+	var c := Campaign.new(cid, campaign_dir(cid))
+	DirAccess.make_dir_recursive_absolute(c.dir)
+	var st := Campaign.empty_state(cid, name, str(dm_user["id"]), str(dm_user["username"]))
+	c.emit(Campaign.CAMPAIGN_CREATED, {"state": st}, "dm")
+	c.emit(Campaign.INVITE_CREATED, {"code": new_invite_code()}, "dm")
+	c.save_meta()
+	campaigns[cid] = c
+	index[cid] = c.meta()
+	return c
+
+
+func update_meta(c: Campaign) -> void:
+	c.save_meta()
+	index[c.id] = c.meta()
+
+
+func new_invite_code() -> String:
+	var b := _crypto.generate_random_bytes(8)
+	var s := ""
+	for i in 8:
+		s += INVITE_ALPHABET[b[i] % INVITE_ALPHABET.length()]
+	return s
+
+
+func find_invite(code: String) -> String:
+	code = code.strip_edges().to_upper()
+	for cid in index:
+		var inv: Dictionary = index[cid].get("invites", {})
+		if inv.has(code) and bool(inv[code].get("active", false)):
+			return cid
+	return ""
+
+
+# --- Spojení ----------------------------------------------------------------------------
+
+func connect_client(conn_id: int, ip: String = "") -> void:
+	conns[conn_id] = {"user": {}, "campaign_id": "", "ip": ip}
+
+
+func disconnect_client(conn_id: int) -> void:
+	conns.erase(conn_id)
+
+
+func send(conn_id: int, t: String, p: Dictionary = {}, id: String = "") -> void:
+	if sender.is_valid():
+		sender.call(conn_id, Protocol.make(t, p, id))
+
+
+func send_error(conn_id: int, code: String, message: String, ref_id: String = "") -> void:
+	send(conn_id, Protocol.ERROR, {"code": code, "message": message, "ref_id": ref_id}, ref_id)
+
+
+func user_of(conn_id: int) -> Dictionary:
+	return conns.get(conn_id, {}).get("user", {})
+
+
+func handle_text(conn_id: int, text: String) -> void:
+	var msg := Protocol.parse(text)
+	if msg.is_empty():
+		send_error(conn_id, "bad_message", "Neplatná zpráva.")
+		return
+	handle(conn_id, msg)
+
+
+func handle(conn_id: int, msg: Dictionary) -> void:
+	if not conns.has(conn_id):
+		connect_client(conn_id)
+	var t: String = msg["t"]
+	var p: Dictionary = msg["p"]
+	var rid: String = msg.get("id", "")
+	match t:
+		Protocol.PING:
+			send(conn_id, Protocol.PONG, {"t": p.get("t", 0)}, rid)
+			return
+		Protocol.AUTH_REGISTER:
+			var r := auth.register(str(p.get("username", "")), str(p.get("password", "")))
+			if not r["ok"]:
+				send_error(conn_id, r["code"], r["message"], rid)
+				return
+			var l := auth.login(str(p.get("username", "")), str(p.get("password", "")), conns[conn_id]["ip"])
+			_auth_ok(conn_id, l["user"], l.get("token", ""), rid)
+			return
+		Protocol.AUTH_LOGIN:
+			var l2 := auth.login(str(p.get("username", "")), str(p.get("password", "")), conns[conn_id]["ip"])
+			if not l2["ok"]:
+				send_error(conn_id, l2["code"], l2["message"], rid)
+				return
+			_auth_ok(conn_id, l2["user"], l2["token"], rid)
+			return
+		Protocol.AUTH_RESUME:
+			var u := auth.resume(str(p.get("token", "")))
+			if u.is_empty():
+				send_error(conn_id, "bad_token", "Přihlášení vypršelo, přihlas se znovu.", rid)
+				return
+			_auth_ok(conn_id, u, str(p.get("token", "")), rid)
+			return
+		Protocol.AUTH_DEV:
+			if not dev:
+				send_error(conn_id, "dev_disabled", "Server neběží v režimu --dev.", rid)
+				return
+			var name := str(p.get("username", ""))
+			if not ["dm", "hrac1", "hrac2", "hrac3"].has(name):
+				send_error(conn_id, "bad_dev_user", "Dev uživatelé: dm, hrac1, hrac2, hrac3.", rid)
+				return
+			var du := auth.ensure_dev_user(name)
+			_auth_ok(conn_id, du, auth.issue_token(str(du["id"])), rid)
+			return
+	var user := user_of(conn_id)
+	if user.is_empty():
+		send_error(conn_id, "not_logged_in", "Nejdřív se přihlas.", rid)
+		return
+	match t:
+		Protocol.AUTH_LOGOUT:
+			auth.revoke(str(p.get("token", "")))
+			conns[conn_id]["user"] = {}
+			conns[conn_id]["campaign_id"] = ""
+			send(conn_id, Protocol.OK, {}, rid)
+		Protocol.CAMPAIGN_LIST:
+			send(conn_id, Protocol.CAMPAIGN_LIST_RESULT, {"campaigns": list_for(str(user["id"]))}, rid)
+		Protocol.CAMPAIGN_CREATE:
+			var nm := str(p.get("name", "")).strip_edges()
+			if nm == "" or nm.length() > 60:
+				send_error(conn_id, "bad_name", "Zadej název kampaně (max 60 znaků).", rid)
+				return
+			var c := create_campaign(nm, user)
+			log_line("kampaň %s založena" % c.id)
+			send(conn_id, Protocol.OK, {"campaign_id": c.id}, rid)
+			send(conn_id, Protocol.CAMPAIGN_LIST_RESULT, {"campaigns": list_for(str(user["id"]))})
+		Protocol.CAMPAIGN_JOIN:
+			var cid := find_invite(str(p.get("invite_code", "")))
+			if cid == "":
+				send_error(conn_id, "bad_invite", "Neplatný zvací kód.", rid)
+				return
+			var c2 := get_campaign(cid)
+			if not c2.is_member(str(user["id"])):
+				var ev := c2.emit(Campaign.MEMBER_JOINED, {"user_id": user["id"], "username": user["username"], "role": "player"})
+				update_meta(c2)
+				broadcast(c2, [ev])
+			send(conn_id, Protocol.OK, {"campaign_id": cid}, rid)
+			send(conn_id, Protocol.CAMPAIGN_LIST_RESULT, {"campaigns": list_for(str(user["id"]))})
+		Protocol.CAMPAIGN_OPEN:
+			open_campaign(conn_id, str(p.get("campaign_id", "")), int(p.get("last_seq", 0)), rid)
+		Protocol.CAMPAIGN_CLOSE:
+			conns[conn_id]["campaign_id"] = ""
+			send(conn_id, Protocol.OK, {}, rid)
+		_:
+			var camp := get_campaign(str(conns[conn_id].get("campaign_id", "")))
+			if camp == null:
+				send_error(conn_id, "no_campaign", "Nejdřív otevři kampaň.", rid)
+				return
+			router.handle(conn_id, camp, user, t, p, rid)
+
+
+func _auth_ok(conn_id: int, u: Dictionary, token: String, rid: String) -> void:
+	conns[conn_id]["user"] = u
+	log_line("přihlášen %s" % u.get("username", "?"))
+	send(conn_id, Protocol.AUTH_OK, {"token": token, "user": auth.public_user(u), "dev": dev}, rid)
+
+
+func list_for(uid: String) -> Array:
+	var out: Array = []
+	for cid in index:
+		var m: Dictionary = index[cid]
+		var mem: Dictionary = m.get("members", {})
+		if mem.has(uid):
+			out.append({"id": cid, "name": m.get("name", ""), "role": mem[uid].get("role", "player"),
+				"dm_name": mem.get(m.get("dm", ""), {}).get("name", ""), "members": mem.size()})
+	out.sort_custom(func(a, b): return str(a["name"]) < str(b["name"]))
+	return out
+
+
+func open_campaign(conn_id: int, cid: String, last_seq: int, rid: String = "") -> void:
+	var user := user_of(conn_id)
+	var camp := get_campaign(cid)
+	if camp == null or not camp.is_member(str(user["id"])):
+		send_error(conn_id, "no_access", "Kampaň neexistuje nebo k ní nemáš přístup.", rid)
+		return
+	conns[conn_id]["campaign_id"] = cid
+	var uid := str(user["id"])
+	var is_dm := camp.is_dm(uid)
+	# Události od last_seq (reconnect) – jen ty, které uživatel smí vidět.
+	if last_seq > 0 and last_seq < camp.seq:
+		var evs: Array = []
+		for ev in JsonUtil.load_lines(camp.dir.path_join("events.jsonl")) if camp.persist else []:
+			if int(ev.get("seq", 0)) > last_seq:
+				var f := Visibility.filter_event(ev, uid, is_dm, camp.combat.data, camp.state)
+				if not f.is_empty():
+					evs.append(f)
+		if evs.size() > 0 and evs.size() < 500:
+			send(conn_id, Protocol.EVENTS, {"events": evs, "catch_up": true})
+	send(conn_id, Protocol.CAMPAIGN_SNAPSHOT, view_for(camp, uid), rid)
+
+
+# --- Pohled na stav a rozesílání ------------------------------------------------------------
+
+func prompt_for(camp: Campaign, uid: String) -> Dictionary:
+	if camp.pending == null or camp.pending.prompt.is_empty():
+		return {}
+	var p: Dictionary = camp.pending.prompt
+	if str(p.get("to", "")) != uid and not camp.is_dm(uid):
+		return {}
+	var out: Dictionary = p.duplicate(true)
+	out["remaining_ms"] = maxi(0, camp.pending_deadline - now_ms()) if camp.pending_deadline > 0 else 0
+	out["mine"] = str(p.get("to", "")) == uid or (str(p.get("to", "")) == "dm" and camp.is_dm(uid))
+	return out
+
+
+func view_for(camp: Campaign, uid: String) -> Dictionary:
+	var is_dm := camp.is_dm(uid)
+	var map_id := str(camp.combat.data.get("map_id", ""))
+	var fog := camp.fog_for(map_id) if map_id != "" else {}
+	return {"seq": camp.seq, "campaign": Visibility.filter_campaign(camp.state, uid, is_dm),
+		"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm),
+		"you": {"user_id": uid, "role": camp.role_of(uid), "is_dm": is_dm, "characters": camp.characters_of(uid),
+			"prefs": camp.prefs_of(uid)},
+		"prompt": prompt_for(camp, uid)}
+
+
+func broadcast(camp: Campaign, events: Array) -> void:
+	# Každému připojenému členovi kampaně pošle jeho filtrované události a aktuální stav.
+	var combat_only := true
+	for ev in events:
+		var t: String = ev.get("type", "")
+		if not (EventTypes.COMBAT_SCOPE.has(t) or t == EventTypes.UNDO):
+			combat_only = false
+	for conn_id in conns:
+		var cinfo: Dictionary = conns[conn_id]
+		if cinfo.get("campaign_id", "") != camp.id or cinfo.get("user", {}).is_empty():
+			continue
+		var uid := str(cinfo["user"]["id"])
+		var is_dm := camp.is_dm(uid)
+		var evs: Array = []
+		for ev in events:
+			var f := Visibility.filter_event(ev, uid, is_dm, camp.combat.data, camp.state)
+			if not f.is_empty():
+				evs.append(f)
+		if evs.size() > 0:
+			send(conn_id, Protocol.EVENTS, {"events": evs})
+		if combat_only:
+			var map_id := str(camp.combat.data.get("map_id", ""))
+			var fog := camp.fog_for(map_id) if map_id != "" else {}
+			send(conn_id, Protocol.STATE_PATCH, {"seq": camp.seq,
+				"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm), "prompt": prompt_for(camp, uid)})
+		else:
+			send(conn_id, Protocol.STATE_PATCH, view_for(camp, uid))
+	if camp.pending != null and not camp.pending.prompt.is_empty():
+		_notify_prompt(camp)
+
+
+func _notify_prompt(camp: Campaign) -> void:
+	var p: Dictionary = camp.pending.prompt
+	for conn_id in conns:
+		var cinfo: Dictionary = conns[conn_id]
+		if cinfo.get("campaign_id", "") != camp.id or cinfo.get("user", {}).is_empty():
+			continue
+		var uid := str(cinfo["user"]["id"])
+		if str(p.get("to", "")) == uid or camp.is_dm(uid):
+			send(conn_id, Protocol.REACTION_PROMPT, prompt_for(camp, uid))
+
+
+func connected_users(camp: Campaign) -> Array:
+	var out: Array = []
+	for conn_id in conns:
+		var cinfo: Dictionary = conns[conn_id]
+		if cinfo.get("campaign_id", "") == camp.id and not cinfo.get("user", {}).is_empty():
+			var uid := str(cinfo["user"]["id"])
+			if not out.has(uid):
+				out.append(uid)
+	return out
+
+
+# --- Čas ------------------------------------------------------------------------------------
+
+func tick() -> void:
+	# Volá se pravidelně: výzvy po timeoutu = automaticky „ne“.
+	var now := now_ms()
+	for cid in campaigns:
+		var camp: Campaign = campaigns[cid]
+		if camp.pending != null and camp.pending_deadline > 0 and now >= camp.pending_deadline:
+			var kind := str(camp.pending.prompt.get("kind", ""))
+			log_line("timeout výzvy %s v kampani %s" % [kind, cid])
+			router.answer_pending(camp, {"choice": "no", "timeout": true})
