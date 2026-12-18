@@ -145,3 +145,29 @@ func test_secret_door_is_wall() -> void:
 	var g := Visibility.filter_grid(TacticalGrid.data_from_map(m), {"enabled": false})
 	assert_eq(g["walls"][1], 1)
 	assert_true(g["doors"].is_empty())
+
+
+func test_spell_effects_respect_fog_and_hidden_tokens() -> void:
+	var fog := {"enabled": true, "revealed": [[1, 1], [2, 1]]}
+	var s := {"fog": {"cave": fog}}
+	var cd := {"map_id": "cave", "creatures": {
+		"a": F.hero("a", [1, 1]), "g": F.monster("goblin_warrior", "g", [2, 1]),
+		"h": F.hero("h", [2, 1], {"hidden": true}), "fog": F.monster("goblin_warrior", "fog", [3, 1])}}
+	var ev := {"type": EventTypes.SPELL_CAST, "data": {"caster_id": "a", "targets": ["g", "h", "g", "fog"],
+		"area": [[2, 1], [3, 1]], "point": [3, 1]}}
+	var player: Dictionary = Visibility.filter_event(ev, "player", false, cd, s)["data"]
+	assert_eq(player["targets"], ["g", "g"])
+	assert_eq(player["area"], [[2, 1]])
+	assert_not_has(player, "point")
+	assert_eq(Visibility.filter_event(ev, "dm", true, cd, s)["data"]["targets"].size(), 4)
+	ev["data"]["caster_id"] = "fog"
+	assert_true(Visibility.filter_event(ev, "player", false, cd, s).is_empty())
+
+
+func test_hidden_roll_is_not_revealed_by_outcome() -> void:
+	var cd := {"creatures": {"a": F.hero("a", [1, 1]), "g": F.monster("goblin_warrior", "g", [2, 1])}}
+	for t in [EventTypes.ATTACK_RESOLVED, EventTypes.CHECK_RESOLVED, EventTypes.SAVE_RESOLVED]:
+		var data := {"total": 22, "attacker_id": "g", "creature_id": "g", "target_id": "a"}
+		var ev := {"type": t, "data": data}
+		assert_not_has(Visibility.filter_event(ev, "player", false, cd, {})["data"], "total")
+		assert_eq(Visibility.filter_event(ev, "dm", true, cd, {})["data"]["total"], 22)

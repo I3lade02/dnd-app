@@ -318,7 +318,9 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		var atype := str(sp.get("target", {}).get("creature_type", ""))
 		if atype != "":
 			targets = targets.filter(func(x): return str(state.creature(str(x)).get("creature_type", "humanoid")) == atype)
+	var effects: Array = sp.get("effects", [])
 	eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": cid, "spell_id": sid, "name": sp.get("name", sid),
+		"attack_roll": effects.any(func(effect): return effect.get("type") == "attack"),
 		"slot_level": slot, "targets": targets, "area": area, "point": a.get("point", null), "level": lvl,
 		"shape": sp.get("target", {}).get("shape", ""), "free": bool(a.get("free", false))})
 	# Verbální složka ruší skrytí.
@@ -329,7 +331,6 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	if bool(sp.get("concentration", false)):
 		eng.end_concentration(state, ctx, cid, "new_spell")
 		eng.emit(state, ctx, EventTypes.CONCENTRATION_STARTED, {"creature_id": cid, "spell_id": sid, "name": sp.get("name", sid)})
-	var effects: Array = sp.get("effects", [])
 	var steps: Array = []
 	# Magic Missile – šipky
 	if darts(sp, slot) > 0:
@@ -672,7 +673,7 @@ static func _mm_damage(eng, state: CombatState, ctx: ResolutionContext, step: Di
 		by_target[assign[i]] = int(by_target.get(assign[i], 0)) + v
 		total += v
 	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "damage", "dice": "%d×(%s)" % [assign.size(), expr],
-		"results": res, "modifier": 0, "total": total, "label": "Magic Missile"})
+		"sides": sides, "results": res, "modifier": 0, "total": total, "label": "Magic Missile"})
 	var steps: Array = []
 	var keys: Array = by_target.keys()
 	keys.sort()

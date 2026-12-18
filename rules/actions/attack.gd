@@ -419,7 +419,7 @@ static func _resolve(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	var a := state.creature(step["attacker"])
 	var t := state.creature(step["target"])
 	eng.emit(state, ctx, EventTypes.ATTACK_RESOLVED, {"attacker_id": step["attacker"], "target_id": step["target"],
-		"source_id": atk.get("id", ""), "name": atk.get("name", ""), "hit": bool(r.get("hit", false)),
+		"source_id": atk.get("id", ""), "source": atk.get("source", "weapon"), "name": atk.get("name", ""), "hit": bool(r.get("hit", false)),
 		"crit": bool(r.get("crit", false)), "total": int(r.get("total", 0)), "ac": int(r.get("ac", 0)),
 		"shielded": bool(r.get("shielded", false)), "kind": atk.get("kind", "melee")})
 	var next: Array = []

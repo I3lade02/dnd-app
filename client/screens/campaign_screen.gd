@@ -612,7 +612,7 @@ func _refresh_members() -> void:
 	_section(_members, "Nastavení kampaně")
 	var st: Dictionary = cs.campaign.get("settings", {})
 	for k in [["monster_rolls_public", "Hody monster jsou veřejné"], ["knockout_monsters", "Monstra na 0 HP jen omráčit"],
-			["lock_player_movement", "Zamknout pohyb hráčů mimo souboj"], ["publish_dc_results", "Zveřejňovat DC záchran"]]:
+			["lock_player_movement", "Zamknout pohyb hráčů mimo souboj"], ["publish_dc_results", tr("Ukázat hráči úspěch při žádosti o hod")]]:
 		var cb := CheckBox.new()
 		cb.text = k[1]
 		cb.button_pressed = bool(st.get(k[0], false))

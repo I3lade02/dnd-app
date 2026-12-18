@@ -13,6 +13,10 @@ Aplikace pro vypravěče (DM) a hráče: kampaně, mapy, postavy a tahový soubo
 (SRD 5.2.1). Jeden projekt Godot 4.7.2 (GDScript) běží ve dvou rolích: autoritativní headless server
 (`--server`) a klient (desktop + web). Komunikace přes WebSocket a JSON zprávy.
 
+V horní liště souboje, průzkumu i režimu stolu přepneš **Animace** mezi 1×, 2× a vypnuto.
+**Zvuk** ovládáš zvlášť. Při prvním spuštění dema se třemi okny má zvuk zapnutý jen DM.
+Pro hru v jednom okně vyber na úvodní obrazovce **Hrát lokálně bez serveru**.
+
 Podrobnosti: [PROGRESS.md](PROGRESS.md) (stav), [DECISIONS.md](DECISIONS.md) (rozhodnutí),
 [DEPLOY.md](DEPLOY.md) (nasazení), [LICENSE-SRD.md](LICENSE-SRD.md) (licence obsahu).
 

@@ -75,20 +75,17 @@ func _known() -> void:
 		var ia := order.find(str(a.get("kind", "note")))
 		var ib := order.find(str(b.get("kind", "note")))
 		return ia < ib if ia != ib else str(a.get("title", "")) < str(b.get("title", "")))
-	var flow := HFlowContainer.new()
+	var flow: HFlowContainer
 	var last := ""
 	for w in known:
 		var k := str(w.get("kind", "note"))
-		if k != last:
+		if flow == null or k != last:
 			last = k
-			if flow.get_child_count() > 0:
-				add_child(flow)
-			flow = HFlowContainer.new()
 			add_child(UITheme.label(str(WikiView.KIND_NAMES.get(k, k)), 13, UISkin.TEXT_DIM))
+			flow = HFlowContainer.new()
+			add_child(flow)
 		var b := UITheme.button(str(w.get("title", "")), func(): open_wiki.emit(str(w["id"])))
 		flow.add_child(b)
-	if flow.get_child_count() > 0:
-		add_child(flow)
 
 
 func _end_dialog(ss: Dictionary, chars: Dictionary) -> void:

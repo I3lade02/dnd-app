@@ -19,6 +19,7 @@ var _toast_t := 0.0
 var server_url := ""
 var server_dev := false
 var local_core: ServerCore = null
+var local_data_dir := "user://local_server"
 var dev_user := ""
 var auto_open := ""
 var remember := true
@@ -36,6 +37,12 @@ var _hb_hash := 0
 func _ready() -> void:
 	DisplayServer.window_set_title("Tabletop" + ((" – " + str(args["dev-user"])) if args.has("dev-user") else ""))
 	db = ContentDB.fresh_with_homebrew({})     # vlastní instance: homebrew kampaně se do ní doplňuje (rebase)
+	var juice := Juice.new()
+	# V demu se třemi okny je při prvním spuštění slyšet jen DM.
+	if args.has("tile") and str(args.get("dev-user", "")) in ["hrac1", "hrac2"]:
+		juice.sound = false
+		juice.prefs_path = "user://juice_%s.json" % args["dev-user"]
+	add_child(juice)
 	var loaded = JsonUtil.load_file(PREFS_PATH, {})
 	prefs = loaded if loaded is Dictionary else {}
 	var layer := CanvasLayer.new()
@@ -161,7 +168,7 @@ func start_local() -> void:
 	if conn != null:
 		conn.close()
 	if local_core == null:
-		var dir := ProjectSettings.globalize_path("user://local_server")
+		var dir := ProjectSettings.globalize_path(local_data_dir)
 		DirAccess.make_dir_recursive_absolute(dir)
 		local_core = ServerCore.new(dir, true)
 		local_core.log_enabled = false
@@ -245,7 +252,7 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 		for e in p.get("events", []):
 			if e.get("type", "") == Exploration.HANDOUT_SENT and not cs.is_dm() and not bool(p.get("catch_up", false)):
 				HandoutView.show_handout(ui, e.get("data", {}).get("handout", {}))
-	if t == Protocol.EVENTS and not (screen is CombatScreen) and not (screen is ExploreScreen):
+	if t == Protocol.EVENTS and not bool(p.get("catch_up", false)) and not (screen is CombatScreen) and not (screen is ExploreScreen):
 		for e in p.get("events", []):
 			if e.get("type", "") == Campaign.ROLL_REQUEST_RESULT:
 				var d: Dictionary = e.get("data", {})
@@ -392,8 +399,6 @@ func _show_list() -> void:
 
 func open_campaign(cid: String) -> void:
 	cs.reset_campaign()
-	if conn is NetClient:
-		(conn as NetClient).last_seq = 0
 	conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0, "view": "table" if table_mode else ""})
 
 

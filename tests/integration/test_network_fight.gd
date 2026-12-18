@@ -84,6 +84,7 @@ func test_network_fight() -> void:
 	assert_eq((await _req(p2, Protocol.CHAR_CLAIM, {"char_id": "ch_pip"}))["t"], Protocol.OK)
 	# Hráč nesmí DM příkazy.
 	assert_eq((await _req(p1, "dm.start_combat", {"encounter_id": "enc_goblins"}))["t"], Protocol.ERROR)
+	errors.clear()  # odmítnutí bylo očekávané
 	# DM spustí encounter.
 	var rs := await _req(dm, "dm.start_combat", {"encounter_id": "enc_goblins", "reveal_hidden": false})
 	assert_eq(rs["t"], Protocol.OK, str(rs["p"]))
@@ -187,8 +188,40 @@ func test_network_fight() -> void:
 	var replayed := Campaign.new("demo", camp.dir)
 	replayed.load_from_disk()
 	assert_eq(Replay.state_hash(replayed.combat), Replay.state_hash(camp.combat), "load z disku = živý stav")
-	for b in [dm, p1, p2]:
+	await _shutdown()
+
+
+func test_table_reconnect_keeps_player_view() -> void:
+	await _start_server()
+	var dm := _bot("dm")
+	var table := _bot("table")
+	assert_true(await _wait(func(): return dm["net"].is_open() and table["net"].is_open()))
+	for b in [dm, table]:
+		await _req(b, Protocol.AUTH_DEV, {"username": "dm"})
+		await _req(b, Protocol.CAMPAIGN_OPEN, {"campaign_id": "demo", "view": "table" if b == table else ""})
+	await _req(dm, "dm.start_combat", {"encounter_id": "enc_goblins", "character_ids": ["ch_thorin"], "reveal_hidden": false})
+	await _pump(5)
+	var state: ClientState = table["st"]
+	assert_true(state.in_combat())
+	assert_false(state.is_dm())
+	table["net"].drop_connection()
+	await _pump(5)
+	await _req(dm, "dm.hidden_roll", {"dice": "2d8+3"})
+	assert_true(await _wait(func(): return table["net"].reconnects > 0 and state.seq == dm["st"].seq, 600))
+	assert_eq(state.user_id(), ServerCore.TABLE_UID)
+	assert_false(state.is_dm())
+	assert_not_has(state.creature("m1"), "hp")
+	assert_true(state.creature("m4").is_empty())
+	assert_true(state.log.back()["data"].get("hidden", false))
+	assert_not_has(state.log.back()["data"], "total")
+	assert_true(errors.is_empty(), str(errors))
+	await _shutdown()
+
+
+func _shutdown() -> void:
+	for b in bots.values():
 		b["net"].close()
+	bots.clear()
 	server_node.queue_free()
 	await tree.process_frame
 

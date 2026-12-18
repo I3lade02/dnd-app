@@ -5,6 +5,8 @@ extends RefCounted
 
 signal changed
 signal events_received(events: Array)
+signal live_events(events: Array)
+signal snapshot_received
 signal prompt_received(prompt: Dictionary)
 signal server_error(code: String, message: String)
 signal campaigns_listed(list: Array)
@@ -35,6 +37,7 @@ func handle(t: String, p: Dictionary) -> void:
 			you = p.get("you", {})
 			seq = int(p.get("seq", seq))
 			_set_prompt(p.get("prompt", {}))
+			snapshot_received.emit()
 			changed.emit()
 		Protocol.STATE_PATCH:
 			if p.has("campaign"):
@@ -65,6 +68,8 @@ func handle(t: String, p: Dictionary) -> void:
 				log.pop_front()
 			if evs.size() > 0:
 				events_received.emit(evs)
+				if not bool(p.get("catch_up", false)):
+					live_events.emit(evs)
 		Protocol.REACTION_PROMPT:
 			_set_prompt(p)
 		Protocol.CAMPAIGN_LIST_RESULT:

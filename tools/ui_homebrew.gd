@@ -13,9 +13,9 @@ func _initialize() -> void:
 		if a.begins_with("--out="):
 			out_dir = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	_rm_tree(ProjectSettings.globalize_path("user://local_server"))
 	var ClientMain = load("res://client/client_main.gd")
 	cm = ClientMain.new()
+	cm.local_data_dir = out_dir.path_join("demo_%d" % Time.get_ticks_usec())
 	cm.args = {"local": true}
 	root.add_child(cm)
 	await _wait(1.0)
@@ -176,14 +176,3 @@ func _shot(name: String) -> void:
 	await process_frame
 	var img := root.get_texture().get_image()
 	img.save_png(out_dir.path_join(name + ".png"))
-
-
-func _rm_tree(path: String) -> void:
-	var d := DirAccess.open(path)
-	if d == null:
-		return
-	for f in d.get_files():
-		d.remove(f)
-	for sd in d.get_directories():
-		_rm_tree(path.path_join(sd))
-	DirAccess.remove_absolute(path)

@@ -31,12 +31,22 @@ var range_ft := 0                     # dosah útoku/kouzla od vybraného tvora 
 var dm_mode_text := ""
 # Animace
 var vis_pos: Dictionary = {}          # cid -> Vector2 (buňky, float)
-var animating: Dictionary = {}        # cid -> true
+var animating: Dictionary = {}        # cid -> počet čekajících přesunů
 var floaters: Array = []              # {pos, text, color, t, dur}
 var flashes: Dictionary = {}          # cid -> zbývající čas
 var shakes: Dictionary = {}           # cid -> zbývající čas
-var greyed: Dictionary = {}
+var pending_deaths: Dictionary = {}   # až do přehrání události zůstává token barevný
 var cam_shake := 0.0
+# Efekty (M12): výpad útočníka, úhyb, umírání, částice, kruhy, střely, záblesk buněk a obrazovky.
+var lunges: Dictionary = {}           # cid -> {t, dur, dir (jednotkový vektor)}
+var dodges: Dictionary = {}           # cid -> {t, dur, dir}
+var dying: Dictionary = {}            # cid -> uplynulý čas animace smrti
+var particles: Array = []             # {p (svět px), v, t, dur, color, size, g}
+var rings: Array = []                 # {p, t, dur, color, r0, r1}
+var bolts: Array = []                 # {a, b, t, dur, color, w}
+var cells_fx: Array = []              # {cells, t, dur, color}
+var screen_flash := 0.0
+const DIE_TIME := 0.6
 var _dragging := false
 var _drag_from := Vector2.ZERO
 var _time := 0.0
@@ -130,16 +140,113 @@ func sync_from_state() -> void:
 
 
 func float_text(cid: String, text: String, color: Color, big: bool = false) -> void:
+	if Juice.speed() <= 0.0 or not vis_pos.has(cid):
+		return
 	var p: Vector2 = vis_pos.get(cid, Vector2.ZERO)
 	var c := _cr(cid)
 	var n := Creature.size_cells(c) if not c.is_empty() else 1
-	floaters.append({"pos": (p + Vector2(n / 2.0, 0.1)) * CELL, "text": text, "color": color, "t": 0.0, "dur": 1.3, "big": big})
+	# Rozestupy v pixelech obrazovky zůstávají čitelné i na oddálené mapě.
+	for f in floaters:
+		if f["cid"] == cid:
+			f["lift"] += 32.0 if big else 24.0
+	floaters.append({"pos": (p + Vector2(n / 2.0, 0.1)) * CELL, "text": text, "color": color, "lift": 0.0,
+		"t": 0.0, "dur": 1.3, "big": big, "cid": cid, "dx": randf_range(-18.0, 18.0)})
 	queue_redraw()
 
 
 func flash(cid: String) -> void:
 	flashes[cid] = 0.25
 	shakes[cid] = 0.3
+	queue_redraw()
+
+
+func token_center(cid: String) -> Vector2:
+	# Střed tokenu ve světových px (podle vizuální pozice, i během pohybu).
+	var c := _cr(cid)
+	var n := Creature.size_cells(c) if not c.is_empty() else 1
+	var p: Vector2 = vis_pos.get(cid, Vector2.ZERO)
+	if not vis_pos.has(cid) and not c.is_empty():
+		p = Vector2(c.get("pos", [0, 0])[0], c.get("pos", [0, 0])[1])
+	return (p + Vector2(n, n) / 2.0) * CELL
+
+
+func _dir(from_cid: String, to_cid: String) -> Vector2:
+	var d := token_center(to_cid) - token_center(from_cid)
+	return d.normalized() if d.length() > 0.01 else Vector2.RIGHT
+
+
+func lunge(cid: String, toward_cid: String, dur: float = 0.24) -> void:
+	lunges[cid] = {"t": 0.0, "dur": dur, "dir": _dir(cid, toward_cid)}
+	queue_redraw()
+
+
+func dodge(cid: String, from_cid: String, dur: float = 0.3) -> void:
+	dodges[cid] = {"t": 0.0, "dur": dur, "dir": _dir(from_cid, cid).orthogonal()}
+	queue_redraw()
+
+
+func die_anim(cid: String) -> void:
+	dying[cid] = 0.0
+	burst(cid, Color(0.6, 0.6, 0.62), 12, 90.0, -40.0)
+	queue_redraw()
+
+
+func burst(cid: String, color: Color, n: int = 14, spd: float = 220.0, gravity: float = 420.0, away_from: String = "") -> void:
+	# Jiskry z tokenu (zásah); když je dán útočník, letí převážně od něj.
+	var c := token_center(cid)
+	var bias := Vector2.ZERO
+	if vis_pos.has(away_from) and away_from != cid:
+		bias = _dir(away_from, cid) * spd * 0.6
+	for i in n:
+		var a := randf() * TAU
+		var v := Vector2(cos(a), sin(a)) * spd * randf_range(0.4, 1.0) + bias + Vector2(0, -spd * 0.3)
+		particles.append({"p": c, "v": v, "t": 0.0, "dur": randf_range(0.35, 0.6), "color": color, "size": randf_range(2.5, 5.0), "g": gravity})
+	queue_redraw()
+
+
+func sparkle(cid: String, color: Color, n: int = 12) -> void:
+	if not vis_pos.has(cid):
+		return
+	# Pomalé stoupající jiskřičky (léčení, posílení).
+	var c := token_center(cid)
+	for i in n:
+		var off := Vector2(randf_range(-0.4, 0.4), randf_range(-0.1, 0.4)) * CELL
+		particles.append({"p": c + off, "v": Vector2(randf_range(-12, 12), randf_range(-70, -40)), "t": -randf() * 0.25,
+			"dur": randf_range(0.6, 0.9), "color": color, "size": randf_range(2.0, 3.5), "g": 0.0})
+	queue_redraw()
+
+
+func ring(cid: String, color: Color, r1: float = 1.2, dur: float = 0.45) -> void:
+	if not vis_pos.has(cid):
+		return
+	rings.append({"p": token_center(cid), "t": 0.0, "dur": dur, "color": color, "r0": 0.3 * CELL, "r1": r1 * CELL})
+	queue_redraw()
+
+
+func bolt(from_cid: String, to_cid: String, color: Color, dur: float = 0.22, width: float = 3.0, arc: float = 0.0) -> void:
+	bolts.append({"a": token_center(from_cid), "b": token_center(to_cid), "t": 0.0, "dur": dur, "color": color, "w": width,
+		"bend": _dir(from_cid, to_cid).orthogonal() * arc * CELL})
+	queue_redraw()
+
+
+func area_flash(cells: Array, color: Color, dur: float = 0.5) -> void:
+	if cells.is_empty():
+		return
+	cells_fx.append({"cells": cells, "t": 0.0, "dur": dur, "color": color})
+	queue_redraw()
+
+
+func fx_active() -> bool:
+	return not (particles.is_empty() and rings.is_empty() and bolts.is_empty() and cells_fx.is_empty() and lunges.is_empty() \
+		and dodges.is_empty() and dying.is_empty() and floaters.is_empty() and flashes.is_empty() and shakes.is_empty()) \
+		or screen_flash > 0.0 or cam_shake > 0.0
+
+
+func clear_fx() -> void:
+	for collection in [animating, pending_deaths, particles, rings, bolts, cells_fx, lunges, dodges, dying, floaters, flashes, shakes]:
+		collection.clear()
+	cam_shake = 0.0
+	screen_flash = 0.0
 	queue_redraw()
 
 
@@ -188,7 +295,7 @@ func _zoom_at(p: Vector2, f: float) -> void:
 
 
 func _process(delta: float) -> void:
-	_time += delta
+	_time += delta * Juice.speed()
 	var dirty := false
 	if has_focus() or get_global_rect().has_point(get_global_mouse_position()):
 		var v := Vector2.ZERO
@@ -205,6 +312,15 @@ func _process(delta: float) -> void:
 		if v != Vector2.ZERO:
 			cam += v * 600.0 * delta
 			dirty = true
+	# Překreslit i poslední snímek po vypršení efektu, posun kamery má reálný čas.
+	if fx_active():
+		_tick_fx(delta * Juice.speed())
+		dirty = true
+	if dirty or not animating.is_empty() or (not target_ids.is_empty() and Juice.speed() > 0.0):
+		queue_redraw()
+
+
+func _tick_fx(delta: float) -> void:
 	for f in floaters:
 		f["t"] += delta
 	floaters = floaters.filter(func(f): return f["t"] < f["dur"])
@@ -218,9 +334,66 @@ func _process(delta: float) -> void:
 			shakes.erase(k)
 	if cam_shake > 0.0:
 		cam_shake = maxf(0.0, cam_shake - delta * 2.5)
-		dirty = true
-	if dirty or floaters.size() > 0 or flashes.size() > 0 or shakes.size() > 0 or animating.size() > 0 or target_ids.size() > 0:
-		queue_redraw()
+	for d in [lunges, dodges]:
+		for k in d.keys():
+			d[k]["t"] += delta
+			if d[k]["t"] >= d[k]["dur"]:
+				d.erase(k)
+	for k in dying.keys():
+		dying[k] += delta
+		if dying[k] >= DIE_TIME:
+			dying.erase(k)
+	for p in particles:
+		p["t"] += delta
+		if p["t"] > 0.0:
+			p["v"] = p["v"] * pow(0.97, delta * 60.0) + Vector2(0, p["g"] * delta)
+			p["p"] += p["v"] * delta
+	particles = particles.filter(func(p): return p["t"] < p["dur"])
+	for arr in [rings, bolts, cells_fx]:
+		for f in arr:
+			f["t"] += delta
+	rings = rings.filter(func(f): return f["t"] < f["dur"])
+	bolts = bolts.filter(func(f): return f["t"] < f["dur"] + 0.12)
+	cells_fx = cells_fx.filter(func(f): return f["t"] < f["dur"])
+	screen_flash = maxf(0.0, screen_flash - delta * 3.0)
+
+
+func _draw_fx(cz: float) -> void:
+	for f in cells_fx:
+		var k: float = f["t"] / f["dur"]
+		var col: Color = f["color"]
+		col.a *= 0.55 * (1.0 - k) * minf(1.0, f["t"] * 12.0)
+		for c in f["cells"]:
+			draw_rect(Rect2(world_to_screen(Vector2(float(c[0]), float(c[1])) * CELL), Vector2(cz, cz)), col)
+	for f in rings:
+		var k2: float = f["t"] / f["dur"]
+		var col2: Color = f["color"]
+		col2.a *= 1.0 - k2
+		var e := 1.0 - pow(1.0 - k2, 2.0)
+		draw_arc(world_to_screen(f["p"]), lerpf(f["r0"], f["r1"], e) * zoom, 0, TAU, 40, col2, maxf(1.0, 5.0 * (1.0 - k2)), true)
+	for f in bolts:
+		var k3 := clampf(f["t"] / f["dur"], 0.0, 1.0)
+		var a := world_to_screen(f["a"])
+		var b := world_to_screen(f["b"])
+		var kt := maxf(0.0, k3 - 0.35)
+		var bend: Vector2 = f["bend"] * zoom
+		var head := a.lerp(b, k3) + bend * sin(PI * k3)
+		var tail := a.lerp(b, kt) + bend * sin(PI * kt)
+		var col3: Color = f["color"]
+		if f["t"] > f["dur"]:
+			col3.a *= 1.0 - (f["t"] - f["dur"]) / 0.12
+		draw_line(tail, head, Color(col3, col3.a * 0.5), f["w"] * 2.2, true)
+		draw_line(tail.lerp(head, 0.4), head, col3, f["w"], true)
+		draw_circle(head, f["w"] * 1.4, Color(1, 1, 1, col3.a * 0.9))
+	for p in particles:
+		if p["t"] < 0.0:
+			continue
+		var k4: float = p["t"] / p["dur"]
+		var col4: Color = p["color"]
+		col4.a *= 1.0 - k4 * k4
+		draw_circle(world_to_screen(p["p"]), maxf(0.8, p["size"] * zoom * (1.0 - k4 * 0.6)), col4)
+	if screen_flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.3 * screen_flash))
 
 
 # --- Kreslení ------------------------------------------------------------------------------
@@ -362,13 +535,17 @@ func _draw() -> void:
 				for x in range(x0, x1):
 					if not rev.has(Vector2i(x, y)):
 						draw_rect(Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz)), Color(0, 0, 0, 0.45))
-	# Plovoucí texty
+	_draw_fx(cz)
+	# Plovoucí texty: vyskočí (zvětšení a doskočení), stoupají se zpomalením, mírně se stáčí do strany, pak zmizí.
 	for f in floaters:
 		var k: float = f["t"] / f["dur"]
-		var pos := world_to_screen(f["pos"]) + Vector2(0, -40.0 * k * zoom - 10)
+		var rise := 1.0 - pow(1.0 - k, 2.5)
+		var pos := world_to_screen(f["pos"]) + Vector2(f["dx"] * rise, -55.0 * rise - 10 - f["lift"])
 		var col: Color = f["color"]
-		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
-		_text(pos, f["text"], 30 if f["big"] else 22, col, true, true)
+		col.a = 1.0 - maxf(0.0, (k - 0.65) / 0.35)
+		var pop := 1.0 + 0.6 * exp(-f["t"] * 14.0) * cos(f["t"] * 22.0) if f["t"] < 0.4 else 1.0
+		var base := 30 if f["big"] else 22
+		_text(pos, f["text"], int(base * maxf(0.6, pop)), col, true, true)
 	if extra_draw.is_valid():
 		extra_draw.call(self)
 	if dm_mode_text != "":
@@ -381,14 +558,29 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 	var p: Vector2 = vis_pos.get(cid, Vector2(c.get("pos", [0, 0])[0], c.get("pos", [0, 0])[1]))
 	var center := world_to_screen((p + Vector2(n, n) / 2.0) * CELL)
 	if shakes.has(cid):
-		center += Vector2(sin(_time * 80.0) * 5.0, 0)
-	var dead := Creature.is_dead(c)
-	var rad := n * cz * 0.4 * (0.78 if dead else 1.0)
+		var sk := clampf(shakes[cid] / 0.3, 0.0, 1.0)
+		center += Vector2(sin(_time * 80.0) * 7.0, cos(_time * 63.0) * 2.0) * sk
+	if lunges.has(cid):
+		var lk: float = lunges[cid]["t"] / lunges[cid]["dur"]
+		# Krátké nadechnutí dozadu, pak prudký výpad a návrat.
+		var amt := -0.08 * sin(lk * PI * 3.0) if lk < 0.33 else sin((lk - 0.33) / 0.67 * PI) * 0.42
+		center += (lunges[cid]["dir"] as Vector2) * amt * cz
+	if dodges.has(cid):
+		var dk2: float = dodges[cid]["t"] / dodges[cid]["dur"]
+		center += (dodges[cid]["dir"] as Vector2) * sin(dk2 * PI) * 0.28 * cz
+	var dead := Creature.is_dead(c) and not pending_deaths.has(cid)
+	var die_k := 1.0 if dead else 0.0
+	if dying.has(cid):
+		die_k = clampf(dying[cid] / DIE_TIME, 0.0, 1.0)
+		dead = true
+	var rad := n * cz * 0.4 * lerpf(1.0, 0.78, die_k)
 	var col := UISkin.token_color(c)
 	if dead:
-		col = Color(0.35, 0.35, 0.37)
+		col = col.lerp(Color(0.35, 0.35, 0.37), die_k)
 	if flashes.has(cid):
-		col = col.lerp(Color.WHITE, clampf(flashes[cid] / 0.25, 0, 1))
+		var fk := clampf(flashes[cid] / 0.25, 0, 1)
+		col = col.lerp(Color.WHITE, fk)
+		rad *= 1.0 + 0.1 * fk
 	var hidden := bool(c.get("hidden", false))
 	if hidden:
 		col.a = 0.45
@@ -416,7 +608,7 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 	if cid == selected_cid:
 		draw_arc(center, rad + 12.0, 0, TAU, 48, Color(1, 1, 1, 0.85), 2.0)
 	if target_ids.has(cid):
-		var pulse := 0.6 + 0.4 * sin(_time * 6.0)
+		var pulse := 0.6 + 0.4 * sin(_time * 6.0) if Juice.speed() > 0.0 else 1.0
 		var hostile := Creature.is_hostile(_cr(selected_cid), c) if selected_cid != "" else true
 		var tcol := Color(1, 0.3, 0.25, pulse) if hostile else Color(1, 0.85, 0.35, pulse)
 		draw_arc(center, rad + 8.0, 0, TAU, 48, tcol, 3.0)
@@ -433,8 +625,9 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	draw_string(font, center + Vector2(-tw.x / 2.0, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if not dead else 0.5))
 	if dead:
-		draw_line(center + Vector2(-rad * 0.6, -rad * 0.6), center + Vector2(rad * 0.6, rad * 0.6), Color(0.1, 0.1, 0.1, 0.7), 3.0)
-		draw_line(center + Vector2(-rad * 0.6, rad * 0.6), center + Vector2(rad * 0.6, -rad * 0.6), Color(0.1, 0.1, 0.1, 0.7), 3.0)
+		var xa := 0.7 * die_k
+		draw_line(center + Vector2(-rad * 0.6, -rad * 0.6), center + Vector2(rad * 0.6, rad * 0.6), Color(0.1, 0.1, 0.1, xa), 3.0)
+		draw_line(center + Vector2(-rad * 0.6, rad * 0.6), center + Vector2(rad * 0.6, -rad * 0.6), Color(0.1, 0.1, 0.1, xa), 3.0)
 		return
 	# Stavy pod tokenem
 	var conds: Array = c.get("conditions", [])

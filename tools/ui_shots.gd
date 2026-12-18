@@ -12,13 +12,15 @@ func _initialize() -> void:
 		if a.begins_with("--out="):
 			out_dir = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out_dir)
-	# Čistá lokální data
-	_rm_tree(ProjectSettings.globalize_path("user://local_server"))
 	var ClientMain = load("res://client/client_main.gd")
 	cm = ClientMain.new()
+	# Vlastní adresář pro každý běh. Test nesmí mazat uživatelovu lokální kampaň.
+	cm.local_data_dir = out_dir.path_join("demo_%d" % Time.get_ticks_usec())
 	cm.args = {"local": true}
 	root.add_child(cm)
 	await _wait(1.0)
+	# Rychlost snímků nezávisí na uživatelově nastavení. Změna se neukládá.
+	Juice.inst.anim_speed = 1.0
 	await _shot("01_campaign")
 	# Tvorba postavy
 	cm._show_creator()
@@ -39,6 +41,14 @@ func _initialize() -> void:
 	cm.send("dm.start_combat", {"encounter_id": "enc_goblins", "character_ids": ["ch_thorin", "ch_pip", "ch_mara", "ch_elarin"], "reveal_hidden": false})
 	await _wait(2.5)
 	await _shot("05_combat_start")
+	# Serverové hody s vynucenými výsledky pro kontrolu vzhledu obou d20.
+	var demo: Campaign = cm.local_core.get_campaign("demo")
+	demo.dice.force([4, 20, 1, 13])
+	for mode in ["adv", "dis"]:
+		cm.send("dm.request_roll", {"char_id": "ch_thorin", "kind": "skill", "key": "athletics", "adv": mode, "dc": 15})
+		await _wait(0.9)
+		await _shot("05_roll_" + mode)
+		await _wait(0.9)
 	# Pár tahů: aktivní tvor se pohne k nejbližšímu nepříteli a zaútočí, monstra jen ukončí tah
 	var spell_plan := {"Elarin": ["magic_missile", "burning_hands", "fire_bolt"], "Mara": ["bless", "healing_word", "sacred_flame"]}
 	var cast_count := {}
@@ -76,7 +86,8 @@ func _initialize() -> void:
 		cm.send("dm.undo", {})
 		await _wait(0.8)
 	await _shot("10_after_turns")
-	cm.screen._cycle_speed()
+	cm.queue_free()
+	await create_timer(0.2).timeout
 	print("UI_SHOTS_DONE ", out_dir)
 	quit(0)
 
@@ -184,14 +195,3 @@ func _shot(name: String) -> void:
 	var img := root.get_texture().get_image()
 	img.save_png(out_dir.path_join(name + ".png"))
 	print("shot ", name)
-
-
-func _rm_tree(path: String) -> void:
-	var d := DirAccess.open(path)
-	if d == null:
-		return
-	for f in d.get_files():
-		d.remove(f)
-	for sub in d.get_directories():
-		_rm_tree(path.path_join(sub))
-		d.remove(sub)

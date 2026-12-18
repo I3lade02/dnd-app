@@ -6,12 +6,16 @@ extends RefCounted
 
 const SHORT_REST_RESOURCES := {"second_wind": 1, "adrenaline_rush": -1, "action_surge": -1, "channel_divinity": 1}
 
-var core  # ServerCore
+# ServerCore vlastní router. Slabý zpětný odkaz umožní uvolnit server i kampaně.
+var _server: WeakRef
+var core:
+	get:
+		return _server.get_ref()
 var ability_rolls: Dictionary = {}  # "<campaign>:<user>" -> poslední hody 4d6 (pro validaci metody „hod“)
 
 
 func _init(server_core) -> void:
-	core = server_core
+	_server = weakref(server_core)
 
 
 func _err(conn_id: int, code: String, msg: String, rid: String) -> void:
@@ -594,8 +598,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs = end_combat(camp, g)
 		"hidden_roll":
 			var expr := str(p.get("dice", "1d20"))
-			var parsed := Dice.parse(expr)
-			if parsed["terms"].is_empty():
+			if not Dice.is_valid(expr) or Dice.parse(expr)["terms"].is_empty():
 				_err(conn_id, "bad_dice", "Neplatný zápis kostek.", rid)
 				return
 			var rr := camp.dice.roll_expr(expr)

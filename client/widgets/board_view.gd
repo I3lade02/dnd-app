@@ -109,9 +109,11 @@ func _new_post_box(kind: String) -> Control:
 	v.add_child(title)
 	v.add_child(text)
 	var row := HBoxContainer.new()
-	var reward := UITheme.line_edit("odměna (nepovinné)")
-	var hidden := CheckBox.new()
+	var reward: LineEdit
+	var hidden: CheckBox
 	if kind == "rumor":
+		reward = UITheme.line_edit("odměna (nepovinné)")
+		hidden = CheckBox.new()
 		hidden.text = "Zatím skrytá"
 		row.add_child(UITheme.expand(reward))
 		row.add_child(hidden)

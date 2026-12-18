@@ -23,7 +23,7 @@ func setup(state: ClientState) -> void:
 	cs = state
 	_build()
 	cs.changed.connect(_on_changed)
-	cs.events_received.connect(_on_events)
+	cs.live_events.connect(_on_events)
 	_on_changed()
 
 
@@ -35,12 +35,20 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.add_child(UITheme.button("«", func(): back.emit(), "Zpět na seznam kampaní"))
 	title_l = UITheme.title("", 26)
+	title_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_l.custom_minimum_size.x = 200
 	top.add_child(title_l)
 	init_bar = InitiativeBar.new()
 	init_bar.cs = cs
 	init_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	init_bar.alignment = BoxContainer.ALIGNMENT_END
-	top.add_child(init_bar)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.y = 42
+	scroll.add_child(init_bar)
+	top.add_child(scroll)
+	top.add_child(UITheme.playback_controls())
 	root.add_child(UITheme.panel(top, 6))
 	grid = GridView.new()
 	grid.cs = cs
@@ -118,8 +126,6 @@ func _on_changed() -> void:
 
 
 func _on_events(evs: Array) -> void:
-	if _mode != "":
-		player.enqueue(evs)
 	for e in evs:
 		if e.get("type", "") == Exploration.HANDOUT_SENT:
 			var h: Dictionary = e.get("data", {}).get("handout", {})

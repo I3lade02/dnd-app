@@ -33,7 +33,6 @@ func setup(state: ClientState) -> void:
 	cs.changed.connect(_on_changed)
 	cs.events_received.connect(func(evs):
 		_pending_log.append_array(evs)
-		player.enqueue(evs)
 		_flush_log.call_deferred())
 	cs.server_error.connect(func(_c, m): show_toast(m, true))
 	log_panel.rebuild()
@@ -142,8 +141,10 @@ func _map() -> Dictionary:
 func _refresh_top() -> void:
 	UITheme.clear(top)
 	top.add_child(UITheme.button("« Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (průzkum běží dál)"))
-	top.add_child(UITheme.title("Průzkum: " + str(_map().get("name", "")), 22))
-	top.add_child(UITheme.expand(Control.new()))
+	var title := UITheme.title("Průzkum: " + str(_map().get("name", "")), 22)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top.add_child(UITheme.expand(title))
+	top.add_child(UITheme.playback_controls())
 	var locked := bool(cs.campaign.get("settings", {}).get("lock_player_movement", false))
 	if cs.is_dm():
 		var lk := CheckBox.new()

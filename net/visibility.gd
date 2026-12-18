@@ -310,7 +310,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	var creatures: Dictionary = cd.get("creatures", {})
 	var fog := fog_of(s, str(cd.get("map_id", "")))
 	# Události týkající se neviditelného tvora hráč nedostane.
-	for key in ["creature_id", "attacker_id", "roller_id"]:
+	for key in ["creature_id", "attacker_id", "roller_id", "caster_id"]:
 		var cid := str(d.get(key, ""))
 		if cid != "" and creatures.has(cid) and not creature_visible(creatures[cid], fog):
 			if t == EventTypes.ROLL:
@@ -347,7 +347,17 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 		EventTypes.DM_OVERRIDE:
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
 				out["data"] = {"what": d.get("what", ""), "target_id": tid}
-		EventTypes.SAVE_RESOLVED:
+		EventTypes.SPELL_CAST:
+			# Ani podle střel a záblesku oblasti nelze zjistit, co je v mlze.
+			od["targets"] = d.get("targets", []).filter(func(id):
+				return creatures.has(id) and creature_visible(creatures[id], fog))
+			if fog_active(fog):
+				var seen := revealed_set(fog)
+				od["area"] = d.get("area", []).filter(func(cell): return seen.has(Vector2i(cell[0], cell[1])))
+				var point = d.get("point")
+				if point is Array and point.size() == 2 and not seen.has(Vector2i(point[0], point[1])):
+					od.erase("point")
+		EventTypes.SAVE_RESOLVED, EventTypes.CHECK_RESOLVED:
 			var cid2 := str(d.get("creature_id", ""))
 			if creatures.has(cid2) and _hp_secret(creatures[cid2], user_id):
 				od.erase("total")
@@ -356,6 +366,8 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 				var eff: Dictionary = d.get("effect", {})
 				out["data"] = {"target_id": tid, "effect": {"eid": eff.get("eid", 0), "kind": eff.get("kind", ""), "name": eff.get("name", "")}}
 		EventTypes.ATTACK_RESOLVED:
+			# Součet už je ve veřejném hodu. U skrytého by ho výsledek útoku prozradil.
+			od.erase("total")
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
 				od.erase("ac")
 		Campaign.CHARACTER_SAVED:
@@ -366,8 +378,8 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 				rq.erase("dc")
 				od["req"] = rq
 		Campaign.ROLL_REQUEST_RESULT:
+			od.erase("dc")
 			if not bool(s.get("settings", {}).get("publish_dc_results", true)):
-				od.erase("dc")
 				od.erase("success")
 		Campaign.INVITE_CREATED, Campaign.INVITE_REVOKED, Campaign.MAP_SAVED, Campaign.ENCOUNTER_SAVED, Campaign.ENCOUNTER_DELETED, Campaign.FOG_CHANGED:
 			return {}

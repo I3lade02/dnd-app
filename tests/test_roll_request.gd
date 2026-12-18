@@ -61,12 +61,26 @@ func test_player_roll_with_hidden_dc() -> void:
 	var res := _events(2, Campaign.ROLL_REQUEST_RESULT)
 	assert_eq(res.size(), 1)
 	assert_eq(int(res[0]["data"]["total"]), 17)
+	assert_not_has(res[0]["data"], "dc")
+	assert_eq(_events(1, Campaign.ROLL_REQUEST_RESULT)[0]["data"]["dc"], 15)
 	assert_true(bool(res[0]["data"]["success"]))
 	assert_true(bool(res[0]["data"]["physical"]))
 	assert_eq(camp.state["roll_requests"].size(), 0, "žádost vyřízena")
 	# Druhá odpověď už neplatí
 	_msg(core, 2, Protocol.ROLL_REQUEST_ANSWER, {"req_id": rid, "result": 5})
 	assert_eq(_events(2, Campaign.ROLL_REQUEST_RESULT).size(), 1)
+
+
+func test_private_result_keeps_success_and_dc_for_dm_only() -> void:
+	var core := _setup()
+	_msg(core, 1, "dm.set_setting", {"key": "publish_dc_results", "value": false})
+	_msg(core, 1, "dm.request_roll", {"char_id": "ch_pip", "kind": "skill", "key": "perception", "dc": 15})
+	var rid = core.get_campaign("demo").state["roll_requests"].keys()[0]
+	_msg(core, 2, Protocol.ROLL_REQUEST_ANSWER, {"req_id": rid, "result": 12})
+	var player: Dictionary = _events(2, Campaign.ROLL_REQUEST_RESULT)[0]["data"]
+	assert_not_has(player, "dc")
+	assert_not_has(player, "success")
+	assert_true(_events(1, Campaign.ROLL_REQUEST_RESULT)[0]["data"]["success"])
 
 
 func test_other_player_cannot_answer_and_free_character_rolls_now() -> void:

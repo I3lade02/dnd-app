@@ -21,7 +21,6 @@ var dm_bar: HFlowContainer
 var reaction: ReactionDialog
 var banner: Label
 var toast: Label
-var speed_btn: Button
 
 var mode := ""                 # "", attack, spell, help, dm_move, dm_place, dm_door
 var mode_data: Dictionary = {}
@@ -66,8 +65,7 @@ func _build() -> void:
 	scroll_init.custom_minimum_size = Vector2(0, 42)
 	scroll_init.add_child(init_bar)
 	top.add_child(scroll_init)
-	speed_btn = UITheme.button("Animace 1×", _cycle_speed, "Rychlost animací")
-	top.add_child(speed_btn)
+	top.add_child(UITheme.playback_controls())
 	top.add_child(UITheme.button("Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (souboj běží dál)"))
 	root.add_child(UITheme.panel(top))
 	# Střed
@@ -179,7 +177,6 @@ func _on_events(evs: Array) -> void:
 	# Animace hned (tokeny se ještě nesmí posunout na novou pozici), log až po stavu ze serveru
 	# (state.patch chodí hned za událostmi) – jinak by chyběla jména nově odhalených tvorů.
 	_pending_log.append_array(evs)
-	player.enqueue(evs)
 	_flush_log.call_deferred()
 
 
@@ -758,18 +755,6 @@ func _menu_settings() -> void:
 
 
 # --- Drobnosti -------------------------------------------------------------------------------
-
-func _cycle_speed() -> void:
-	if player.speed == 1.0:
-		player.speed = 2.0
-		speed_btn.text = "Animace 2×"
-	elif player.speed == 2.0:
-		player.speed = 0.0
-		speed_btn.text = "Animace vyp"
-	else:
-		player.speed = 1.0
-		speed_btn.text = "Animace 1×"
-
 
 func show_banner(t: String) -> void:
 	banner.text = t

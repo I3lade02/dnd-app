@@ -120,7 +120,9 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return txt + (_b(" » úspěch", UISkin.OK) if ok else _b(" » neúspěch", UISkin.DANGER))
 		"check_resolved":
 			var sk := str(d.get("skill", ""))
-			var line := "  %s – %s: %d" % [name_of(cs, str(d.get("creature_id", ""))), Ability.SKILL_NAMES.get(sk, sk), int(d.get("total", 0))]
+			var line := "  %s – %s" % [name_of(cs, str(d.get("creature_id", ""))), Ability.SKILL_NAMES.get(sk, sk)]
+			if d.has("total"):
+				line += ": %d" % int(d["total"])
 			if d.get("success") != null:
 				line += _b(" » úspěch", UISkin.OK) if bool(d["success"]) else _b(" » neúspěch", UISkin.DANGER)
 			return line
@@ -284,6 +286,8 @@ static func format_roll(d: Dictionary, cs: ClientState) -> String:
 		s += " %s%d" % ["+" if mod > 0 else "", mod]
 	if int(d.get("bless", 0)) > 0:
 		s += " +%d Bless" % int(d["bless"])
+	if int(d.get("bonus_dice", 0)) > 0:
+		s += " +%d Guidance" % int(d["bonus_dice"])
 	s += " = %d" % int(d.get("total", 0))
 	if d.has("ac") and kind == "attack":
 		s += " proti AC %d" % int(d["ac"])

@@ -90,6 +90,18 @@ static func button(text: String, cb: Callable = Callable(), tooltip: String = ""
 	return b
 
 
+static func playback_controls() -> HBoxContainer:
+	var speed := button(Juice.speed_label(), Callable(), TranslationServer.translate("Rychlost animací (1×, 2×, vypnuto)"))
+	speed.pressed.connect(func():
+		Juice.cycle_speed()
+		speed.text = Juice.speed_label())
+	var on := TranslationServer.translate("Zvuk zap")
+	var off := TranslationServer.translate("Zvuk vyp")
+	var sound := button(on if Juice.sound_on() else off, Callable(), TranslationServer.translate("Zapnout nebo vypnout zvukové efekty"))
+	sound.pressed.connect(func(): sound.text = on if Juice.toggle_sound() else off)
+	return hbox([speed, sound])
+
+
 static func hbox(children: Array = [], sep: int = 6) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", sep)

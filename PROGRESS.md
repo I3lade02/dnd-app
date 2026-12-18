@@ -80,12 +80,23 @@ Poslední aktualizace: 2026-12-18
   monstra v encounter builderu a v souboji, zbraně a zbroje na kartě postavy, kouzla v seznamech povolání,
   **podtřída se volí při postupu na úroveň 3**. Karta postavy má **klikací počitadla zdrojů** (–/+, i během
   souboje). Dialog „Dát předmět“ nabízí výběr z obsahu. Použitou položku nelze smazat.
+- **M12 – Kostky, animace a zvuky.** Hod s výhodou či nevýhodou ukazuje obě d20 a přeškrtne nepoužitou.
+  Přirozená 20 svítí zlatě, jednička červeně. U zranění a léčení se zobrazují jednotlivé kostky a součet.
+  Mapa přehrává kroky, výpady, úhyby, střely, plošná kouzla, zásahy, léčení a smrt. Zvuky vznikají přímo
+  v klientovi. Horní lišta souboje, průzkumu i stolu má přepínače **Animace** (1×, 2×, vypnuto) a **Zvuk**.
+  Nastavení se ukládá lokálně. Vypnutí animací, vrácení akce a nový snímek stavu ukončí rozehrané efekty.
+  Při obnovení spojení se doplní log a režim stolu zachová pohled hráčů. DC u žádosti o hod vidí jen DM.
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 185 testů (jednotkové + integrační síťový souboj), všechny procházejí.
+- `scripts/test.sh` – 196 testů, všechny procházejí. Síťové testy zahrnují souboj tří klientů a obnovení
+  spojení stolu přihlášeného přes účet DM. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
+  kostky, rychlost, zvuky, vrácení akce a doplnění logu po výpadku.
+- Godot 4.7.2 načetl všech 110 skriptů kontrolovaných přes `tools/check_scripts.gd`.
+  `tools/validate_content.gd` hlásí 0 chyb. Lokální exporty M12 pro web, macOS a linuxový server arm64 prošly.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
-  kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
+  kouzla, reakce, zásahy DM. Snímky `05_roll_adv` a `05_roll_dis` mají předem dané výsledky 20 a 1.
+  Lokální nástroje pro snímky vytvářejí vlastní demo ve výstupní složce. Uložená hra zůstane zachovaná.
 - `tools/ui_explore.gd` – UI test s okny pro M8: průzkum, mlha, NPC, handout, souboj z průzkumu, editor map,
   režim stolu (screenshoty).
 - `tools/ui_campaign.gd` – UI test s okny pro M9: encounter builder, wiki, sezení se shrnutím a recapem,
@@ -96,11 +107,11 @@ Poslední aktualizace: 2026-12-18
   JSON režim, homebrew monstrum v encounteru a v souboji, postup na úroveň 3 s homebrew podtřídou, počitadla.
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
-- `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
+- `tools/web_check.py` – webový export M12 v headless Chrome. Hráč se přihlásil k místnímu serveru
+  a otevřel rozběhnutý souboj. Na snímku je mlha i ovládání animací a zvuku. Konzole bez chyb skriptů.
 
-## Rozpracováno / zbývá (M12+)
+## Možná další rozšíření po M12
 
-- M12 polish (zvuky, kostky, animace, rychlost).
 - Homebrew: druhy, backgroundy a featy jen přes JSON v datech (editor je nemá); bonusové akce a reakce monster
   jen v JSON režimu; schopnosti homebrew podtříd engine nevyhodnocuje (text, řeší DM).
 - West Marches: plánovač jen po dnech (ne po hodinách); pozice družiny na mapě světa a cestování (dny, setkání)
@@ -113,7 +124,7 @@ Poslední aktualizace: 2026-12-18
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší
   (měřítko UI min. 0,6).
 - Burning Hands / Thunderwave se dají seslat i do prázdné oblasti (hodí se zranění bez cílů) – neškodné.
-- Při zavření okna klienta během animace může v logu Godotu zůstat hláška o „leaked instances“ – neškodné.
+- Hody s více než 24 kostkami se zapisují do logu bez animace jednotlivých kostek.
 
 ## Jak spustit
 

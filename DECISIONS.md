@@ -75,9 +75,10 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   · Rychlejší u stolu. · Změna: `CommandRouter.rest_result`.
 - **2026-12-18 – „Upravit hod“ (dm.edit_roll)** vrátí celou poslední akci a přehraje ji znovu se stejnými hody kromě
   upraveného. Jen pro poslední skupinu.
-- **2026-12-18 – „Žádost o hod“ (dm.request_roll)**: žádost je v stavu kampaně (`roll_requests`, přežije reconnect),
-  hráč nevidí DC; výsledek (`roll_request_result`) vidí DM a daný hráč; DC a úspěch hráč uvidí jen při nastavení
-  kampaně „Zveřejňovat DC záchran“ (výchozí zapnuto). Volné (předpřipravené) postavy hodí server hned.
+- **2026-12-18 – Žádost o hod (`dm.request_roll`).** Žádost ve stavu kampaně (`roll_requests`) přežije výpadek.
+  Výsledek (`roll_request_result`) vidí DM a daný hráč. Podle kap. 3.6 zná DC pouze DM i po vyhodnocení hodu.
+  Volba „Ukázat hráči úspěch při žádosti o hod“ (`publish_dc_results`, výchozí zapnuto) řídí zveřejnění úspěchu.
+  Za volné postavy hází server hned.
 
 ## Klient (M3, M5, M6)
 
@@ -229,3 +230,18 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
 - **2026-12-18 – Formulář pokrývá běžné tvary, zbytek JSON:** účinek kouzla formulář umí jako útok kouzlem, záchranu
   (zranění, polovina při úspěchu, stav) nebo léčení; složitější účinky, bonusové akce a reakce monster a efekty
   při zásahu se upravují v JSON režimu (stejný formát jako SRD data, kap. 4).
+
+## Kostky, animace a zvuk (M12)
+
+- **2026-12-18 – Přehrávání na klientovi.** `EventPlayer` řadí živé události a každá může spustit jeden
+  přerušitelný `Tween`. Pohyb, efekty mapy a kostky používají stejnou rychlost. Čas na reakci běží nezávisle.
+  Při vypnutí animací, vrácení akce nebo obnovení spojení má přednost aktuální stav ze serveru. Staré události
+  se při připojení doplní jen do logu, aby hráč nečekal na přehrání minulých tahů.
+- **2026-12-18 – Vzhled kostek určuje výsledek serveru.** Pro d20 rozhoduje ponechaná hodnota včetně přehozu.
+  Bonusy Bless a Guidance jsou ve výpočtu pod kostkou. U zranění se berou už vybrané části hodu.
+  Magic Missile posílá i seznam stěn kostek, protože zápis s násobením není běžný součet kostek.
+  Kvůli čitelnosti má animovaný hod nejvýš 24 kostek ve třech řadách. Hranici lze změnit v `EventPlayer._roll_multi`.
+- **2026-12-18 – Zvuk a rychlost se nastavují zvlášť.** `Juice` při startu klienta syntetizuje krátké zvuky
+  do paměti. Předvolby drží v `user://juice.json`. Při spuštění tří oken přes `scripts/run_local.sh` mají
+  hráčská okna vlastní předvolby `juice_hrac1.json` a `juice_hrac2.json` a začínají ztlumená, aby se stejný
+  zásah neozval třikrát. Obojí lze změnit v horní liště mapy.

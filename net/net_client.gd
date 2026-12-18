@@ -16,6 +16,7 @@ var status: String = "idle"          # idle | connecting | open | closed
 var token: String = ""
 var user: Dictionary = {}
 var campaign_id: String = ""
+var campaign_view := ""
 var last_seq: int = 0
 var auto_reconnect: bool = true
 var reconnects: int = 0
@@ -104,7 +105,7 @@ func _on_open() -> void:
 		var rid := _next_id()
 		_callbacks[rid] = func(t, p):
 			if t == Protocol.AUTH_OK and campaign_id != "":
-				request(Protocol.CAMPAIGN_OPEN, {"campaign_id": campaign_id, "last_seq": last_seq})
+				request(Protocol.CAMPAIGN_OPEN, {"campaign_id": campaign_id, "last_seq": last_seq, "view": campaign_view})
 		ws.send_text(Protocol.make(Protocol.AUTH_RESUME, {"token": token}, rid))
 	for q in _queue:
 		ws.send_text(q)
@@ -122,6 +123,12 @@ func request(t: String, p: Dictionary = {}, cb: Callable = Callable()) -> String
 		_callbacks[rid] = cb
 	if t == Protocol.CAMPAIGN_OPEN:
 		campaign_id = str(p.get("campaign_id", ""))
+		campaign_view = str(p.get("view", ""))
+		last_seq = int(p.get("last_seq", 0))
+	elif t == Protocol.CAMPAIGN_CLOSE or t == Protocol.AUTH_LOGOUT:
+		campaign_id = ""
+		campaign_view = ""
+		last_seq = 0
 	var text := Protocol.make(t, p, rid)
 	if status == "open":
 		ws.send_text(text)
