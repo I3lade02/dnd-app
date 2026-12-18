@@ -112,6 +112,9 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 	if SessionLog.EVENT_TYPES.has(str(ev.get("type", ""))):
 		SessionLog.apply(s, ev)
 		return
+	if WestMarches.EVENT_TYPES.has(str(ev.get("type", ""))):
+		WestMarches.apply(s, str(ev["type"]), d)
+		return
 	match ev.get("type", ""):
 		CAMPAIGN_CREATED:
 			s.clear()

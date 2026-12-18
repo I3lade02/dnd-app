@@ -135,3 +135,17 @@ static func spacer(h: int = 8) -> Control:
 static func expand(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c
+
+
+static func editing_inside(node: Control) -> bool:
+	# Píše uživatel právě do textového pole uvnitř node? (Pak se panel nepřestavuje, aby se neztratil text.)
+	if not node.is_inside_tree():
+		return false
+	var f := node.get_viewport().gui_get_focus_owner()
+	return f != null and (f is TextEdit or f is LineEdit) and node.is_ancestor_of(f) and not f.has_meta("search")
+
+
+static func can_rebuild_now(node: Control) -> bool:
+	# Odloženou přestavbu panelu provést až ve chvíli, kdy uživatel nepíše a nedrží tlačítko myši (jinak by se
+	# ztratilo kliknutí na tlačítko, které se mezitím přestavbou zničí).
+	return not editing_inside(node) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)

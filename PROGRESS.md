@@ -61,24 +61,37 @@ Poslední aktualizace: 2026-12-18
   poražení, zranění, léčení, předměty, zlato, XP, kouzla, zdroje, postupy, mapy, handouty), recap DM pro všechny.
   **XP po souboji** rovným dílem. **Wiki** s druhy, odkazy a zpětnými odkazy, štítky, poznámkou DM, statblokem
   NPC, hledáním, mazáním; hráč vidí jen co postavy znají. Odpočinky obnovují nové zdroje dle SRD.
+- **M10 – West Marches**: záložka **Termíny** (kalendář na 5 týdnů, klik přepíná „můžu / možná / nevím“,
+  zvýraznění dnů, kdy může DM + aspoň N hráčů – N nastaví DM, výchozí 2; DM termín potvrdí s časem a poznámkou →
+  oznámení v logu a v Deníku). **Nástěnka**: pověsti od DM (skryté / zveřejněné, odměna, poznámka DM), návrhy
+  výprav od hráčů s přihlašováním „Chci jít“ a uzavřením, **downtime** (hráč pošle žádost za svou postavu – nákup,
+  výroba, trénink, dopis NPC, pátrání; DM odpoví a může přidat/ubrat zlato, XP a předmět; žádost vidí jen autor
+  a DM). **Svět**: mapa světa kreslená kódem (generátor terénu, štětec terénu 1/3×3/5×5, piny osada / tábor /
+  doupě / ruina / místo / nebezpečí, odkaz do wiki, bezpečné místo, poznámka DM, odkrytí hráčům); hráč vidí jen
+  odkryté piny a terén kolem nich. **Návrat do bezpečí**: při „Ukončit sezení…“ DM odškrtne, kdo zůstal venku
+  a kde; postava je označená na kartě (DM ji může vrátit) a zmínka je ve shrnutí sezení. **Deník** ukazuje příští
+  termín a „Co družina ví“ (známé záznamy wiki, úkoly první, klik otevře wiki).
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 175 testů (jednotkové + integrační síťový souboj), všechny procházejí.
+- `scripts/test.sh` – 180 testů (jednotkové + integrační síťový souboj), všechny procházejí.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
 - `tools/ui_explore.gd` – UI test s okny pro M8: průzkum, mlha, NPC, handout, souboj z průzkumu, editor map,
   režim stolu (screenshoty).
 - `tools/ui_campaign.gd` – UI test s okny pro M9: encounter builder, wiki, sezení se shrnutím a recapem,
   postup na úroveň (dialogy, karta), Channel Divinity v akčním panelu (screenshoty).
+- `tools/ui_marches.gd` – UI test s okny pro M10: mapa světa (DM editor i pohled hráče), plánovač se třemi
+  hráči, nástěnka a downtime, konec sezení s návratem do bezpečí, Deník (screenshoty).
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
 
-## Rozpracováno / zbývá (M10+)
+## Rozpracováno / zbývá (M11+)
 
-- M10: plánovač sezení, nástěnka, downtime, mapa světa, deník party (co „hráči ví“ z wiki), návrat do bezpečí.
 - M11 homebrew editor, M12 polish (zvuky, kostky, animace).
+- West Marches: plánovač jen po dnech (ne po hodinách); pozice družiny na mapě světa a cestování (dny, setkání)
+  nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
 - Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení).
 - Monstra s Multiattack (engine zatím neumí více útoků jednou akcí); úrovně nad 3.

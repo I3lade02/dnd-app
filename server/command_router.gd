@@ -82,7 +82,9 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 				"text": text, "to": to}, vis)])
 			_ok(conn_id, rid)
 		_:
-			if t.begins_with("dm."):
+			if t.begins_with("wm."):
+				WMCommands.handle(self, conn_id, camp, uid, is_dm, t.substr(3), p, rid)
+			elif t.begins_with("dm."):
 				_dm(conn_id, camp, uid, t.substr(3), p, rid)
 			else:
 				_err(conn_id, "unknown", "Neznámý příkaz %s." % t, rid)
@@ -676,6 +678,18 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			if asid == "":
 				_err(conn_id, "no_session", "Žádné sezení neprobíhá.", rid)
 				return
+			# Návrat do bezpečí: DM označí, kdo skončil mimo bezpečí (výchozí: všichni se vrátili s ostatními).
+			# Události jdou před koncem sezení, aby se dostaly do jeho shrnutí.
+			var safety: Dictionary = p.get("safety", {})
+			for chs in camp.state["sessions"][asid].get("characters", []):
+				var ch7: Dictionary = camp.state["characters"].get(str(chs), {})
+				if ch7.is_empty():
+					continue
+				var sf: Dictionary = safety.get(str(chs), {"safe": true, "where": ""})
+				var was: Dictionary = ch7.get("safety", {"safe": true})
+				if bool(sf.get("safe", true)) != bool(was.get("safe", true)) or not bool(sf.get("safe", true)):
+					evs.append(camp.emit(WestMarches.SAFETY_SET, {"char_id": ch7["id"], "name": ch7.get("name", ""),
+						"safe": bool(sf.get("safe", true)), "where": str(sf.get("where", "")).left(200)}, "all", g))
 			var summary := SessionLog.summarize(camp.state["sessions"][asid])
 			evs.append(camp.emit(SessionLog.ENDED, {"session_id": asid, "seq_end": camp.seq, "summary": summary}, "all", g))
 		"session_recap":

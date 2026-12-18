@@ -13,7 +13,7 @@ const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "
 const PC_PRIVATE_KEYS := ["abilities", "save_bonus", "skill_bonus", "skill_prof", "attacks", "spells", "slots", "resources",
 	"free_casts", "features", "spellcasting", "masteries", "sneak_dice", "stealth", "bonus_actions", "traits_text"]
 const CHAR_SUMMARY_KEYS := ["id", "name", "class", "species", "background", "level", "owner_user_id", "approved", "hp",
-	"token_color", "description", "lineage", "dead", "conditions"]
+	"token_color", "description", "lineage", "dead", "conditions", "safety"]
 
 
 static func hp_status(hp: int, hp_max: int) -> String:
@@ -217,6 +217,7 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 	if is_dm:
 		var dm_out := s.duplicate(true)
 		dm_out["sessions"] = sessions_view(s, true)
+		dm_out.merge(WestMarches.view(s, user_id, true), true)
 		return dm_out
 	var out := {"id": s.get("id", ""), "name": s.get("name", ""), "description": s.get("description", ""),
 		"dm": s.get("dm", ""), "members": s.get("members", {}).duplicate(true), "settings": s.get("settings", {}).duplicate(true)}
@@ -259,6 +260,7 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 	out["handouts"] = hos
 	out["sessions"] = sessions_view(s, false)
 	out["active_session"] = str(s.get("active_session", ""))
+	out.merge(WestMarches.view(s, user_id, false), true)
 	return out
 
 
@@ -301,6 +303,8 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	var d: Dictionary = ev.get("data", {})
 	if Exploration.EVENT_TYPES.has(t):
 		return Exploration.filter_event(ev, user_id, s)
+	if WestMarches.EVENT_TYPES.has(t):
+		return WestMarches.filter_event(ev, user_id, s)
 	var out: Dictionary = ev.duplicate(true)
 	var od: Dictionary = out["data"]
 	var creatures: Dictionary = cd.get("creatures", {})

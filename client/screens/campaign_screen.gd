@@ -23,6 +23,9 @@ var _wiki: WikiView
 var _members: VBoxContainer
 var _maps: VBoxContainer
 var _journal: JournalView
+var _board: BoardView
+var _schedule: ScheduleView
+var _world: WorldView
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
 
@@ -66,6 +69,28 @@ func _build() -> void:
 	_journal.cs = cs
 	_journal.send.connect(func(t, p): send.emit(t, p))
 	jv.add_child(_journal)
+	_journal.open_wiki.connect(_open_wiki)
+	var bv := _tab("Nástěnka")
+	_board = BoardView.new()
+	_board.cs = cs
+	_board.send.connect(func(t, p): send.emit(t, p))
+	bv.add_child(_board)
+	var sv := _tab("Termíny")
+	_schedule = ScheduleView.new()
+	_schedule.cs = cs
+	_schedule.send.connect(func(t, p): send.emit(t, p))
+	sv.add_child(_schedule)
+	_world = WorldView.new()
+	_world.name = "Svět"
+	_world.cs = cs
+	_world.send.connect(func(t, p): send.emit(t, p))
+	_world.open_wiki.connect(_open_wiki)
+	var wm := MarginContainer.new()
+	wm.name = "Svět"
+	for side in ["left", "right", "top", "bottom"]:
+		wm.add_theme_constant_override("margin_" + side, 8)
+	wm.add_child(_world)
+	tabs.add_child(wm)
 	_members = _tab("Členové")
 	log_panel = LogPanel.new()
 	log_panel.cs = cs
@@ -108,7 +133,17 @@ func refresh() -> void:
 	_refresh_wiki()
 	_refresh_maps()
 	_journal.refresh()
+	_board.refresh()
+	_schedule.refresh()
+	_world.refresh()
 	_refresh_members()
+
+
+func _open_wiki(wiki_id: String) -> void:
+	for i in tabs.get_tab_count():
+		if tabs.get_tab_control(i).name == "Wiki":
+			tabs.current_tab = i
+	_wiki.select(wiki_id)
 
 
 func _refresh_header() -> void:
@@ -251,9 +286,18 @@ func _char_card(ch: Dictionary, actions: Array, extra: String = "") -> Control:
 		info.add_child(d)
 	if extra != "":
 		info.add_child(UITheme.label(extra, 13, UISkin.ACCENT2))
+	var sf: Dictionary = ch.get("safety", {})
+	if not sf.is_empty() and not bool(sf.get("safe", true)):
+		info.add_child(UITheme.label("Mimo bezpečí%s" % ((": " + str(sf["where"])) if str(sf.get("where", "")) != "" else ""), 13, UISkin.DANGER))
 	row.add_child(info)
+	if cs.is_dm() and not sf.is_empty() and not bool(sf.get("safe", true)):
+		var sb := UITheme.button("Vrátit do bezpečí", func(): send.emit("wm.safety", {"char_id": ch["id"], "safe": true}))
+		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sb)
 	for a in actions:
-		row.add_child(UITheme.button(a[0], a[1]))
+		var ab := UITheme.button(a[0], a[1])
+		ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ab)
 	return UITheme.panel(row, 8)
 
 

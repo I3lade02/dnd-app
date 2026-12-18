@@ -41,12 +41,15 @@ func select(id: String) -> void:
 	refresh(true)
 
 
+func _process(_d: float) -> void:
+	if _stale and UITheme.can_rebuild_now(self):
+		refresh()
+
+
 func refresh(force: bool = false) -> void:
-	if not force:
-		var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-		if f != null and (f is TextEdit or f is LineEdit) and is_ancestor_of(f) and not f.has_meta("search"):
-			_stale = true
-			return
+	if not force and UITheme.editing_inside(self):
+		_stale = true
+		return
 	_stale = false
 	UITheme.clear(self)
 	var all := items()
@@ -207,7 +210,6 @@ func _editor(detail: VBoxContainer, o0: Dictionary, all: Dictionary) -> void:
 	body.custom_minimum_size = Vector2(0, 200)
 	body.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	body.text_changed.connect(func(): o["body"] = body.text)
-	body.focus_exited.connect(_on_focus_out)
 	detail.add_child(body)
 	var note := TextEdit.new()
 	note.text = str(o.get("dm_note", ""))
@@ -215,12 +217,10 @@ func _editor(detail: VBoxContainer, o0: Dictionary, all: Dictionary) -> void:
 	note.custom_minimum_size = Vector2(0, 80)
 	note.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	note.text_changed.connect(func(): o["dm_note"] = note.text)
-	note.focus_exited.connect(_on_focus_out)
 	detail.add_child(note)
 	var tags := UITheme.line_edit("štítky oddělené čárkou")
 	tags.text = ", ".join(o.get("tags", []))
 	tags.text_changed.connect(func(x): o["tags"] = Array(x.split(",")).map(func(s): return s.strip_edges()).filter(func(s): return s != ""))
-	tags.focus_exited.connect(_on_focus_out)
 	detail.add_child(UITheme.hbox([UITheme.label("Štítky:", 13), UITheme.expand(tags)]))
 	if str(o.get("kind", "")) == "npc":
 		var sb := OptionButton.new()
@@ -293,7 +293,3 @@ func _editor(detail: VBoxContainer, o0: Dictionary, all: Dictionary) -> void:
 				"Pošle uložený text všem hráčům jako handout"))
 	detail.add_child(row)
 
-
-func _on_focus_out() -> void:
-	if _stale:
-		refresh.call_deferred()

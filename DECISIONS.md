@@ -177,3 +177,31 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   „hráči znají“, bez poznámky DM a statbloku, a odkazy jen na záznamy, které zná.
 - **2026-12-18 – Řádky logu se formátují jednou, při příchodu** (klient si pamatuje jména tvorů ze všech soubojů);
   dřív se po přestavbě obrazovky jména z minulého souboje ukazovala jako „?“.
+
+## West Marches (M10)
+
+- **2026-12-18 – Příkazy `wm.*` v samostatném modulu** (`server/west_marches.gd` – stav, události, viditelnost;
+  `server/west_marches_commands.gd` – oprávnění a validace). Vše jsou události kampaně v logu (lze přehrát).
+  Starší kampaně dostanou chybějící klíče (`schedule`, `board`, `downtime`, `world`) při první události.
+- **2026-12-18 – Plánovač po dnech, ne po hodinách:** dostupnost „můžu / možná“ pro datum. Vhodný termín = DM
+  „můžu“ a aspoň N hráčů „můžu“ (N nastaví DM, výchozí 2); „možná“ se jen ukazuje. Datum je místní datum
+  zařízení (RRRR-MM-DD), bez časové zóny. Potvrzený termín = oznámení v logu a nahoře v Deníku. Změna: přidat
+  „večer / odpoledne“ jako druhý klíč (datum + část dne) v `WestMarches.AVAIL_SET`.
+- **2026-12-18 – Nástěnka:** pověsti píše jen DM a může je nechat skryté (zveřejní je třeba jako odměnu);
+  hráči skrytou pověst nedostanou ani v událostech. Návrhy výprav píše kdokoli, autor se automaticky přihlásí,
+  ostatní „Chci jít“; autor nebo DM návrh uzavře / smaže.
+- **2026-12-18 – Downtime:** žádost za vlastní postavu (DM za kteroukoli), viditelnost „DM + autor“. DM ji vyřídí
+  textem a změnou zlata / XP / předmětu (předmět jako id ze SRD nebo volný název; záporné množství ubírá), nebo
+  zamítne. Změna se aplikuje deterministicky v události (`wm_downtime_resolved`). Herní čas downtime (dny) se
+  nesleduje.
+- **2026-12-18 – Mapa světa = mřížka terénu (písmena p/f/h/m/w/s/r) + piny.** Terén generuje vestavěný
+  FastNoiseLite (žádné assety), DM ho přemaluje štětcem. Mapa se ukládá celá tlačítkem Uložit (`wm.world_save`,
+  max 120×120, 300 pinů); odkrytí pinu jde hned (`wm.pin_reveal`). Hráč dostane jen odkryté piny (bez poznámky
+  DM, odkaz do wiki jen na záznam, který zná) a terén do vzdálenosti ~2 polí od nich, zbytek je „?“.
+  Nová kampaň mapu světa nemá, DM ji vytvoří tlačítkem.
+- **2026-12-18 – Návrat do bezpečí:** při ukončení sezení jsou výchozí všichni v bezpečí; DM odškrtne, kdo
+  zůstal venku a kde. Postava mimo bezpečí má na kartě červenou značku (vidí ji všichni) a DM ji tlačítkem
+  „Vrátit do bezpečí“ vrátí; co se s ní mezitím stane, rozhoduje DM (aplikace nic automaticky nedělá).
+  Událost jde před konec sezení, takže je i v jeho shrnutí.
+- **2026-12-18 – Rozepsaný text v záložkách (Nástěnka, Deník, Wiki) se nepřepíše příchozí změnou:** přestavba
+  panelu se odloží, dokud uživatel píše nebo drží tlačítko myši (`UITheme.can_rebuild_now`).

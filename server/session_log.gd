@@ -115,6 +115,9 @@ static func track(s: Dictionary, ev: Dictionary, combat: CombatState) -> void:
 			add.call("level", str(d.get("name", "")), int(d.get("level", 0)))
 		Campaign.REST_TAKEN:
 			add.call("rest", "", 1, str(d.get("kind", "")))
+		WestMarches.SAFETY_SET:
+			if not bool(d.get("safe", true)):
+				add.call("unsafe", str(d.get("name", "")), 1, str(d.get("where", "")))
 		Campaign.ROLL_REQUEST_RESULT:
 			add.call("check", str(d.get("char_name", "")), int(d.get("total", 0)), str(d.get("label", "")))
 		Exploration.STARTED:
@@ -151,6 +154,7 @@ static func summarize(sess: Dictionary) -> Dictionary:
 	var handouts: Array = []
 	var checks: Array = []
 	var rests: Array = []
+	var unsafe: Array = []
 	for e in sess.get("log", []):
 		if undone.has(str(e.get("g", ""))):
 			continue
@@ -180,6 +184,8 @@ static func summarize(sess: Dictionary) -> Dictionary:
 				checks.append({"who": n, "total": int(e["v"]), "label": str(e.get("x", ""))})
 			"rest":
 				rests.append(str(e.get("x", "")))
+			"unsafe":
+				unsafe.append({"who": n, "where": str(e.get("x", ""))})
 			_:
 				if not sums.has(k):
 					sums[k] = {}
@@ -188,7 +194,7 @@ static func summarize(sess: Dictionary) -> Dictionary:
 		"damage_dealt": sums.get("dmg_dealt", {}), "healing": sums.get("healing", {}), "downs": sums.get("down", {}),
 		"deaths": sums.get("died", {}).keys(), "xp": sums.get("xp", {}), "gold": sums.get("gold", {}), "items": items,
 		"spells": spells, "resources": res, "level_ups": levels, "explored": explored, "handouts": handouts,
-		"checks": checks.slice(maxi(0, checks.size() - 12)), "rests": rests}
+		"checks": checks.slice(maxi(0, checks.size() - 12)), "rests": rests, "unsafe": unsafe}
 
 
 static func summary_text(sess: Dictionary, chars: Dictionary = {}) -> String:
@@ -245,6 +251,8 @@ static func summary_text(sess: Dictionary, chars: Dictionary = {}) -> String:
 		lines.append("Odpočinky: " + ", ".join(sm["rests"].map(func(r): return "dlouhý" if r == "long_rest" else "krátký")))
 	if sm.get("handouts", []).size() > 0:
 		lines.append("Handouty: " + ", ".join(sm["handouts"]))
+	for u in sm.get("unsafe", []):
+		lines.append("Mimo bezpečí zůstává: %s%s" % [str(u.get("who", "")), (" (" + str(u["where"]) + ")") if str(u.get("where", "")) != "" else ""])
 	return "\n".join(lines)
 
 

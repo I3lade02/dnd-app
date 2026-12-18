@@ -201,6 +201,39 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return _b("Sezení skončilo – shrnutí je v Deníku", UISkin.ACCENT)
 		SessionLog.RECAP:
 			return _b("DM zapsal recap sezení (Deník)", UISkin.TEXT_DIM)
+		WestMarches.AVAIL_SET, WestMarches.SCHEDULE_SETTING, WestMarches.BOARD_INTEREST, WestMarches.WORLD_SAVED:
+			return ""
+		WestMarches.PLANNED:
+			var pl: Dictionary = d.get("plan", {})
+			return _b("» Příští sezení: %s%s%s" % [ScheduleView.human_date(str(pl.get("date", ""))),
+				(" v " + str(pl["time"])) if str(pl.get("time", "")) != "" else "",
+				(" – " + str(pl["note"])) if str(pl.get("note", "")) != "" else ""], UISkin.OK)
+		WestMarches.UNPLANNED:
+			return _b("Termín %s zrušen" % ScheduleView.human_date(str(d.get("date", ""))), UISkin.DANGER)
+		WestMarches.BOARD_POSTED:
+			var post: Dictionary = d.get("post", {})
+			if str(post.get("kind", "")) == "rumor":
+				return _b("Na nástěnce je nová pověst: %s" % str(post.get("title", "")), UISkin.ACCENT2)
+			return _b("%s navrhuje výpravu: %s" % [str(post.get("author_name", "")), str(post.get("title", ""))], UISkin.ACCENT2)
+		WestMarches.BOARD_CHANGED:
+			if bool(d.get("fields", {}).get("public", false)):
+				return _b("Na nástěnce je nová pověst: %s" % str(d.get("title", "")), UISkin.ACCENT2)
+			return ""
+		WestMarches.BOARD_DELETED:
+			return ""
+		WestMarches.DT_REQUESTED:
+			var rq: Dictionary = d.get("req", {})
+			return _b("Downtime – %s: %s" % [str(rq.get("char_name", "")), str(WestMarches.DOWNTIME_KINDS.get(str(rq.get("kind", "")), ""))], UISkin.TEXT_DIM)
+		WestMarches.DT_RESOLVED:
+			return _b("DM %s downtime postavy %s" % ["zamítl" if str(d.get("status", "")) == "rejected" else "vyřídil", str(d.get("char_name", ""))], UISkin.ACCENT2)
+		WestMarches.PIN_REVEALED:
+			if str(d.get("name", "")) == "":
+				return ""
+			return _b("Na mapě světa přibylo místo: %s" % str(d["name"]), UISkin.ACCENT2)
+		WestMarches.SAFETY_SET:
+			if bool(d.get("safe", true)):
+				return _b("%s je zpět v bezpečí" % str(d.get("name", "")), UISkin.OK)
+			return _b("%s zůstává mimo bezpečí%s" % [str(d.get("name", "")), (" (" + str(d["where"]) + ")") if str(d.get("where", "")) != "" else ""], UISkin.DANGER)
 		Campaign.CHARACTER_LEVELED:
 			return _b("» %s postupuje na úroveň %d! (HP max +%d)" % [str(d.get("name", "")), int(d.get("level", 0)), int(d.get("hp_gain", 0))], UISkin.OK)
 		Campaign.REST_TAKEN:

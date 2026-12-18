@@ -1,10 +1,12 @@
 # journal_view.gd – záložka „Deník“ (kap. 7.4, 8): sezení kampaně. DM sezení zahájí (cíl, postavy) a ukončí; server
 # z logu složí automatické shrnutí. DM dopíše vyprávění → recap, který vidí všichni (hlavně ti, co chyběli).
 # Hráč vidí ukončená sezení se shrnutím a recapem. Při psaní recapu se záložka nepřestavuje (neztratí text).
+# M10: příští potvrzený termín, při ukončení „návrat do bezpečí“ (kdo zůstal venku) a „Co družina ví“ (wiki).
 class_name JournalView
 extends VBoxContainer
 
 signal send(t: String, p: Dictionary)
+signal open_wiki(wiki_id: String)
 
 var cs: ClientState
 var _drafts: Dictionary = {}     # session_id -> rozepsaný recap
@@ -17,9 +19,13 @@ func _init() -> void:
 	add_theme_constant_override("separation", 8)
 
 
+func _process(_d: float) -> void:
+	if _stale and UITheme.can_rebuild_now(self):
+		refresh()
+
+
 func refresh() -> void:
-	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	if f != null and f is TextEdit and is_ancestor_of(f):
+	if UITheme.editing_inside(self):
 		_stale = true
 		return
 	_stale = false
@@ -28,14 +34,21 @@ func refresh() -> void:
 	var active := str(cs.campaign.get("active_session", ""))
 	var chars: Dictionary = cs.campaign.get("characters", {})
 	add_child(UITheme.label("DENÍK VÝPRAV", 13, UISkin.ACCENT))
+	var today := Time.get_date_string_from_system()
+	var planned: Array = cs.campaign.get("schedule", {}).get("planned", {}).values().filter(func(pl): return str(pl.get("date", "")) >= today)
+	planned.sort_custom(func(a, b): return str(a.get("date", "")) < str(b.get("date", "")))
+	if planned.size() > 0:
+		var pl: Dictionary = planned[0]
+		add_child(UITheme.label("Příští sezení: %s%s" % [ScheduleView.human_date(str(pl["date"])),
+			(" v " + str(pl["time"])) if str(pl.get("time", "")) != "" else ""], 15, UISkin.ACCENT2))
 	if cs.is_dm():
 		if active == "":
 			add_child(_start_box(chars))
 		else:
 			var row := HBoxContainer.new()
 			row.add_child(UITheme.label("Probíhá sezení %s." % str(sessions.get(active, {}).get("date", "")), 15, UISkin.OK))
-			row.add_child(UITheme.button("Ukončit sezení", func(): send.emit("dm.session_end", {}),
-				"Server složí automatické shrnutí z logu; pak můžeš dopsat recap."))
+			row.add_child(UITheme.button("Ukončit sezení…", func(): _end_dialog(sessions.get(active, {}), chars),
+				"Označíš, kdo se vrátil do bezpečí; server složí automatické shrnutí z logu, pak můžeš dopsat recap."))
 			add_child(row)
 	elif active != "":
 		add_child(UITheme.label("Probíhá sezení – cíl: %s" % str(sessions.get(active, {}).get("goal", "")), 15, UISkin.OK))
@@ -45,6 +58,73 @@ func refresh() -> void:
 		add_child(UITheme.label("Zatím žádné sezení." + (" Zahaj první výše." if cs.is_dm() else ""), 14, UISkin.TEXT_DIM))
 	for sid in ids:
 		add_child(_session_panel(sessions[sid], chars, sid == active))
+	_known()
+
+
+func _known() -> void:
+	# Co družina ví: záznamy wiki, které hráči znají (úkoly první), klik otevře wiki.
+	var wiki: Dictionary = cs.campaign.get("wiki", {})
+	var known: Array = wiki.values().filter(func(w): return not cs.is_dm() or bool(w.get("players_know", false)))
+	add_child(UITheme.spacer(6))
+	add_child(UITheme.label("CO DRUŽINA VÍ", 13, UISkin.ACCENT))
+	if known.is_empty():
+		add_child(UITheme.label("Zatím nic – DM odkrývá záznamy wiki během hry.", 14, UISkin.TEXT_DIM))
+		return
+	var order: Array = WikiView.KIND_ORDER
+	known.sort_custom(func(a, b):
+		var ia := order.find(str(a.get("kind", "note")))
+		var ib := order.find(str(b.get("kind", "note")))
+		return ia < ib if ia != ib else str(a.get("title", "")) < str(b.get("title", "")))
+	var flow := HFlowContainer.new()
+	var last := ""
+	for w in known:
+		var k := str(w.get("kind", "note"))
+		if k != last:
+			last = k
+			if flow.get_child_count() > 0:
+				add_child(flow)
+			flow = HFlowContainer.new()
+			add_child(UITheme.label(str(WikiView.KIND_NAMES.get(k, k)), 13, UISkin.TEXT_DIM))
+		var b := UITheme.button(str(w.get("title", "")), func(): open_wiki.emit(str(w["id"])))
+		flow.add_child(b)
+	if flow.get_child_count() > 0:
+		add_child(flow)
+
+
+func _end_dialog(ss: Dictionary, chars: Dictionary) -> void:
+	# Návrat do bezpečí: výchozí = všichni se vrátili s ostatními; DM odškrtne, kdo zůstal venku a kde.
+	var v := VBoxContainer.new()
+	v.add_child(UITheme.label("Kdo se vrátil do bezpečí?", 15))
+	var rows := {}
+	for chid in ss.get("characters", []):
+		var ch: Dictionary = chars.get(str(chid), {})
+		if ch.is_empty():
+			continue
+		var cb := CheckBox.new()
+		cb.text = str(ch.get("name", ""))
+		cb.button_pressed = true
+		var where := UITheme.line_edit("kde zůstal(a)?")
+		where.editable = false
+		cb.toggled.connect(func(on): where.editable = not on)
+		v.add_child(UITheme.hbox([cb, UITheme.expand(where)]))
+		rows[str(chid)] = [cb, where]
+	var hint := UITheme.label("Postava mimo bezpečí bude označená; o tom, co se s ní stane, rozhodneš ty.", 12, UISkin.TEXT_DIM)
+	hint.custom_minimum_size = Vector2(420, 0)
+	v.add_child(hint)
+	var d := ConfirmationDialog.new()
+	d.title = "Ukončit sezení"
+	d.ok_button_text = "Ukončit sezení"
+	d.cancel_button_text = "Zpět"
+	d.add_child(v)
+	d.confirmed.connect(func():
+		var safety := {}
+		for chid in rows:
+			safety[chid] = {"safe": rows[chid][0].button_pressed, "where": rows[chid][1].text.strip_edges()}
+		send.emit("dm.session_end", {"safety": safety}))
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(460, 0))
 
 
 func _start_box(chars: Dictionary) -> Control:
@@ -101,9 +181,6 @@ func _session_panel(ss: Dictionary, chars: Dictionary, is_active: bool) -> Contr
 		te.custom_minimum_size = Vector2(0, 120)
 		te.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 		te.text_changed.connect(func(): _drafts[sid] = te.text)
-		te.focus_exited.connect(func():
-			if _stale:
-				refresh.call_deferred())
 		v.add_child(te)
 		var row := HBoxContainer.new()
 		row.add_child(UITheme.button("Uložit recap", func():
