@@ -44,6 +44,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_update(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LEVEL_UP:
 			_char_level_up(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_RESOURCE:
+			_char_resource(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_CLAIM:
 			var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
 			if ch.is_empty() or not bool(ch.get("approved", false)) or str(ch.get("owner_user_id", "")) != "":
@@ -140,7 +142,48 @@ func _char_update(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dic
 	_ok(conn_id, rid)
 
 
-const LEVEL_UP_KEYS := ["spellbook", "prepared", "cantrips", "scholar"]
+const LEVEL_UP_KEYS := ["spellbook", "prepared", "cantrips", "scholar", "subclass"]
+
+
+func _char_resource(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	# Ruční počitadlo zdroje (např. zdroje homebrew podtřídy): utratit / vrátit. V souboji se mění tvor postavy
+	# (po souboji se stav přenese na kartu), jinak karta.
+	var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+	if ch.is_empty() or (str(ch.get("owner_user_id", "")) != uid and not is_dm):
+		_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+		return
+	var r := str(p.get("resource", ""))
+	var delta := clampi(int(p.get("delta", -1)), -20, 20)
+	var cid := "pc_" + str(ch["id"])
+	var d := CharacterBuilder.derive(ch, camp.engine.content)
+	var label := str(d.get("resource_info", {}).get(r, {}).get("name", r))
+	if camp.combat.is_active() and camp.combat.has_creature(cid):
+		var cr := camp.combat.creature(cid)
+		var cur = cr.get("resources", {}).get(r)
+		if cur == null:
+			_err(conn_id, "bad_input", "Neznámý zdroj.", rid)
+			return
+		var before := int(cur.get("current", 0)) if cur is Dictionary else int(cur)
+		var mx := int(cur.get("max", before)) if cur is Dictionary else before
+		var after := clampi(before + delta, 0, mx)
+		if after == before:
+			_ok(conn_id, rid)
+			return
+		_commit(camp, [camp.emit(EventTypes.RESOURCE_SPENT if delta < 0 else EventTypes.RESOURCE_RESTORED,
+			{"creature_id": cid, "resource": "res:" + r, "label": label, "amount": absi(after - before), "before": before, "after": after, "manual": true}, "all")])
+		_ok(conn_id, rid)
+		return
+	if not d["resources"].has(r):
+		_err(conn_id, "bad_input", "Neznámý zdroj.", rid)
+		return
+	var c2: Dictionary = ch.duplicate(true)
+	var res: Dictionary = c2.get("resources", {})
+	var mx2 := int(d["resources"][r]["max"])
+	var cur2 := int(d["resources"][r]["current"])
+	res[r] = {"max": mx2, "current": clampi(cur2 + delta, 0, mx2)}
+	c2["resources"] = res
+	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": c2}, "all")])
+	_ok(conn_id, rid)
 
 
 func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
@@ -167,6 +210,12 @@ func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 	for k in LEVEL_UP_KEYS:
 		if changes.has(k):
 			ch[k] = changes[k]
+	if lvl + 1 != Homebrew.SUBCLASS_LEVEL:
+		# Podtřída se volí jen při postupu na její úroveň.
+		if old.has("subclass"):
+			ch["subclass"] = old["subclass"]
+		else:
+			ch.erase("subclass")
 	var errs := CharacterBuilder.validate(ch, db)
 	if errs.size() > 0:
 		_err(conn_id, "invalid_character", "\n".join(errs), rid)
@@ -698,6 +747,41 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				_err(conn_id, "not_found", "Sezení neexistuje.", rid)
 				return
 			evs.append(camp.emit(SessionLog.RECAP, {"session_id": rsid, "text": str(p.get("text", "")).left(20000)}, "all", g))
+		"homebrew_save":
+			var kind := str(p.get("kind", ""))
+			if not Homebrew.KINDS.has(kind) or not (p.get("obj") is Dictionary):
+				_err(conn_id, "bad_input", "Neznámý druh homebrew.", rid)
+				return
+			var hbs: Dictionary = camp.state.get("homebrew", {}).get(kind, {})
+			var o: Dictionary = p["obj"].duplicate(true)
+			if str(o.get("id", "")) == "" or not hbs.has(str(o["id"])) and not str(o["id"]).begins_with("hb_"):
+				o["id"] = Homebrew.new_id(kind, str(o.get("name", "")), hbs)
+			if not hbs.has(str(o["id"])) and hbs.size() >= Homebrew.MAX_PER_KIND:
+				_err(conn_id, "too_many", "Nejvýš %d položek jednoho druhu." % Homebrew.MAX_PER_KIND, rid)
+				return
+			o = Homebrew.normalize(kind, o)
+			var herrs := Homebrew.validate(kind, o, camp.engine.content)
+			if herrs.size() > 0:
+				_err(conn_id, "bad_homebrew", "\n".join(herrs), rid)
+				return
+			evs.append(camp.emit(Homebrew.SAVED, {"kind": kind, "obj": o}, "dm" if kind == "monsters" else "all", g))
+		"homebrew_delete":
+			var kind2 := str(p.get("kind", ""))
+			var hid := str(p.get("id", ""))
+			if not camp.state.get("homebrew", {}).get(kind2, {}).has(hid):
+				_err(conn_id, "not_found", "Položka neexistuje.", rid)
+				return
+			var used := Homebrew.usage(camp.state, kind2, hid)
+			if camp.combat.is_active() and kind2 == "monsters":
+				for cr in camp.combat.data.get("creatures", {}).values():
+					if str(cr.get("monster_id", "")) == hid:
+						used.append("probíhající souboj")
+						break
+			if used.size() > 0:
+				_err(conn_id, "in_use", "Položku používá: %s. Nejdřív ji tam odeber." % ", ".join(used.slice(0, 5)), rid)
+				return
+			evs.append(camp.emit(Homebrew.DELETED, {"kind": kind2, "id": hid,
+				"name": str(camp.state["homebrew"][kind2][hid].get("name", ""))}, "dm" if kind2 == "monsters" else "all", g))
 		"delete_encounter":
 			if not camp.state["encounters"].has(str(p.get("encounter_id", ""))):
 				_err(conn_id, "not_found", "Encounter neexistuje.", rid)
@@ -997,6 +1081,10 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 		var hp: Dictionary = c.get("hp", {"max": hpmax, "current": hpmax, "temp": 0})
 		var hd: Dictionary = c.get("hit_dice", {"die": "d8", "total": 1, "spent": 0})
 		var res: Dictionary = c.get("resources", {})
+		for r0 in d["resources"]:
+			if not res.has(r0):
+				res[r0] = d["resources"][r0].duplicate()
+		var rinfo: Dictionary = d.get("resource_info", {})
 		if long_rest:
 			hp["current"] = hpmax
 			hp["temp"] = 0
@@ -1029,7 +1117,9 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 				hp["current"] = mini(hpmax, int(hp["current"]) + maxi(1, roll + con))
 				hd["spent"] = int(hd.get("spent", 0)) + 1
 			for r in res:
-				if SHORT_REST_RESOURCES.has(r) and res[r] is Dictionary:
+				if str(rinfo.get(r, {}).get("recharge", "")) == "short" and res[r] is Dictionary:
+					res[r]["current"] = int(res[r].get("max", 0))
+				elif SHORT_REST_RESOURCES.has(r) and res[r] is Dictionary:
 					var amt := int(SHORT_REST_RESOURCES[r])
 					var mx := int(res[r].get("max", 0))
 					res[r]["current"] = mx if amt < 0 else mini(mx, int(res[r].get("current", 0)) + amt)

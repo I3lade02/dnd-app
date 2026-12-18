@@ -222,7 +222,7 @@ func _refresh_list() -> void:
 	for m in monster_list():
 		var mid := str(m["id"])
 		var b := Button.new()
-		b.text = "%s   CR %s · %d XP" % [str(m.get("name", mid)), str(m.get("cr", "")), int(m.get("xp", 0))]
+		b.text = "%s   CR %s · %d XP%s" % [str(m.get("name", mid)), str(m.get("cr", "")), int(m.get("xp", 0)), "  · homebrew" if bool(m.get("homebrew", false)) else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = "%s %s, AC %d, HP %d\n%s" % [str(m.get("size", "")), str(m.get("type", "")), int(m.get("ac", 0)),
 			int(m.get("hp", {}).get("avg", 0)), ", ".join(m.get("actions", []).map(func(a): return str(a.get("name", ""))))]

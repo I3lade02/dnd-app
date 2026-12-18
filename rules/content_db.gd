@@ -28,6 +28,15 @@ static func fresh_with_homebrew(homebrew: Dictionary) -> ContentDB:
 	return db
 
 
+func rebase(homebrew: Dictionary) -> void:
+	# Obsah = SRD + daný homebrew (na místě: obrazovky si drží odkaz na tuto instanci).
+	var base := load_default()
+	tables = {}
+	for k in base.tables:
+		tables[k] = base.tables[k].duplicate()
+	merge(homebrew)
+
+
 func load_dir(dir: String) -> void:
 	for kind in KINDS:
 		var arr = JsonUtil.load_file(dir + kind + ".json", [])

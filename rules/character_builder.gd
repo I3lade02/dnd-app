@@ -161,7 +161,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 				pool.append(s["id"])
 		if str(ch.get("class", "")) == "wizard":
 			var book: Array = ch.get("spellbook", [])
-			var need_book := mini(spellbook_size(cls, level_of(ch)), pool.size())
+			var need_book := mini(spellbook_size(cls, level_of(ch), subclass_of(ch, db)), pool.size())
 			if book.size() != need_book:
 				errs.append("Kniha kouzel: vyber %d kouzel." % need_book)
 			for s in book:
@@ -179,6 +179,11 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 			errs.append("Scholar: vyber dovednost (Arcana, History, Investigation, Medicine, Nature, Religion), kterou ovládáš.")
 		elif ch.get("expertise", []).has(sch):
 			errs.append("Scholar: tuto dovednost už máš jako Expertise.")
+	var subid := str(ch.get("subclass", ""))
+	if subid != "":
+		var hsc := db.get_def("subclasses", subid)
+		if hsc.is_empty() or str(hsc.get("class", "")) != str(ch.get("class", "")):
+			errs.append("Neznámá podtřída pro toto povolání.")
 	if str(ch.get("class", "")) == "cleric" and not ["protector", "thaumaturge"].has(str(ch.get("divine_order", ""))):
 		errs.append("Cleric: vyber Divine Order.")
 	# Magic Initiate
@@ -199,16 +204,28 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	return errs
 
 
-static func spellbook_size(cls: Dictionary, level: int) -> int:
+static func spellbook_size(cls: Dictionary, level: int, subc = null) -> int:
 	# Wizard: 6 kouzel na 1. úrovni, +2 za každou další; Evoker (úr. 3) +2 evokační zdarma (Evocation Savant).
 	var sc = cls.get("spellcasting")
 	if not (sc is Dictionary) or not sc.has("spellbook"):
 		return 0
 	var n := int(sc.get("spellbook", 6)) + 2 * (level - 1)
-	var subc: Dictionary = cls.get("subclass", {})
+	if not (subc is Dictionary):
+		subc = cls.get("subclass", {})
 	if level >= int(subc.get("level", 99)) and subc.get("features", []).has("evocation_savant"):
 		n += 2
 	return n
+
+
+static func subclass_of(c: Dictionary, db: ContentDB) -> Dictionary:
+	# Podtřída postavy: homebrew (c.subclass, stejné povolání) nebo SRD podtřída povolání.
+	var cls := db.klass(str(c.get("class", "")))
+	var sid := str(c.get("subclass", ""))
+	if sid != "":
+		var h := db.get_def("subclasses", sid)
+		if not h.is_empty() and str(h.get("class", "")) == str(c.get("class", "")):
+			return h
+	return cls.get("subclass", {})
 
 
 static func can_level_up(ch: Dictionary) -> bool:
@@ -387,8 +404,19 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 				features.append(f)
 		for r in ld.get("resources", {}):
 			resources[r] = int(ld["resources"][r])
-	var subc: Dictionary = cls.get("subclass", {})
-	if lvl >= int(subc.get("level", 99)):
+	var subc := subclass_of(c, db)
+	var hb_features: Array = []
+	var res_info := {}
+	if bool(subc.get("homebrew", false)):
+		# Homebrew podtřída (v1): schopnosti jen jako text, zdroje se počítají ručně.
+		if lvl >= int(subc.get("level", 3)):
+			for hf in subc.get("features", []):
+				if int(hf.get("level", 3)) <= lvl:
+					hb_features.append(hf)
+			for hr in subc.get("resources", []):
+				resources[str(hr["id"])] = pb if str(hr.get("max", 1)) == "pb" else int(hr.get("max", 1))
+				res_info[str(hr["id"])] = {"name": str(hr.get("name", "")), "recharge": str(hr.get("recharge", "long"))}
+	elif lvl >= int(subc.get("level", 99)):
 		for f in subc.get("features", []):
 			if not features.has(f):
 				features.append(f)
@@ -531,7 +559,8 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		"spellcasting": spellcasting, "spells": spells, "slots": slots, "free_casts": free_casts,
 		"resources": res_out, "features": features, "sneak_dice": sneak, "size": str(c.get("size", sp.get("size", "medium"))),
 		"darkvision": int(sp.get("darkvision", 0)), "resist": sp.get("resistances", []).duplicate(),
-		"armor_name": armor.get("name", "bez zbroje"), "shield": shield}
+		"armor_name": armor.get("name", "bez zbroje"), "shield": shield, "hb_features": hb_features,
+		"resource_info": res_info, "subclass_name": str(subc.get("name", "")) if lvl >= int(subc.get("level", 99)) else ""}
 
 
 static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient: bool, mastery: bool,

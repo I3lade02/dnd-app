@@ -71,10 +71,19 @@ Poslední aktualizace: 2026-12-18
   odkryté piny a terén kolem nich. **Návrat do bezpečí**: při „Ukončit sezení…“ DM odškrtne, kdo zůstal venku
   a kde; postava je označená na kartě (DM ji může vrátit) a zmínka je ve shrnutí sezení. **Deník** ukazuje příští
   termín a „Co družina ví“ (známé záznamy wiki, úkoly první, klik otevře wiki).
+- **M11 – Homebrew editor** (záložka **Homebrew**, jen DM): monstra, zbraně, zbroje, předměty, kouzla a podtřídy.
+  Formulář nad JSON formátem z kap. 4 (monstrum: základ, vlastnosti, záchrany a dovednosti textem, odolnosti,
+  schopnosti jako text, útoky se zraněním a zraněním navíc; kouzlo: cílení, oblast, účinek útok / záchrana se
+  zraněním a stavem / léčení, zesílení vyšším slotem; podtřída: schopnosti po úrovních jako text a ruční zdroje
+  s obnovou po krátkém / dlouhém odpočinku), přepínač na **JSON** pro cokoli dalšího, **kopie ze SRD**, živá
+  kontrola stejnými pravidly jako server. Homebrew je ve stavu kampaně (ne v SRD datech) a engine kampaně ho vidí:
+  monstra v encounter builderu a v souboji, zbraně a zbroje na kartě postavy, kouzla v seznamech povolání,
+  **podtřída se volí při postupu na úroveň 3**. Karta postavy má **klikací počitadla zdrojů** (–/+, i během
+  souboje). Dialog „Dát předmět“ nabízí výběr z obsahu. Použitou položku nelze smazat.
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 180 testů (jednotkové + integrační síťový souboj), všechny procházejí.
+- `scripts/test.sh` – 185 testů (jednotkové + integrační síťový souboj), všechny procházejí.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
 - `tools/ui_explore.gd` – UI test s okny pro M8: průzkum, mlha, NPC, handout, souboj z průzkumu, editor map,
@@ -83,17 +92,20 @@ Poslední aktualizace: 2026-12-18
   postup na úroveň (dialogy, karta), Channel Divinity v akčním panelu (screenshoty).
 - `tools/ui_marches.gd` – UI test s okny pro M10: mapa světa (DM editor i pohled hráče), plánovač se třemi
   hráči, nástěnka a downtime, konec sezení s návratem do bezpečí, Deník (screenshoty).
+- `tools/ui_homebrew.gd` – UI test s okny pro M11: formuláře monstra, zbraně (kopie ze SRD), kouzla, podtřídy,
+  JSON režim, homebrew monstrum v encounteru a v souboji, postup na úroveň 3 s homebrew podtřídou, počitadla.
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
 
-## Rozpracováno / zbývá (M11+)
+## Rozpracováno / zbývá (M12+)
 
-- M11 homebrew editor, M12 polish (zvuky, kostky, animace).
+- M12 polish (zvuky, kostky, animace, rychlost).
+- Homebrew: druhy, backgroundy a featy jen přes JSON v datech (editor je nemá); bonusové akce a reakce monster
+  jen v JSON režimu; schopnosti homebrew podtříd engine nevyhodnocuje (text, řeší DM).
 - West Marches: plánovač jen po dnech (ne po hodinách); pozice družiny na mapě světa a cestování (dny, setkání)
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
-- Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení).
 - Monstra s Multiattack (engine zatím neumí více útoků jednou akcí); úrovně nad 3.
 
 ## Známé chyby a omezení

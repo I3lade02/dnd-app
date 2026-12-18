@@ -95,6 +95,8 @@ func _apply_inner(ev: Dictionary) -> void:
 		_track_combat(ev)
 		return
 	apply_campaign(state, ev)
+	if Homebrew.EVENT_TYPES.has(t):
+		_refresh_engine()
 
 
 func _track_combat(ev: Dictionary) -> void:
@@ -114,6 +116,9 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 		return
 	if WestMarches.EVENT_TYPES.has(str(ev.get("type", ""))):
 		WestMarches.apply(s, str(ev["type"]), d)
+		return
+	if Homebrew.EVENT_TYPES.has(str(ev.get("type", ""))):
+		Homebrew.apply(s, str(ev["type"]), d)
 		return
 	match ev.get("type", ""):
 		CAMPAIGN_CREATED:

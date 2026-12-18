@@ -6,12 +6,18 @@ extends Control
 signal close
 signal save_notes(char_id: String, notes: String)
 signal level_up(char_id: String)
+signal resource_change(char_id: String, resource: String, delta: int)
 
 var db: ContentDB
 
 
-func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
+var _scroll: ScrollContainer = null
+
+
+func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res: Dictionary = {}) -> void:
+	# live_res: zdroje tvora postavy v probíhajícím souboji (mají přednost před kartou).
 	db = content
+	var keep_scroll := _scroll.scroll_vertical if _scroll != null and is_instance_valid(_scroll) else 0
 	UITheme.clear(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -29,6 +35,9 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 	sc.custom_minimum_size = Vector2(900, 720)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	center.add_child(UITheme.panel(sc, 18))
+	_scroll = sc
+	if keep_scroll > 0:
+		(func(): sc.scroll_vertical = keep_scroll).call_deferred()
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 6)
@@ -40,7 +49,9 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 	var cls := db.klass(str(ch.get("class", "")))
 	var sp := db.species_def(str(ch.get("species", "")))
 	var bgd := db.background(str(ch.get("background", "")))
-	v.add_child(UITheme.label("%s · %s · původ %s · úroveň %d" % [str(sp.get("name", "")), str(cls.get("name", "")), str(bgd.get("name", "")), int(ch.get("level", 1))], 16, UISkin.TEXT_DIM))
+	var subn := str(CharacterBuilder.derive(ch, db).get("subclass_name", "")) if ch.has("base_abilities") or ch.has("abilities") else ""
+	v.add_child(UITheme.label("%s · %s%s · původ %s · úroveň %d" % [str(sp.get("name", "")), str(cls.get("name", "")),
+		(" (" + subn + ")") if subn != "" else "", str(bgd.get("name", "")), int(ch.get("level", 1))], 16, UISkin.TEXT_DIM))
 	if str(ch.get("description", "")) != "":
 		var dl := UITheme.label(str(ch["description"]), 14)
 		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -115,12 +126,32 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 			v.add_child(l)
 	# Zdroje a schopnosti
 	if not d["resources"].is_empty():
-		var rs: Array = []
+		# Počitadla zdrojů: vlastník / DM může zdroj ručně utratit (−) nebo vrátit (+).
+		var rf := HFlowContainer.new()
+		rf.add_child(UITheme.label("Zdroje:", 14))
 		for k in d["resources"]:
 			var r = d["resources"][k]
-			rs.append("%s %s" % [k, ("%d/%d" % [int(r.get("current", 0)), int(r.get("max", 0))]) if r is Dictionary else str(r)])
-		v.add_child(UITheme.label("Zdroje: " + ", ".join(rs), 14))
+			if live_res.has(k) and live_res[k] is Dictionary:
+				r = live_res[k]
+			var rname := str(d.get("resource_info", {}).get(k, {}).get("name", FeatureInfo.name_of(str(k))))
+			var cur := int(r.get("current", 0)) if r is Dictionary else int(r)
+			var mx := int(r.get("max", 0)) if r is Dictionary else int(r)
+			var box := HBoxContainer.new()
+			box.add_child(UITheme.label("%s %d/%d" % [rname, cur, mx], 14, UISkin.TEXT if cur > 0 else UISkin.TEXT_DIM))
+			if editable:
+				var mb := UITheme.button("–", func(): resource_change.emit(str(ch.get("id", "")), str(k), -1), "Utratit 1")
+				mb.disabled = cur <= 0
+				var pb := UITheme.button("+", func(): resource_change.emit(str(ch.get("id", "")), str(k), 1), "Vrátit 1")
+				pb.disabled = cur >= mx
+				box.add_child(mb)
+				box.add_child(pb)
+			rf.add_child(UITheme.panel(box, 4))
+		v.add_child(rf)
 	v.add_child(UITheme.label("SCHOPNOSTI", 13, UISkin.ACCENT))
+	for hf in d.get("hb_features", []):
+		var hl := UITheme.label("%s (homebrew) – %s" % [str(hf.get("name", "")), str(hf.get("text", ""))], 13, UISkin.TEXT_DIM)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(hl)
 	for f in d["features"]:
 		if str(f) == "subclass":
 			continue

@@ -26,6 +26,7 @@ var _journal: JournalView
 var _board: BoardView
 var _schedule: ScheduleView
 var _world: WorldView
+var _homebrew: HomebrewView
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
 
@@ -91,6 +92,16 @@ func _build() -> void:
 		wm.add_theme_constant_override("margin_" + side, 8)
 	wm.add_child(_world)
 	tabs.add_child(wm)
+	_homebrew = HomebrewView.new()
+	_homebrew.cs = cs
+	_homebrew.db = db
+	_homebrew.send.connect(func(t, p): send.emit(t, p))
+	var hm := MarginContainer.new()
+	hm.name = "Homebrew"
+	for side in ["left", "right", "top", "bottom"]:
+		hm.add_theme_constant_override("margin_" + side, 8)
+	hm.add_child(_homebrew)
+	tabs.add_child(hm)
 	_members = _tab("Členové")
 	log_panel = LogPanel.new()
 	log_panel.cs = cs
@@ -136,6 +147,11 @@ func refresh() -> void:
 	_board.refresh()
 	_schedule.refresh()
 	_world.refresh()
+	for i in tabs.get_tab_count():
+		if tabs.get_tab_control(i).name == "Homebrew":
+			tabs.set_tab_hidden(i, not cs.is_dm())
+	if cs.is_dm():
+		_homebrew.refresh()
 	_refresh_members()
 
 
@@ -368,6 +384,16 @@ func _dlg_item(chars: Array) -> void:
 	for ch in chars:
 		ob.add_item(str(ch.get("name", "")))
 	var item := UITheme.line_edit("předmět (např. potion_of_healing nebo text)")
+	var pick := OptionButton.new()
+	pick.add_item("– vybrat z obsahu –")
+	pick.set_item_metadata(0, "")
+	for kind in [["weapons", "zbraň"], ["armor", "zbroj"], ["gear", "předmět"]]:
+		for it in db.all(kind[0]):
+			pick.add_item("%s (%s%s)" % [str(it.get("name", it["id"])), kind[1], ", homebrew" if bool(it.get("homebrew", false)) else ""])
+			pick.set_item_metadata(pick.item_count - 1, str(it["id"]))
+	pick.item_selected.connect(func(i):
+		if str(pick.get_item_metadata(i)) != "":
+			item.text = str(pick.get_item_metadata(i)))
 	var qty := SpinBox.new()
 	qty.min_value = 1
 	qty.max_value = 99
@@ -376,7 +402,7 @@ func _dlg_item(chars: Array) -> void:
 	gold.min_value = -10000
 	gold.max_value = 10000
 	gold.value = 0
-	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), item, UITheme.label("Počet:"), qty,
+	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), pick, item, UITheme.label("Počet:"), qty,
 		UITheme.label("Zlaťáky (GP):"), gold]), "Dát", func():
 		if chars.is_empty():
 			return

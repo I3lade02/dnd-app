@@ -205,3 +205,27 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   Událost jde před konec sezení, takže je i v jeho shrnutí.
 - **2026-12-18 – Rozepsaný text v záložkách (Nástěnka, Deník, Wiki) se nepřepíše příchozí změnou:** přestavba
   panelu se odloží, dokud uživatel píše nebo drží tlačítko myši (`UITheme.can_rebuild_now`).
+
+## Homebrew (M11)
+
+- **2026-12-18 – Homebrew ve stavu kampaně (`state.homebrew[druh][id]`), změny jako události `homebrew_saved` /
+  `homebrew_deleted`.** Engine kampaně dostane po každé změně nový `ContentDB` = SRD + homebrew; klient si svůj
+  obsah přestaví na místě (`ContentDB.rebase`). Druhy: monsters, weapons, armor, gear, spells, subclasses.
+- **2026-12-18 – Id homebrew vždy začíná `hb_`** (z názvu, česká diakritika se přepíše: „Mlžný vlk“ →
+  `hb_mlzny_vlk`). SRD položku tedy homebrew nepřepíše – „upravit SRD“ = kopie ze SRD s vlastním id.
+- **2026-12-18 – Server doplňuje odvozené hodnoty:** XP a zdatnostní bonus monstra z CR (tabulka XP doplněna
+  do CR 30 podle SRD 5.2.1), iniciativa z Obratnosti, pasivní vnímání, prázdné seznamy. Kontrola = stejná pravidla
+  jako pro SRD data (`ContentValidator`) + kostky (`Dice.is_valid`), CR, povolání u kouzel a podtříd.
+- **2026-12-18 – Homebrew monstra vidí jen DM** (stav i události); ostatní druhy vidí i hráči (potřebují je na
+  kartě postavy). Použitou položku (monstrum v encounteru nebo souboji, předmět v inventáři, kouzlo nebo
+  podtřída u postavy) nelze smazat – server řekne kde.
+- **2026-12-18 – Podtřída (v1): text + ruční zdroje.** Postava si ji vybere při postupu na úroveň 3 (SRD nebo
+  homebrew podtřída stejného povolání; uloží se `character.subclass`). Homebrew podtřída nahradí SRD podtřídu
+  (její schopnosti se nezískají). Schopnosti homebrew podtřídy engine nevyhodnocuje – jsou na kartě jako text.
+  Zdroje (počet nebo zdatnostní bonus, obnova krátký / dlouhý odpočinek) jsou počitadla na kartě.
+- **2026-12-18 – Ruční počitadla zdrojů (`char.resource`, vlastník nebo DM)** u všech zdrojů na kartě. Mimo souboj
+  mění kartu, v souboji tvora postavy (událost `resource_spent` / `resource_restored` s příznakem `manual`, po
+  souboji se přenese na kartu).
+- **2026-12-18 – Formulář pokrývá běžné tvary, zbytek JSON:** účinek kouzla formulář umí jako útok kouzlem, záchranu
+  (zranění, polovina při úspěchu, stav) nebo léčení; složitější účinky, bonusové akce a reakce monster a efekty
+  při zásahu se upravují v JSON režimu (stejný formát jako SRD data, kap. 4).

@@ -36,6 +36,20 @@ func roll_many(sides_list: Array) -> Array:
 
 # --- Notace ---------------------------------------------------------------
 
+static func is_valid(expr: String) -> bool:
+	# Platný zápis: součet/rozdíl členů „NdS“ (N 1–100, S 1–100) a celých čísel, např. „2d6+3“, „1d8+1d4“, „5“.
+	var e := expr.replace(" ", "").to_lower()
+	if e == "" or e.length() > 60:
+		return false
+	var re := RegEx.create_from_string("^[+-]?(\\d{0,3}d\\d{1,3}|\\d{1,4})([+-](\\d{0,3}d\\d{1,3}|\\d{1,4}))*$")
+	if re.search(e) == null:
+		return false
+	for t in parse(e)["terms"]:
+		if int(t["count"]) > 100 or int(t["sides"]) > 100:
+			return false
+	return not e.contains("d0") and not e.begins_with("0d") and not e.contains("+0d") and not e.contains("-0d")
+
+
 static func parse(expr: String) -> Dictionary:
 	# "2d6+1d4-1" -> {terms: [{count: 2, sides: 6, sign: 1}, {count: 1, sides: 4, sign: 1}], mod: -1}
 	var e := expr.replace(" ", "").to_lower()

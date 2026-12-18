@@ -234,6 +234,15 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			if bool(d.get("safe", true)):
 				return _b("%s je zpět v bezpečí" % str(d.get("name", "")), UISkin.OK)
 			return _b("%s zůstává mimo bezpečí%s" % [str(d.get("name", "")), (" (" + str(d["where"]) + ")") if str(d.get("where", "")) != "" else ""], UISkin.DANGER)
+		Homebrew.SAVED:
+			var ho: Dictionary = d.get("obj", {})
+			return _b("Homebrew (%s): %s uloženo" % [str(Homebrew.KINDS.get(str(d.get("kind", "")), "")).to_lower(), str(ho.get("name", ""))], UISkin.TEXT_DIM)
+		Homebrew.DELETED:
+			return _b("Homebrew: %s smazáno" % str(d.get("name", "")), UISkin.TEXT_DIM)
+		"resource_spent", "resource_restored":
+			if bool(d.get("manual", false)):
+				return _b("%s: %s %d » %d (ručně)" % [name_of(cs, str(d.get("creature_id", ""))), str(d.get("label", str(d.get("resource", "")).trim_prefix("res:"))),
+					int(d.get("before", 0)), int(d.get("after", 0))], UISkin.TEXT_DIM)
 		Campaign.CHARACTER_LEVELED:
 			return _b("» %s postupuje na úroveň %d! (HP max +%d)" % [str(d.get("name", "")), int(d.get("level", 0)), int(d.get("hp_gain", 0))], UISkin.OK)
 		Campaign.REST_TAKEN:

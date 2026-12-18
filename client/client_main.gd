@@ -30,11 +30,12 @@ var _was_exploring := false
 var table_mode := false
 var _status_text := ""
 var _roll_panel: Control = null
+var _hb_hash := 0
 
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Tabletop" + ((" – " + str(args["dev-user"])) if args.has("dev-user") else ""))
-	db = ContentDB.load_default()
+	db = ContentDB.fresh_with_homebrew({})     # vlastní instance: homebrew kampaně se do ní doplňuje (rebase)
 	var loaded = JsonUtil.load_file(PREFS_PATH, {})
 	prefs = loaded if loaded is Dictionary else {}
 	var layer := CanvasLayer.new()
@@ -272,6 +273,10 @@ func _on_server_error(code: String, message: String) -> void:
 
 
 func _on_state_changed() -> void:
+	var hbh := hash(JSON.stringify(cs.campaign.get("homebrew", {})))
+	if hbh != _hb_hash:
+		_hb_hash = hbh
+		db.rebase(cs.campaign.get("homebrew", {}))
 	_update_roll_request()
 	var inc := cs.in_combat()
 	var exp := cs.exploring()
@@ -513,8 +518,20 @@ func _show_sheet(char_id: String) -> void:
 	ui.add_child(sh)
 	ui.move_child(sh, ui.get_child_count() - 2)
 	var editable := cs.is_dm() or str(ch.get("owner_user_id", "")) == cs.user_id()
-	sh.show_character(ch, db, editable)
+	sh.show_character(ch, db, editable, _live_resources(char_id))
 	sh.close.connect(_close_overlay)
+	sh.resource_change.connect(func(cid, res, delta): send(Protocol.CHAR_RESOURCE, {"char_id": cid, "resource": res, "delta": delta}))
+	# Karta se překreslí, když se postava (nebo její tvor v souboji) změní.
+	var last := [hash(JSON.stringify([ch, _live_resources(char_id)]))]
+	var upd := func():
+		if is_instance_valid(sh) and overlay == sh:
+			var ch3: Dictionary = cs.campaign.get("characters", {}).get(char_id, {})
+			var h := hash(JSON.stringify([ch3, _live_resources(char_id)]))
+			if not ch3.is_empty() and h != last[0] and not UITheme.editing_inside(sh):
+				last[0] = h
+				sh.show_character(ch3, db, editable, _live_resources(char_id))
+	cs.changed.connect(upd)
+	sh.tree_exiting.connect(func(): cs.changed.disconnect(upd))
 	sh.save_notes.connect(func(cid, notes):
 		send(Protocol.CHAR_UPDATE, {"char_id": cid, "notes": notes})
 		show_toast("Poznámky uloženy."))
@@ -523,6 +540,11 @@ func _show_sheet(char_id: String) -> void:
 		_close_overlay()
 		LevelUpDialog.open(ui, db, ch2, func(t, p): send(t, p)))
 	overlay = sh
+
+
+func _live_resources(char_id: String) -> Dictionary:
+	var cr: Dictionary = cs.combat.get("creatures", {}).get("pc_" + char_id, {}) if cs.in_combat() else {}
+	return cr.get("resources", {}) if cr.get("resources") is Dictionary else {}
 
 
 func _close_overlay() -> void:
