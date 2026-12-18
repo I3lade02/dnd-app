@@ -449,6 +449,7 @@ func _show_campaign() -> void:
 	s.show_sheet.connect(_show_sheet)
 	s.set_prefs.connect(func(pp): send(Protocol.PREFS_SET, pp))
 	s.edit_map.connect(_show_editor)
+	s.edit_encounter.connect(_show_encounter_editor)
 	_set_screen(s, "campaign")
 
 
@@ -463,6 +464,19 @@ func _show_editor(map_id: String) -> void:
 				show_toast(str(p.get("message", "Chyba")), true)))
 	s.close.connect(_show_campaign)
 	_set_screen(s, "editor")
+
+
+func _show_encounter_editor(encounter_id: String) -> void:
+	var s := EncounterEditor.new()
+	s.setup(cs, db, encounter_id)
+	s.save_encounter.connect(func(en):
+		conn.request("dm.save_encounter", {"encounter": en}, func(t, p):
+			if t == Protocol.OK:
+				show_toast("Encounter uložen.")
+			else:
+				show_toast(str(p.get("message", "Chyba")), true)))
+	s.close.connect(_show_campaign)
+	_set_screen(s, "encounter")
 
 
 func _show_combat() -> void:
@@ -504,6 +518,10 @@ func _show_sheet(char_id: String) -> void:
 	sh.save_notes.connect(func(cid, notes):
 		send(Protocol.CHAR_UPDATE, {"char_id": cid, "notes": notes})
 		show_toast("Poznámky uloženy."))
+	sh.level_up.connect(func(cid):
+		var ch2: Dictionary = cs.campaign.get("characters", {}).get(cid, {})
+		_close_overlay()
+		LevelUpDialog.open(ui, db, ch2, func(t, p): send(t, p)))
 	overlay = sh
 
 

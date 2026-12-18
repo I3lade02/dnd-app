@@ -169,14 +169,18 @@ func rebuild() -> void:
 					self_act["targets"] = [actor_id]
 					if _valid(st, self_act) == "":
 						reason2 = ""
-			elif mode == "area":
+			elif mode == "area" or mode == "point":
+				# Bod/oblast se vybírá až na mapě – tlačítko hlídá jen akci, slot a zdroje.
 				var a3 := act2.duplicate()
-				a3["point"] = c.get("pos", [0, 0])
+				a3["_cost_only"] = true
 				reason2 = _valid(st, a3)
 			else:
 				reason2 = _valid(st, act2)
 			var nm := str(sp.get("name", sid))
 			var tag := "" if lvl == 0 else " (%d)" % slot
+			if sp.has("resource_cost"):
+				var rc: Dictionary = c.get("resources", {}).get(str(sp["resource_cost"]), {})
+				tag = " [%d/%d]" % [int(rc.get("current", 0)), int(rc.get("max", 0))]
 			if str(sp.get("casting_time", "")) == "bonus":
 				tag += " (B)"
 			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false), _spell_tip(sp)))
@@ -217,7 +221,7 @@ func rebuild() -> void:
 		var has_it: bool = c.get("resources", {}).has(t2) or Creature.has_feature(c, t2)
 		if has_it:
 			bonus.append(_btn(StandardActions.ACTION_NAMES[t2], r6, func(): do_action.emit(a6)))
-	for t3 in ["dash", "disengage", "hide"]:
+	for t3 in ["dash", "disengage", "hide", "utilize"]:
 		if StandardActions.bonus_allowed(c, t3):
 			var a7 := {"type": t3, "as_bonus": true}
 			bonus.append(_btn("%s (bonus)" % StandardActions.ACTION_NAMES[t3], _valid(st, a7), func(): do_action.emit(a7)))

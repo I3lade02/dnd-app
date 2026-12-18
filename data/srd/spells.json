@@ -883,5 +883,382 @@
   "effects": [],
   "utility": true,
   "desc": "Zvuk nebo obraz předmětu do 30 stop."
+ },
+ {
+  "id": "scorching_ray",
+  "name": "Scorching Ray",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 120,
+   "allow": "any",
+   "allow_repeat": true
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "2d6",
+      "damage_type": "fire"
+     }
+    ]
+   }
+  ],
+  "upcast": {
+   "targets_per_level": 1
+  },
+  "desc": "Tři ohnivé paprsky (na jeden cíl i na více): každý útok kouzlem na dálku, zásah 2d6 ohnivé. +1 paprsek za vyšší slot."
+ },
+ {
+  "id": "shatter",
+  "name": "Shatter",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 10,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "3d8",
+      "damage_type": "thunder"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "3d8",
+      "damage_type": "thunder",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "desc": "Koule o poloměru 10 ft v dosahu 60 ft: záchrana Con, 3d8 hromové, při úspěchu polovina. +1d8 za vyšší slot."
+ },
+ {
+  "id": "hold_person",
+  "name": "Hold Person",
+  "level": 2,
+  "school": "enchantment",
+  "classes": [
+   "cleric",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any",
+   "creature_type": "humanoid"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "paralyzed",
+      "ends": {
+       "type": "concentration"
+      },
+      "repeat_save": {
+       "ability": "wis"
+      }
+     }
+    ],
+    "on_success": []
+   }
+  ],
+  "upcast": {
+   "targets_per_level": 1
+  },
+  "desc": "Humanoid do 60 ft: záchrana Wis, jinak Paralyzed (koncentrace, 1 minuta). Na konci každého svého tahu hází znovu, úspěch ho osvobodí. +1 cíl za vyšší slot."
+ },
+ {
+  "id": "misty_step",
+  "name": "Misty Step",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 30,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "point",
+   "range_ft": 30
+  },
+  "effects": [
+   {
+    "type": "teleport"
+   }
+  ],
+  "desc": "Bonusová akce: teleport až 30 ft na volné pole, které vidíš (bez příležitostných útoků)."
+ },
+ {
+  "id": "aid",
+  "name": "Aid",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 30,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "hp_max_bonus",
+    "value": 5
+   }
+  ],
+  "upcast": {
+   "value_per_level": 5
+  },
+  "desc": "Až 3 tvorové do 30 ft: maximum i aktuální HP +5 (8 hodin; v aplikaci do konce souboje). +5 za vyšší slot."
+ },
+ {
+  "id": "lesser_restoration",
+  "name": "Lesser Restoration",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "remove_one_of",
+    "conditions": [
+     "paralyzed",
+     "poisoned",
+     "blinded",
+     "deafened"
+    ]
+   }
+  ],
+  "desc": "Bonusová akce, dotyk: ukončí jeden stav – Blinded, Deafened, Paralyzed nebo Poisoned."
+ },
+ {
+  "id": "divine_spark_heal",
+  "name": "Divine Spark (léčení)",
+  "level": 0,
+  "school": "evocation",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "channel_divinity",
+  "resource_name": "Channel Divinity",
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "other"
+  },
+  "effects": [
+   {
+    "type": "heal",
+    "dice": "1d8",
+    "add_mod": true
+   }
+  ],
+  "desc": "Channel Divinity: jiný tvor do 30 ft si vyléčí 1d8 + Wis."
+ },
+ {
+  "id": "divine_spark_harm",
+  "name": "Divine Spark (zranění)",
+  "level": 0,
+  "school": "evocation",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "channel_divinity",
+  "resource_name": "Channel Divinity",
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "other"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "add_mod": true,
+      "damage_type": "radiant"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "add_mod": true,
+      "damage_type": "radiant",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Channel Divinity: tvor do 30 ft hází záchranu Con, jinak 1d8 + Wis zářivé (při úspěchu polovina)."
+ },
+ {
+  "id": "turn_undead",
+  "name": "Turn Undead",
+  "level": 0,
+  "school": "abjuration",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "channel_divinity",
+  "resource_name": "Channel Divinity",
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "emanation",
+   "size_ft": 30,
+   "origin": "self",
+   "creature_type": "undead"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "frightened",
+      "tag": "turned"
+     },
+     {
+      "type": "add_condition",
+      "condition": "incapacitated",
+      "tag": "turned"
+     }
+    ],
+    "on_success": []
+   }
+  ],
+  "desc": "Channel Divinity: nemrtví do 30 ft hází záchranu Wis, jinak Frightened a Incapacitated (1 minuta, skončí, když utrží zranění)."
+ },
+ {
+  "id": "preserve_life",
+  "name": "Preserve Life",
+  "level": 0,
+  "school": "abjuration",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "channel_divinity",
+  "resource_name": "Channel Divinity",
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self",
+   "range_ft": 30
+  },
+  "effects": [
+   {
+    "type": "preserve_life",
+    "per_level": 5
+   }
+  ],
+  "desc": "Channel Divinity (Life Domain): rozdělí 5× úroveň HP mezi zkrvavené spojence do 30 ft (každý nejvýš do poloviny maxima)."
  }
 ]

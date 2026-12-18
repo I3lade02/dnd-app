@@ -138,6 +138,7 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["controller"] = "dm"
 	c["monster_id"] = mid
 	c["size"] = str(m.get("size", "medium"))
+	c["creature_type"] = str(m.get("type", "humanoid")).split(" ")[0].to_lower()
 	var hp := int(m.get("hp", {}).get("avg", 1))
 	if not use_avg_hp and dice != null and str(m.get("hp", {}).get("dice", "")) != "":
 		hp = maxi(1, dice.roll_expr(str(m["hp"]["dice"]))["total"])

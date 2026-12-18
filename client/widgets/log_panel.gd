@@ -65,7 +65,10 @@ func add_events(evs: Array) -> void:
 func _add_line(e: Dictionary) -> void:
 	if filter != "all" and EventFormat.category(e) != filter:
 		return
-	var line := EventFormat.format(e, cs)
+	# Řádek se naformátuje jednou (při příchodu) a uloží: jména tvorů z dřívějších soubojů už ve stavu nejsou.
+	if not e.has("_fmt"):
+		e["_fmt"] = EventFormat.format(e, cs)
+	var line := str(e["_fmt"])
 	if line == "":
 		return
 	text.append_text(line + "\n")

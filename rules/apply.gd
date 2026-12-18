@@ -73,6 +73,14 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			c["turn"]["moved"] = true
 		EventTypes.FORCED_MOVEMENT:
 			c["pos"] = d.get("to", c.get("pos", [0, 0])).duplicate()
+		EventTypes.HP_MAX_CHANGED:
+			# U tvorů se skrytými HP (filtr viditelnosti) čísla chybí → nic neměnit.
+			if d.has("hp_max_after"):
+				if d.has("hp_max_before"):
+					c["hp_max_bonus"] = int(c.get("hp_max_bonus", 0)) + int(d["hp_max_after"]) - int(d["hp_max_before"])
+				c["hp_max"] = int(d["hp_max_after"])
+			if d.has("hp_after"):
+				c["hp"] = int(d["hp_after"])
 		EventTypes.DAMAGE_APPLIED:
 			c["hp"] = int(d.get("hp_after", c.get("hp", 0)))
 			c["temp_hp"] = int(d.get("temp_after", c.get("temp_hp", 0)))
@@ -107,6 +115,8 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				entry["level"] = int(d.get("level", 1))
 			if d.has("tag"):
 				entry["tag"] = d["tag"]
+			if d.has("repeat_save"):
+				entry["repeat_save"] = d["repeat_save"]
 			conds.append(entry)
 			c["conditions"] = conds
 		EventTypes.CONDITION_REMOVED:

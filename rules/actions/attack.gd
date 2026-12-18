@@ -431,6 +431,13 @@ static func _resolve(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 		var m := base.duplicate(true)
 		m["op"] = "attack.mastery"
 		next.append(m)
+	elif str(atk.get("source", "")) == "spell" and Creature.has_feature(a, "potent_cantrip") and int(atk.get("slot", 0)) == 0 \
+			and atk.get("damage", []).size() > 0 and int(MagicAction.spell_def(eng, str(atk.get("spell_id", ""))).get("level", 0)) == 0:
+		# Potent Cantrip (Evoker): minutí cantripem = polovina zranění, žádný další efekt.
+		var pd: Dictionary = atk["damage"][0]
+		next.append({"op": "magic.dice", "kind": "damage", "cid": a["id"], "target": t["id"], "spell_id": str(atk.get("spell_id", "")),
+			"dice": str(pd.get("dice", "1d4")), "bonus": int(pd.get("bonus", 0)), "damage_type": str(pd.get("type", "force")), "multiplier": 0.5})
+		next.append({"op": "emit.event", "type": EventTypes.NOTE, "data": {"text": "Potent Cantrip: polovina zranění i při minutí."}})
 	else:
 		# Graze: minutí → zranění = modifikátor vlastnosti útoku.
 		if str(atk.get("mastery", "")) == "graze" and int(atk.get("ability_mod", 0)) > 0 and step.get("mode", "") != "opportunity_none":

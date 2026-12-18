@@ -26,6 +26,9 @@ static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 		return true
 	if Creature.has_feature(actor, "cunning_action") and (t == "dash" or t == "disengage" or t == "hide"):
 		return true
+	# Thief (úr. 3) Fast Hands: Utilize (a Sleight of Hand – ověření řeší DM) bonusovou akcí.
+	if Creature.has_feature(actor, "fast_hands") and t == "utilize":
+		return true
 	return false
 
 

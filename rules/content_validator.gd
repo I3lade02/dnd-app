@@ -6,7 +6,8 @@ extends RefCounted
 const MASTERIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
 const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison",
 	"psychic", "radiant", "slashing", "thunder"]
-const EFFECT_TYPES := ["attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
+const EFFECT_TYPES := ["teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
+	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
 	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile"]
 const CASTING_TIMES := ["action", "bonus", "reaction", "minute", "hour"]
 
@@ -38,7 +39,7 @@ static func validate_db(db: ContentDB) -> Array:
 			errs.append("spells/%s: neplatný casting_time" % s.get("id"))
 		_check_effects(errs, "spells/%s" % s.get("id"), s.get("effects", []))
 		var mode: String = s.get("target", {}).get("mode", "")
-		if not ["self", "creature", "area"].has(mode):
+		if not ["self", "creature", "area", "point"].has(mode):
 			errs.append("spells/%s: neplatný target.mode" % s.get("id"))
 		if mode == "area" and (not s["target"].has("shape") or not s["target"].has("size_ft")):
 			errs.append("spells/%s: oblast bez shape/size_ft" % s.get("id"))
@@ -160,6 +161,51 @@ static func _req(errs: Array, kind: String, d: Dictionary, fields: Array) -> voi
 	for f in fields:
 		if not d.has(f):
 			errs.append("%s/%s: chybí pole %s" % [kind, d.get("id", "?"), f])
+
+
+static func check_encounter(en: Dictionary, m: Dictionary, db: ContentDB) -> Array:
+	# Encounter z builderu: id, mapa, existující monstra na polích uvnitř mapy, mimo zdi, bez překryvu.
+	var errs: Array = []
+	if str(en.get("id", "")) == "":
+		errs.append("Encounter musí mít id.")
+	if str(en.get("name", "")).strip_edges() == "":
+		errs.append("Encounter musí mít název.")
+	if m.is_empty():
+		errs.append("Vyber mapu.")
+		return errs
+	var w := int(m.get("width", 0))
+	var h := int(m.get("height", 0))
+	var walls: Array = m.get("layers", {}).get("walls", [])
+	var used := {}
+	var ms: Array = en.get("monsters", [])
+	if ms.size() > 60:
+		errs.append("Nejvýš 60 monster.")
+	for mon in ms:
+		var md := db.monster(str(mon.get("monster_id", "")))
+		if md.is_empty():
+			errs.append("Neznámé monstrum %s." % str(mon.get("monster_id", "")))
+			continue
+		var cell: Array = mon.get("cell", [])
+		if cell.size() != 2:
+			errs.append("%s: chybí pole na mapě." % str(mon.get("name", md.get("name", ""))))
+			continue
+		var x := int(cell[0])
+		var y := int(cell[1])
+		if x < 0 or y < 0 or x >= w or y >= h:
+			errs.append("%s: pole mimo mapu." % str(mon.get("name", "")))
+			continue
+		for fc in Creature.footprint({"size": str(md.get("size", "medium"))}, Vector2i(x, y)):
+			if fc.x >= w or fc.y >= h:
+				errs.append("%s: nevejde se na mapu." % str(mon.get("name", "")))
+				break
+			if fc.y < walls.size() and fc.x < walls[fc.y].size() and bool(walls[fc.y][fc.x]):
+				errs.append("%s: stojí ve zdi." % str(mon.get("name", "")))
+				break
+			if used.has(fc):
+				errs.append("%s: pole už je obsazené." % str(mon.get("name", "")))
+				break
+			used[fc] = true
+	return errs
 
 
 static func _check_effects(errs: Array, where: String, effects: Array) -> void:

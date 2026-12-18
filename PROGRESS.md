@@ -49,24 +49,39 @@ Poslední aktualizace: 2026-12-18
   (10 druhů dlaždic), zdi, guma, obdélník, dveře (zavřené / zamčené / skryté / otevřené), pasti s poznámkou,
   dekorace, oblasti s textem a poznámkou, spawn body, velikost, mlha, undo/redo (Ctrl+Z / Ctrl+Y),
   export/import JSON. **Režim stolu** (`?view=table`, `--view=table`, `run_local.sh --table`).
+- **M9 – Kampaň**: **postup na úroveň 2–3** (karta postavy » „Postoupit na úroveň“ při 300 / 900 XP, DM kdykoli;
+  dialog ukáže HP, schopnosti, sloty a nové volby – Scholar, kniha kouzel, připravená kouzla – s kontrolou
+  pravidel). Schopnosti úrovní 2–3: Action Surge, Tactical Mind (ručně), Champion (Improved Critical,
+  Remarkable Athlete), Cunning Action, Steady Aim, Thief (Fast Hands), Channel Divinity (Divine Spark, Turn
+  Undead), Life Domain (Disciple of Life, Preserve Life, kouzla domény), Scholar, Evoker (Evocation Savant,
+  Potent Cantrip). Kouzla 2. kruhu: Scorching Ray, Shatter, Hold Person (opakovaná záchrana), Misty Step
+  (cílení na pole), Aid, Lesser Restoration. **Encounter builder** (Souboje » + Nový encounter / Upravit):
+  13 SRD monster s filtrem CR a hledáním, rozmístění klikem a tažením, pole družiny, živá obtížnost s pruhem
+  rozpočtu, poznámky. **Sezení** (záložka Deník): zahájení s cílem, automatické shrnutí z logu (souboje,
+  poražení, zranění, léčení, předměty, zlato, XP, kouzla, zdroje, postupy, mapy, handouty), recap DM pro všechny.
+  **XP po souboji** rovným dílem. **Wiki** s druhy, odkazy a zpětnými odkazy, štítky, poznámkou DM, statblokem
+  NPC, hledáním, mazáním; hráč vidí jen co postavy znají. Odpočinky obnovují nové zdroje dle SRD.
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 150 testů (jednotkové + integrační síťový souboj), všechny procházejí.
+- `scripts/test.sh` – 175 testů (jednotkové + integrační síťový souboj), všechny procházejí.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
 - `tools/ui_explore.gd` – UI test s okny pro M8: průzkum, mlha, NPC, handout, souboj z průzkumu, editor map,
   režim stolu (screenshoty).
+- `tools/ui_campaign.gd` – UI test s okny pro M9: encounter builder, wiki, sezení se shrnutím a recapem,
+  postup na úroveň (dialogy, karta), Channel Divinity v akčním panelu (screenshoty).
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
 
-## Rozpracováno / zbývá (M9+)
+## Rozpracováno / zbývá (M10+)
 
-- Encounter builder v UI (filtr CR, rozmístění) – zatím encountery z dat + přidání monstra za běhu souboje.
-- Homebrew editor, deník party / recapy, plánovač sezení, nástěnka, downtime, mapa světa.
+- M10: plánovač sezení, nástěnka, downtime, mapa světa, deník party (co „hráči ví“ z wiki), návrat do bezpečí.
+- M11 homebrew editor, M12 polish (zvuky, kostky, animace).
 - Handouty s obrázkem (spec: „později“).
-- Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení), level up.
+- Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení).
+- Monstra s Multiattack (engine zatím neumí více útoků jednou akcí); úrovně nad 3.
 
 ## Známé chyby a omezení
 

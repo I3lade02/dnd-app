@@ -132,3 +132,48 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   bezpečně číst soubory bez dalších knihoven).
 - **2026-12-18 – Rychlé NPC se generuje v klientovi z `data/tables/*.json`** (jméno, povolání, povaha, touha);
   „Uložit do wiki“ vytvoří tajný záznam NPC.
+
+## Kampaň: úrovně 2–3, encountery, sezení, wiki (M9)
+
+- **2026-12-18 – Postup na úroveň je příkaz `char.level_up`:** hráč smí, když má XP na další úroveň (300 / 900),
+  DM kdykoli (milníky). Nejvyšší úroveň ve v1 je 3 (`CharacterBuilder.MAX_LEVEL`). Během souboje, ve kterém postava
+  je, se postoupit nedá. HP max roste o pevný průměr kostky + Con (jako při tvorbě); aktuální HP o stejný přírůstek;
+  nové zdroje a sloty přibudou k aktuálnímu stavu (nečeká se na odpočinek). · Změna: `CommandRouter._char_level_up`.
+- **2026-12-18 – Podtřídy jsou pevně dané SRD (Champion, Thief, Life Domain, Evoker)** – SRD 5.2.1 má pro každé
+  povolání jen jednu. Volba podtřídy proto v dialogu není.
+- **2026-12-18 – Channel Divinity, Divine Spark, Turn Undead a Preserve Life jsou v datech jako „kouzla“
+  s `resource_cost`** (`data/srd/spells.json`, `feature: true`): engine je sesílá stejnou cestou jako kouzla
+  (cíle, záchrany, oblasti), jen místo slotu utratí zdroj. Divine Spark je rozdělený na dvě tlačítka (léčení /
+  zranění); zranění je vždy zářivé (SRD dovoluje i nekrotické). Turn Undead zasáhne všechny nemrtvé do 30 ft
+  (SRD: „podle tvé volby“) a skončí zraněním (štítek `turned`). Preserve Life rozdělí HP automaticky: nejdřív
+  nejvíc zraněným spojencům (podle podílu HP), každého jen do poloviny maxima.
+- **2026-12-18 – Hold Person: opakovaná záchrana na konci každého tahu cíle je obecný mechanismus
+  `repeat_save` u stavu;** konec koncentrace sesílajícího stav sundá. Typ tvora (`creature_type`) mají monstra
+  z prvního slova typu (fey (goblinoid) → fey), postavy jsou humanoid.
+- **2026-12-18 – Aid (SRD: 8 hodin) platí ve v1 do konce souboje:** zvýšení maxima HP se eviduje zvlášť
+  (`hp_max_bonus`) a po souboji se na kartu vrací základní maximum (aktuální HP se k němu případně sníží).
+  · Zjednodušení – v1 nemá herní čas. Změna: `CharacterBuilder.sync_from_creature`.
+- **2026-12-18 – Evocation Savant = kniha kouzel o 2 větší;** že jde o evokační kouzla, se nekontroluje (hráč
+  i DM to vidí v dialogu). Bonus „+1 evokační kouzlo za nový kruh slotů“ začíná až na úrovni 5 (mimo v1).
+- **2026-12-18 – Ručně (řeší DM, aplikace jen připomene v popisu):** Tactical Mind, pohyb po kritickém zásahu
+  u Remarkable Athlete, Second-Story Work, Sleight of Hand u Fast Hands (Utilize bonusovou akcí je
+  automaticky), Arcane Recovery, Steady Aim je automaticky.
+- **2026-12-18 – Monstra navíc ze SRD 5.2.1** (pro encounter builder): Guard, Cultist, Giant Rat, Hobgoblin
+  Warrior, Tough, Bugbear Warrior, Dire Wolf, Ogre. Čísla převzata ze SRD. Monstra s Multiattack zatím nejsou
+  (engine je neumí); „Melee or Ranged“ útoky jsou dvě akce (např. Spear / Spear (hod)). Bugbear: výhoda Light
+  Hammer proti chycenému cíli řeší DM.
+- **2026-12-18 – Encounter builder ukládá encounter přes `dm.save_encounter`; server kontroluje celý footprint
+  monster** (Large 2×2…): mapa, zdi, překryv. Obtížnost se počítá pro postavy vybrané v builderu (výchozí:
+  schválené); bez postav ručně „N postav úrovně L“.
+- **2026-12-18 – Sezení:** `dm.session_start` / `dm.session_end` / `dm.session_recap`. Během sezení server ke
+  každé události připíše malý záznam (`SessionLog.track`), shrnutí se skládá z něj (nečte se soubor logu, takže
+  funguje i bez disku) a vrácené skupiny (undo) se nepočítají. Záznam je jen na serveru; DM vidí průběžné
+  shrnutí, hráči shrnutí a recap ukončených sezení v záložce Deník. Šeptané handouty se do shrnutí nedostanou.
+  Když žádná postava nemá hráče, do sezení jdou všechny schválené.
+- **2026-12-18 – XP po souboji:** tlačítko „XP za poslední souboj“ předvyplní XP za poražená monstra a účastníky,
+  dělí rovným dílem (zaokrouhleno dolů); DM může částku i výběr změnit.
+- **2026-12-18 – Wiki: druhy npc / location / faction / quest / secret / item / lore / note, odkazy (`links`)
+  a zpětné odkazy, štítky, poznámka jen pro DM (`dm_note`) a statblok NPC.** Hráč dostane jen záznamy
+  „hráči znají“, bez poznámky DM a statbloku, a odkazy jen na záznamy, které zná.
+- **2026-12-18 – Řádky logu se formátují jednou, při příchodu** (klient si pamatuje jména tvorů ze všech soubojů);
+  dřív se po přestavbě obrazovky jména z minulého souboje ukazovala jako „?“.

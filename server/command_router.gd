@@ -42,6 +42,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_create(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_UPDATE:
 			_char_update(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_LEVEL_UP:
+			_char_level_up(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_CLAIM:
 			var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
 			if ch.is_empty() or not bool(ch.get("approved", false)) or str(ch.get("owner_user_id", "")) != "":
@@ -136,6 +138,68 @@ func _char_update(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dic
 	_ok(conn_id, rid)
 
 
+const LEVEL_UP_KEYS := ["spellbook", "prepared", "cantrips", "scholar"]
+
+
+func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	# Postup na další úroveň: hráč s dost XP, nebo DM kdykoli (milníky). Nové volby (kniha kouzel, připravená
+	# kouzla, Scholar) se ověří stejně jako při tvorbě; HP max se zvýší o průměr kostky + Con.
+	var old: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+	if old.is_empty() or (str(old.get("owner_user_id", "")) != uid and not is_dm):
+		_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+		return
+	var lvl := CharacterBuilder.level_of(old)
+	if lvl >= CharacterBuilder.MAX_LEVEL:
+		_err(conn_id, "max_level", "Ve v1 je nejvyšší úroveň %d." % CharacterBuilder.MAX_LEVEL, rid)
+		return
+	if not is_dm and not CharacterBuilder.can_level_up(old):
+		_err(conn_id, "no_xp", "Na další úroveň je potřeba %d XP." % Ability.xp_for_level(lvl + 1), rid)
+		return
+	if camp.combat.is_active() and camp.combat.has_creature("pc_" + str(old["id"])):
+		_err(conn_id, "in_combat", "Postup na úroveň až po souboji.", rid)
+		return
+	var db: ContentDB = camp.engine.content
+	var ch: Dictionary = old.duplicate(true)
+	ch["level"] = lvl + 1
+	var changes: Dictionary = p.get("changes", {})
+	for k in LEVEL_UP_KEYS:
+		if changes.has(k):
+			ch[k] = changes[k]
+	var errs := CharacterBuilder.validate(ch, db)
+	if errs.size() > 0:
+		_err(conn_id, "invalid_character", "\n".join(errs), rid)
+		return
+	var d_old := CharacterBuilder.derive(old, db)
+	var d_new := CharacterBuilder.derive(ch, db)
+	var gain := int(d_new["hp_max"]) - int(d_old["hp_max"])
+	var hp: Dictionary = ch.get("hp", {"max": d_old["hp_max"], "current": d_old["hp_max"], "temp": 0}).duplicate()
+	hp["max"] = int(d_new["hp_max"])
+	hp["current"] = mini(int(d_new["hp_max"]), int(hp.get("current", 0)) + gain)
+	ch["hp"] = hp
+	var hd: Dictionary = ch.get("hit_dice", {}).duplicate()
+	hd["total"] = lvl + 1
+	ch["hit_dice"] = hd
+	# Nové zdroje a sloty: přírůstek maxima se přičte k aktuálnímu stavu.
+	var res := {}
+	for r in d_new["resources"]:
+		var mx := int(d_new["resources"][r]["max"])
+		var old_max := int(d_old["resources"].get(r, {}).get("max", 0))
+		var cur := int(old.get("resources", {}).get(r, {}).get("current", old_max))
+		res[r] = {"max": mx, "current": clampi(cur + mx - old_max, 0, mx)}
+	ch["resources"] = res
+	var slots := {}
+	for k2 in d_new["slots"]:
+		var mx2 := int(d_new["slots"][k2]["max"])
+		var old_max2 := int(d_old["slots"].get(k2, {}).get("max", 0))
+		var cur2 := int(old.get("slots", {}).get(k2, {}).get("current", old_max2))
+		slots[k2] = {"max": mx2, "current": clampi(cur2 + mx2 - old_max2, 0, mx2)}
+	ch["slots"] = slots
+	var g := camp.next_group()
+	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch}, "all", g),
+		camp.emit(Campaign.CHARACTER_LEVELED, {"char_id": ch["id"], "name": ch.get("name", ""), "level": lvl + 1, "hp_gain": gain}, "all", g)])
+	_ok(conn_id, rid)
+
+
 # --- Souboj: akce a reakce ------------------------------------------------------------------
 
 func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
@@ -146,7 +210,10 @@ func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 		_err(conn_id, "waiting", "Čeká se na odpověď (reakce nebo hod).", rid)
 		return
 	var actor_id := str(p.get("actor_id", ""))
-	var action: Dictionary = p.get("action", {})
+	var action: Dictionary = p.get("action", {}).duplicate(true)
+	for k in action.keys():
+		if str(k).begins_with("_"):
+			action.erase(k)   # interní klíče (např. _cost_only pro náhled v klientu) ze sítě nepřijímáme
 	var v := camp.engine.validate(camp.combat, {"user_id": uid, "is_dm": is_dm}, actor_id, action)
 	if not v["ok"]:
 		_err(conn_id, "invalid_action", v["reason"], rid)
@@ -513,6 +580,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 					inv.append({"item": item, "qty": qty})
 				inv = inv.filter(func(it): return int(it.get("qty", 1)) > 0)
 			evs.append(camp.emit(Campaign.ITEM_GIVEN, {"char_id": ch3["id"], "item": item, "qty": qty, "gold": int(p.get("gold", 0)),
+				"item_name": (camp.engine.content as ContentDB).item_name(item) if item != "" else "",
 				"inventory_after": inv, "gold_after": maxi(0, int(ch3.get("gold", 0)) + int(p.get("gold", 0)))}, "all", g))
 		"short_rest", "long_rest":
 			if in_combat:
@@ -566,10 +634,61 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs.append(camp.emit(Campaign.MAP_SAVED, {"map": mp}, "dm", g))
 		"save_encounter":
 			var en: Dictionary = p.get("encounter", {})
-			if str(en.get("id", "")) == "":
-				_err(conn_id, "bad_encounter", "Encounter musí mít id.", rid)
+			var eerrs := ContentValidator.check_encounter(en, camp.state["maps"].get(str(en.get("map_id", "")), {}), camp.engine.content)
+			if eerrs.size() > 0:
+				_err(conn_id, "bad_encounter", "\n".join(eerrs), rid)
 				return
 			evs.append(camp.emit(Campaign.ENCOUNTER_SAVED, {"encounter": en}, "dm", g))
+		"session_start":
+			if str(camp.state.get("active_session", "")) != "":
+				_err(conn_id, "session_active", "Sezení už probíhá.", rid)
+				return
+			var sch: Array = []
+			for chid2 in p.get("character_ids", []):
+				if camp.state["characters"].has(str(chid2)):
+					sch.append(str(chid2))
+			if sch.is_empty():
+				for chid3 in camp.state["characters"]:
+					var c5: Dictionary = camp.state["characters"][chid3]
+					if bool(c5.get("approved", false)) and str(c5.get("owner_user_id", "")) != "" and not bool(c5.get("dead", false)):
+						sch.append(chid3)
+			if sch.is_empty():
+				# Žádná postava nemá hráče (hra u stolu s předpřipravenými) → všechny schválené.
+				for chid5 in camp.state["characters"]:
+					var c6: Dictionary = camp.state["characters"][chid5]
+					if bool(c6.get("approved", false)) and not bool(c6.get("dead", false)):
+						sch.append(chid5)
+			var parts: Array = [str(camp.state.get("dm", ""))]
+			for chid4 in sch:
+				var ow := str(camp.state["characters"][chid4].get("owner_user_id", ""))
+				if ow != "" and not parts.has(ow):
+					parts.append(ow)
+			var date := Time.get_date_string_from_system()
+			var sid := "s_" + date.replace("-", "_")
+			var nsfx := 2
+			while camp.state.get("sessions", {}).has(sid):
+				sid = "s_%s_%d" % [date.replace("-", "_"), nsfx]
+				nsfx += 1
+			evs.append(camp.emit(SessionLog.STARTED, {"session": {"id": sid, "date": date, "goal": str(p.get("goal", "")).left(300),
+				"characters": sch, "participants": parts, "seq_start": camp.seq + 1, "number": camp.state.get("sessions", {}).size() + 1}}, "all", g))
+		"session_end":
+			var asid := str(camp.state.get("active_session", ""))
+			if asid == "":
+				_err(conn_id, "no_session", "Žádné sezení neprobíhá.", rid)
+				return
+			var summary := SessionLog.summarize(camp.state["sessions"][asid])
+			evs.append(camp.emit(SessionLog.ENDED, {"session_id": asid, "seq_end": camp.seq, "summary": summary}, "all", g))
+		"session_recap":
+			var rsid := str(p.get("session_id", ""))
+			if not camp.state.get("sessions", {}).has(rsid):
+				_err(conn_id, "not_found", "Sezení neexistuje.", rid)
+				return
+			evs.append(camp.emit(SessionLog.RECAP, {"session_id": rsid, "text": str(p.get("text", "")).left(20000)}, "all", g))
+		"delete_encounter":
+			if not camp.state["encounters"].has(str(p.get("encounter_id", ""))):
+				_err(conn_id, "not_found", "Encounter neexistuje.", rid)
+				return
+			evs.append(camp.emit(Campaign.ENCOUNTER_DELETED, {"encounter_id": str(p["encounter_id"])}, "dm", g))
 		"request_roll":
 			var rch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
 			var rkind := str(p.get("kind", "skill"))
@@ -640,11 +759,28 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				"ts": int(Time.get_unix_time_from_system())}
 			evs.append(camp.emit(Exploration.HANDOUT_SENT, {"handout": ho}, "all" if hto == "" else "dm+player:" + hto, g))
 		"save_wiki":
-			var wo: Dictionary = p.get("obj", {})
-			if str(wo.get("id", "")) == "":
-				_err(conn_id, "bad_wiki", "Objekt musí mít id.", rid)
+			var wo: Dictionary = p.get("obj", {}).duplicate(true)
+			if str(wo.get("id", "")) == "" or str(wo.get("title", "")).strip_edges() == "":
+				_err(conn_id, "bad_wiki", "Záznam musí mít id a název.", rid)
 				return
+			if not Campaign.WIKI_KINDS.has(str(wo.get("kind", "note"))):
+				wo["kind"] = "note"
+			var wl: Array = []
+			for l in wo.get("links", []):
+				if str(l) != str(wo["id"]) and not wl.has(str(l)):
+					wl.append(str(l))
+			wo["links"] = wl
+			wo["tags"] = (wo.get("tags", []) as Array).map(func(x): return str(x).strip_edges().left(40)).filter(func(x): return x != "")
+			wo["title"] = str(wo["title"]).strip_edges().left(200)
+			wo["body"] = str(wo.get("body", "")).left(20000)
+			wo["dm_note"] = str(wo.get("dm_note", "")).left(20000)
 			evs.append(camp.emit(Campaign.WIKI_SAVED, {"obj": wo}, "all" if bool(wo.get("players_know", false)) else "dm", g))
+		"delete_wiki":
+			if not camp.state["wiki"].has(str(p.get("wiki_id", ""))):
+				_err(conn_id, "not_found", "Záznam neexistuje.", rid)
+				return
+			var known := bool(camp.state["wiki"][str(p["wiki_id"])].get("players_know", false))
+			evs.append(camp.emit(Campaign.WIKI_DELETED, {"wiki_id": str(p["wiki_id"])}, "all" if known else "dm", g))
 		"edit_roll":
 			var res4 := edit_roll(camp, str(p.get("roll_id", "")), p.get("results", []))
 			if not res4["ok"]:

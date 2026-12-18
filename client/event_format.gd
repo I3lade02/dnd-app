@@ -14,7 +14,7 @@ static func category(ev: Dictionary) -> String:
 	match str(ev.get("type", "")):
 		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL, Campaign.ROLL_REQUEST_RESULT, Campaign.ROLL_REQUESTED:
 			return "rolls"
-		"damage_applied", "healed", "died", "dropped_to_zero", "temp_hp_set", "death_save_recorded", "stabilized", "revived":
+		"damage_applied", "healed", "died", "dropped_to_zero", "temp_hp_set", "death_save_recorded", "stabilized", "revived", "hp_max_changed":
 			return "damage"
 		"dm_override", "undo", "hidden_changed", Campaign.ACTION_REQUESTED, "setting_changed":
 			return "dm"
@@ -26,6 +26,13 @@ static func category(ev: Dictionary) -> String:
 static func name_of(cs: ClientState, cid: String) -> String:
 	var c := cs.creature(cid)
 	if c.is_empty():
+		if cs.names.has(cid):
+			return str(cs.names[cid])
+		if cid.begins_with("pc_"):
+			return str(cs.campaign.get("characters", {}).get(cid.substr(3), {}).get("name", "?"))
+		var tok: Dictionary = cs.explore.get("tokens", {}).get(cid, {})
+		if not tok.is_empty():
+			return str(tok.get("name", "?"))
 		return "?" if cid != "" else ""
 	return str(c.get("name", cid))
 
@@ -76,6 +83,13 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			if d.has("hp_after"):
 				hs += " (HP %d)" % int(d["hp_after"])
 			return _b(hs, UISkin.OK)
+		"hp_max_changed":
+			var mx := "  %s: maximum HP " % name_of(cs, str(d.get("target_id", "")))
+			if d.has("hp_max_after"):
+				mx += "%d » %d" % [int(d.get("hp_max_before", 0)), int(d["hp_max_after"])]
+			else:
+				mx += "se mění"
+			return _b(mx, UISkin.OK)
 		"temp_hp_set":
 			return "  %s má %d dočasných HP" % [name_of(cs, str(d.get("target_id", ""))), int(d.get("temp", 0))]
 		"dropped_to_zero":
@@ -180,6 +194,15 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 				"má nového hráče" if str(d.get("user_id", "")) != "" else "je volná"], UISkin.TEXT_DIM)
 		Campaign.XP_AWARDED:
 			return _b("Postavy získávají %d XP" % int(d.get("amount", 0)), UISkin.ACCENT)
+		SessionLog.STARTED:
+			return _b("Začíná sezení %s%s" % [str(d.get("session", {}).get("date", "")),
+				(" – " + str(d["session"]["goal"])) if str(d.get("session", {}).get("goal", "")) != "" else ""], UISkin.ACCENT)
+		SessionLog.ENDED:
+			return _b("Sezení skončilo – shrnutí je v Deníku", UISkin.ACCENT)
+		SessionLog.RECAP:
+			return _b("DM zapsal recap sezení (Deník)", UISkin.TEXT_DIM)
+		Campaign.CHARACTER_LEVELED:
+			return _b("» %s postupuje na úroveň %d! (HP max +%d)" % [str(d.get("name", "")), int(d.get("level", 0)), int(d.get("hp_gain", 0))], UISkin.OK)
 		Campaign.REST_TAKEN:
 			return _b("Družina si dává %s odpočinek" % ("dlouhý" if str(d.get("kind", "")) == "long_rest" else "krátký"), UISkin.ACCENT)
 		Campaign.MEMBER_JOINED:

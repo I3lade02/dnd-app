@@ -5,6 +5,7 @@ extends Control
 
 signal close
 signal save_notes(char_id: String, notes: String)
+signal level_up(char_id: String)
 
 var db: ContentDB
 
@@ -56,6 +57,15 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 	v.add_child(UITheme.label("XP %d   Kostky životů %s: %d/%d   Zlaťáky %d%s" % [int(ch.get("xp", 0)), str(ch.get("hit_dice", {}).get("die", "")),
 		int(ch.get("hit_dice", {}).get("total", 1)) - int(ch.get("hit_dice", {}).get("spent", 0)), int(ch.get("hit_dice", {}).get("total", 1)),
 		int(ch.get("gold", 0)), "   Heroic Inspiration *" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
+	var lvl := CharacterBuilder.level_of(ch)
+	if editable and lvl < CharacterBuilder.MAX_LEVEL:
+		var nxt := Ability.xp_for_level(lvl + 1)
+		if CharacterBuilder.can_level_up(ch):
+			var lu := UITheme.button("» Postoupit na úroveň %d" % (lvl + 1), func(): level_up.emit(str(ch.get("id", ""))))
+			lu.add_theme_color_override("font_color", UISkin.OK)
+			v.add_child(UITheme.hbox([lu, UITheme.label("Máš dost zkušeností!", 14, UISkin.OK)]))
+		else:
+			v.add_child(UITheme.label("Další úroveň při %d XP (chybí %d)." % [nxt, nxt - int(ch.get("xp", 0))], 13, UISkin.TEXT_DIM))
 	# Vlastnosti a záchrany
 	var g := GridContainer.new()
 	g.columns = 6
@@ -110,9 +120,13 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 			var r = d["resources"][k]
 			rs.append("%s %s" % [k, ("%d/%d" % [int(r.get("current", 0)), int(r.get("max", 0))]) if r is Dictionary else str(r)])
 		v.add_child(UITheme.label("Zdroje: " + ", ".join(rs), 14))
-	var fl := UITheme.label("Schopnosti: " + ", ".join(d["features"]), 13, UISkin.TEXT_DIM)
-	fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(fl)
+	v.add_child(UITheme.label("SCHOPNOSTI", 13, UISkin.ACCENT))
+	for f in d["features"]:
+		if str(f) == "subclass":
+			continue
+		var fl := UITheme.label("%s%s" % [FeatureInfo.name_of(str(f)), (" – " + FeatureInfo.desc_of(str(f))) if FeatureInfo.desc_of(str(f)) != "" else ""], 13, UISkin.TEXT_DIM)
+		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(fl)
 	# Inventář
 	v.add_child(UITheme.label("INVENTÁŘ", 13, UISkin.ACCENT))
 	var inv: Array = []

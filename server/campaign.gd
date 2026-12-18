@@ -19,6 +19,7 @@ const CHARACTER_SAVED := "character_saved"
 const CHARACTER_APPROVED := "character_approved"
 const CHARACTER_CLAIMED := "character_claimed"
 const CHARACTER_DELETED := "character_deleted"
+const CHARACTER_LEVELED := "character_leveled"     # {char_id, name, level, hp_gain} – jen pro log
 const ROLL_REQUESTED := "roll_requested"           # DM žádá hráče o hod (dovednost/záchrana, skryté DC)
 const ROLL_REQUEST_RESULT := "roll_request_result"
 const CHARACTERS_SYNCED := "characters_synced"
@@ -31,7 +32,10 @@ const FOG_CHANGED := "fog_changed"
 const MAP_SAVED := "map_saved"
 const DOOR_TOGGLED := "door_toggled"           # jen pro log (stav dveří je v mapě)
 const ENCOUNTER_SAVED := "encounter_saved"
+const ENCOUNTER_DELETED := "encounter_deleted"   # {encounter_id}
 const WIKI_SAVED := "wiki_saved"
+const WIKI_DELETED := "wiki_deleted"     # {wiki_id}
+const WIKI_KINDS := ["npc", "location", "faction", "quest", "secret", "item", "lore", "note"]
 const CHAT_MESSAGE := "chat_message"
 const HIDDEN_ROLL := "hidden_roll"
 const ACTION_REQUESTED := "action_requested"
@@ -67,6 +71,7 @@ static func empty_state(campaign_id: String, name: String, dm_id: String, dm_nam
 			"lock_player_movement": false, "publish_dc_results": true},
 		"characters": {}, "maps": {}, "encounters": {}, "wiki": {}, "prefs": {}, "fog": {},
 		"homebrew": {}, "roll_requests": {}, "handouts": {}, "explore": {"map_id": "", "tokens": {}},
+		"sessions": {}, "active_session": "",
 	}
 
 
@@ -74,6 +79,11 @@ static func empty_state(campaign_id: String, name: String, dm_id: String, dm_nam
 
 func apply(ev: Dictionary) -> void:
 	# Aplikuje událost na stav (kampaň nebo souboj). Používá se při načtení i pro ruční (DM) události.
+	_apply_inner(ev)
+	SessionLog.track(state, ev, combat)
+
+
+func _apply_inner(ev: Dictionary) -> void:
 	var t: String = ev.get("type", "")
 	if t == EventTypes.UNDO:
 		combat_events.append(ev)
@@ -99,6 +109,9 @@ func _track_combat(ev: Dictionary) -> void:
 
 static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 	var d: Dictionary = ev.get("data", {})
+	if SessionLog.EVENT_TYPES.has(str(ev.get("type", ""))):
+		SessionLog.apply(s, ev)
+		return
 	match ev.get("type", ""):
 		CAMPAIGN_CREATED:
 			s.clear()
@@ -149,8 +162,12 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 			s["maps"][d["map"]["id"]] = d["map"].duplicate(true)
 		ENCOUNTER_SAVED:
 			s["encounters"][d["encounter"]["id"]] = d["encounter"].duplicate(true)
+		ENCOUNTER_DELETED:
+			s["encounters"].erase(str(d.get("encounter_id", "")))
 		WIKI_SAVED:
 			s["wiki"][d["obj"]["id"]] = d["obj"].duplicate(true)
+		WIKI_DELETED:
+			s["wiki"].erase(str(d.get("wiki_id", "")))
 		Exploration.STARTED, Exploration.ENDED, Exploration.TOKEN_MOVED, Exploration.TOKEN_SET, Exploration.TOKEN_REMOVED, \
 				Exploration.POSITIONS, Exploration.HANDOUT_SENT:
 			Exploration.apply(s, str(ev.get("type", "")), d)
@@ -177,6 +194,7 @@ func record(events: Array) -> Array:
 		ev["seq"] = seq
 		ev["ts"] = int(Time.get_unix_time_from_system() * 1000.0)
 		_track_combat(ev)
+		SessionLog.track(state, ev, combat)
 		_persist_event(ev)
 		out.append(ev)
 	_maybe_snapshot()

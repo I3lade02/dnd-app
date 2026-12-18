@@ -9,6 +9,10 @@ class_name CharacterBuilder
 extends RefCounted
 
 const STANDARD_ARRAY := [15, 14, 13, 12, 10, 8]
+const MAX_LEVEL := 3   # v1: úrovně 1–3 (data povolání a podtříd)
+const SCHOLAR_SKILLS := ["arcana", "history", "investigation", "medicine", "nature", "religion"]
+const LIFE_DOMAIN_SPELLS := {3: ["aid", "bless", "cure_wounds", "lesser_restoration"]}
+const CHANNEL_DIVINITY_ACTIONS := ["divine_spark_heal", "divine_spark_harm", "turn_undead"]
 const POINT_COST := {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
 
 
@@ -157,14 +161,24 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 				pool.append(s["id"])
 		if str(ch.get("class", "")) == "wizard":
 			var book: Array = ch.get("spellbook", [])
-			if book.size() != mini(int(sc2.get("spellbook", 6)) + 2 * (level_of(ch) - 1), pool.size()):
-				errs.append("Kniha kouzel: vyber %d kouzel." % mini(int(sc2.get("spellbook", 6)), pool.size()))
+			var need_book := mini(spellbook_size(cls, level_of(ch)), pool.size())
+			if book.size() != need_book:
+				errs.append("Kniha kouzel: vyber %d kouzel." % need_book)
+			for s in book:
+				if not pool.has(s):
+					errs.append("Kouzlo %s do knihy nepatří (kruh / seznam)." % s)
 			pool = book
 		if prepared.size() != mini(need_p, pool.size()):
 			errs.append("Připrav %d kouzla." % mini(need_p, pool.size()))
 		for s in prepared:
 			if not pool.has(s):
 				errs.append("Kouzlo %s nelze připravit." % s)
+	if str(ch.get("class", "")) == "wizard" and level_of(ch) >= 2:
+		var sch := str(ch.get("scholar", ""))
+		if not SCHOLAR_SKILLS.has(sch) or not prof.has(sch):
+			errs.append("Scholar: vyber dovednost (Arcana, History, Investigation, Medicine, Nature, Religion), kterou ovládáš.")
+		elif ch.get("expertise", []).has(sch):
+			errs.append("Scholar: tuto dovednost už máš jako Expertise.")
 	if str(ch.get("class", "")) == "cleric" and not ["protector", "thaumaturge"].has(str(ch.get("divine_order", ""))):
 		errs.append("Cleric: vyber Divine Order.")
 	# Magic Initiate
@@ -183,6 +197,22 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 		if mis.is_empty() or int(mis.get("level", 0)) != 1 or not mis.get("classes", []).has(list2):
 			errs.append("Magic Initiate: vyber kouzlo 1. kruhu.")
 	return errs
+
+
+static func spellbook_size(cls: Dictionary, level: int) -> int:
+	# Wizard: 6 kouzel na 1. úrovni, +2 za každou další; Evoker (úr. 3) +2 evokační zdarma (Evocation Savant).
+	var sc = cls.get("spellcasting")
+	if not (sc is Dictionary) or not sc.has("spellbook"):
+		return 0
+	var n := int(sc.get("spellbook", 6)) + 2 * (level - 1)
+	var subc: Dictionary = cls.get("subclass", {})
+	if level >= int(subc.get("level", 99)) and subc.get("features", []).has("evocation_savant"):
+		n += 2
+	return n
+
+
+static func can_level_up(ch: Dictionary) -> bool:
+	return level_of(ch) < MAX_LEVEL and int(ch.get("xp", 0)) >= Ability.xp_for_level(level_of(ch) + 1)
 
 
 static func level_of(ch: Dictionary) -> int:
@@ -378,7 +408,9 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	for a in Ability.ABILITIES:
 		saves[a] = int(mods[a]) + (pb if save_profs.has(a) else 0)
 	var prof := proficient_skills(c, db)
-	var expertise: Array = c.get("expertise", [])
+	var expertise: Array = c.get("expertise", []).duplicate()
+	if str(c.get("class", "")) == "wizard" and lvl >= 2 and str(c.get("scholar", "")) != "":
+		expertise.append(str(c["scholar"]))
 	var skills := {}
 	for s in Ability.SKILLS:
 		var v2 := int(mods[Ability.SKILLS[s]])
@@ -452,6 +484,12 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		for s in c.get("prepared", []):
 			if not spells.has(s):
 				spells.append(s)
+		if features.has("disciple_of_life"):
+			for L in LIFE_DOMAIN_SPELLS:
+				if lvl >= int(L):
+					for s in LIFE_DOMAIN_SPELLS[L]:
+						if not spells.has(s) and not db.spell(s).is_empty():
+							spells.append(s)
 		var sl: Dictionary = csc.get("slots", {}).get(str(lvl), {})
 		var stored_slots: Dictionary = c.get("slots", {})
 		for k in sl:
@@ -479,6 +517,10 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			spells.append(s)
 		if spellcasting.is_empty():
 			spellcasting = {"ability": "int", "mod": int(mods["int"]), "dc": 8 + int(mods["int"]) + pb, "attack": int(mods["int"]) + pb}
+	if features.has("channel_divinity"):
+		for s in CHANNEL_DIVINITY_ACTIONS + (["preserve_life"] if features.has("preserve_life") else []):
+			if not spells.has(s) and not db.spell(s).is_empty():
+				spells.append(s)
 	var sneak := ""
 	if features.has("sneak_attack"):
 		sneak = str(cls.get("sneak_attack", {}).get(str(lvl), "1d6"))
@@ -548,6 +590,7 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["side"] = "party"
 	cr["controller"] = str(c.get("owner_user_id", "dm")) if str(c.get("owner_user_id", "")) != "" else "dm"
 	cr["char_id"] = str(c.get("id", ""))
+	cr["creature_type"] = "humanoid"
 	cr["size"] = d["size"]
 	var hp: Dictionary = c.get("hp", {})
 	cr["hp_max"] = int(d["hp_max"])
@@ -592,7 +635,9 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 static func sync_from_creature(c: Dictionary, cr: Dictionary) -> Dictionary:
 	# Po souboji: přenes HP, zdroje, sloty, stavy zpět na postavu. Vrací změněnou kopii postavy.
 	var out := c.duplicate(true)
-	out["hp"] = {"max": int(cr.get("hp_max", 1)), "current": int(cr.get("hp", 0)), "temp": int(cr.get("temp_hp", 0))}
+	# Dočasné zvýšení maxima (Aid) platí jen v souboji – na kartu se vrací základní maximum.
+	var base_max := int(cr.get("hp_max", 1)) - int(cr.get("hp_max_bonus", 0))
+	out["hp"] = {"max": base_max, "current": mini(base_max, int(cr.get("hp", 0))), "temp": int(cr.get("temp_hp", 0))}
 	out["resources"] = cr.get("resources", {}).duplicate(true)
 	out["slots"] = cr.get("slots", {}).duplicate(true)
 	out["free_casts"] = cr.get("free_casts", {}).duplicate(true)

@@ -360,9 +360,18 @@ func _begin_spell(spell_id: String, slot: int, free: bool) -> void:
 		a["targets"] = [actor_id]
 		_act(a)
 		return
+	if tmode == "area" and str(sp.get("target", {}).get("origin", "point")) == "self":
+		var a0 := base.duplicate()
+		a0["point"] = cs.combat_state().creature(actor_id).get("pos", [0, 0])
+		_act(a0)
+		return
 	if tmode == "area":
 		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "targets": []})
 		show_toast("Zamiř oblast kouzla a klikni (pravé tlačítko = zrušit)")
+		return
+	if tmode == "point":
+		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "point": true, "targets": []})
+		show_toast("Klikni na volné pole v dosahu %d ft (pravé tlačítko = zrušit)" % int(sp.get("target", {}).get("range_ft", sp.get("range_ft", 0))))
 		return
 	var targets := actions.targets_for(cs.combat_state(), base, "targets")
 	if targets.is_empty():
@@ -405,7 +414,10 @@ func _cast_now() -> void:
 # --- Klikání na mapu ------------------------------------------------------------------------
 
 func _on_cell_hovered(cell: Vector2i) -> void:
-	if mode == "spell" and bool(mode_data.get("area", false)):
+	if mode == "spell" and bool(mode_data.get("point", false)):
+		grid.area = [[cell.x, cell.y]]
+		grid.queue_redraw()
+	elif mode == "spell" and bool(mode_data.get("area", false)):
 		var st := cs.combat_state()
 		var actor := st.creature(actor_id)
 		var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))

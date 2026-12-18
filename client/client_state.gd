@@ -23,6 +23,7 @@ var log: Array = []
 var campaigns: Array = []
 var ability_rolls: Dictionary = {}
 var _seen_seq: Dictionary = {}
+var names: Dictionary = {}           # cid -> jméno (i tvorů z dřívějších soubojů; pro log)
 
 
 func handle(t: String, p: Dictionary) -> void:
@@ -55,6 +56,7 @@ func handle(t: String, p: Dictionary) -> void:
 				if s > 0 and _seen_seq.has(s):
 					continue
 				_seen_seq[s] = true
+				_note_names(e)
 				evs.append(e)
 				log.append(e)
 				if e.get("type", "") == Campaign.CHAT_MESSAGE:
@@ -75,6 +77,18 @@ func handle(t: String, p: Dictionary) -> void:
 			server_error.emit(str(p.get("code", "")), str(p.get("message", "")))
 
 
+func _note_names(e: Dictionary) -> void:
+	var d: Dictionary = e.get("data", {})
+	match str(e.get("type", "")):
+		EventTypes.COMBAT_STARTED:
+			for cid in d.get("creatures", {}):
+				names[cid] = str(d["creatures"][cid].get("name", ""))
+		EventTypes.COMBATANT_ADDED:
+			var c: Dictionary = d.get("creature", {})
+			if c.has("id"):
+				names[str(c["id"])] = str(c.get("name", ""))
+
+
 func _set_prompt(p: Dictionary) -> void:
 	var old_id := str(prompt.get("prompt_id", ""))
 	prompt = p
@@ -92,6 +106,7 @@ func reset_campaign() -> void:
 	log = []
 	seq = 0
 	_seen_seq = {}
+	names = {}
 
 
 # --- Pohodlné dotazy pro UI ---------------------------------------------------------------

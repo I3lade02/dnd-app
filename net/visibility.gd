@@ -6,7 +6,7 @@
 class_name Visibility
 extends RefCounted
 
-const MONSTER_SECRET_KEYS := ["hp", "hp_max", "temp_hp", "ac", "ac_mage_armor", "abilities", "save_bonus", "skill_bonus",
+const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "ac_mage_armor", "abilities", "save_bonus", "skill_bonus",
 	"skill_prof", "attacks", "spells", "slots", "resources", "free_casts", "features", "traits_text", "bonus_actions",
 	"stealth", "cr", "xp", "initiative_bonus", "resist", "vuln", "immune", "cond_immune", "spellcasting", "pb",
 	"masteries", "sneak_dice", "concentration", "monster_id", "level", "class_levels"]
@@ -215,7 +215,9 @@ static func filter_character(ch: Dictionary, user_id: String, is_dm: bool) -> Di
 
 static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
 	if is_dm:
-		return s.duplicate(true)
+		var dm_out := s.duplicate(true)
+		dm_out["sessions"] = sessions_view(s, true)
+		return dm_out
 	var out := {"id": s.get("id", ""), "name": s.get("name", ""), "description": s.get("description", ""),
 		"dm": s.get("dm", ""), "members": s.get("members", {}).duplicate(true), "settings": s.get("settings", {}).duplicate(true)}
 	var chars := {}
@@ -233,7 +235,7 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 	var wiki := {}
 	for wid in s.get("wiki", {}):
 		if bool(s["wiki"][wid].get("players_know", false)):
-			wiki[wid] = s["wiki"][wid].duplicate(true)
+			wiki[wid] = filter_wiki(s["wiki"][wid], s.get("wiki", {}))
 	out["wiki"] = wiki
 	out["prefs"] = {user_id: s.get("prefs", {}).get(user_id, {}).duplicate(true)}
 	var hb: Dictionary = {}
@@ -255,6 +257,29 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 		if str(ho.get("to", "")) == "" or str(ho.get("to", "")) == user_id:
 			hos[hid] = ho.duplicate(true)
 	out["handouts"] = hos
+	out["sessions"] = sessions_view(s, false)
+	out["active_session"] = str(s.get("active_session", ""))
+	return out
+
+
+static func filter_wiki(o: Dictionary, wiki: Dictionary) -> Dictionary:
+	# Hráč nevidí poznámku DM, statblok ani odkazy na záznamy, které nezná.
+	var w := o.duplicate(true)
+	w.erase("dm_note")
+	w.erase("statblock_id")
+	w["links"] = (o.get("links", []) as Array).filter(func(l): return bool(wiki.get(str(l), {}).get("players_know", false)))
+	return w
+
+
+static func sessions_view(s: Dictionary, is_dm: bool) -> Dictionary:
+	# Sezení bez interního záznamu; DM u probíhajícího sezení vidí průběžné shrnutí.
+	var out := {}
+	for sid in s.get("sessions", {}):
+		var ss: Dictionary = s["sessions"][sid]
+		var v := SessionLog.public_view(ss)
+		if is_dm and ss.has("log"):
+			v["live_summary"] = SessionLog.summarize(ss)
+		out[sid] = v
 	return out
 
 
@@ -303,6 +328,9 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 				return _hidden_roll(ev)
 			if creatures.has(tid) and creatures[tid].get("kind", "") != "pc":
 				od.erase("ac")
+		EventTypes.HP_MAX_CHANGED:
+			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
+				out["data"] = {"target_id": tid, "reason": d.get("reason", "")}
 		EventTypes.DAMAGE_APPLIED, EventTypes.HEALED, EventTypes.TEMP_HP_SET:
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
 				var hm := int(creatures[tid].get("hp_max", 1))
@@ -337,11 +365,12 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 			if not bool(s.get("settings", {}).get("publish_dc_results", true)):
 				od.erase("dc")
 				od.erase("success")
-		Campaign.INVITE_CREATED, Campaign.INVITE_REVOKED, Campaign.MAP_SAVED, Campaign.ENCOUNTER_SAVED, Campaign.FOG_CHANGED:
+		Campaign.INVITE_CREATED, Campaign.INVITE_REVOKED, Campaign.MAP_SAVED, Campaign.ENCOUNTER_SAVED, Campaign.ENCOUNTER_DELETED, Campaign.FOG_CHANGED:
 			return {}
 		Campaign.WIKI_SAVED:
 			if not bool(d.get("obj", {}).get("players_know", false)):
 				return {}
+			od["obj"] = filter_wiki(d["obj"], s.get("wiki", {}))
 		Campaign.PREFS_SET:
 			if str(d.get("user_id", "")) != user_id:
 				return {}

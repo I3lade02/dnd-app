@@ -10,6 +10,7 @@ signal new_character
 signal show_sheet(char_id: String)
 signal set_prefs(prefs: Dictionary)
 signal edit_map(map_id: String)
+signal edit_encounter(encounter_id: String)
 
 var cs: ClientState
 var db: ContentDB
@@ -18,10 +19,10 @@ var log_panel: LogPanel
 var _header: HBoxContainer
 var _chars: VBoxContainer
 var _fights: VBoxContainer
-var _wiki: HBoxContainer
+var _wiki: WikiView
 var _members: VBoxContainer
 var _maps: VBoxContainer
-var _wiki_sel := ""
+var _journal: JournalView
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
 
@@ -54,11 +55,17 @@ func _build() -> void:
 	_chars = _tab("Postavy")
 	_fights = _tab("Souboje")
 	var wscroll := _tab("Wiki")
-	_wiki = HBoxContainer.new()
-	_wiki.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_wiki.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wiki = WikiView.new()
+	_wiki.cs = cs
+	_wiki.db = db
+	_wiki.send.connect(func(t, p): send.emit(t, p))
 	wscroll.add_child(_wiki)
 	_maps = _tab("Mapy")
+	var jv := _tab("Deník")
+	_journal = JournalView.new()
+	_journal.cs = cs
+	_journal.send.connect(func(t, p): send.emit(t, p))
+	jv.add_child(_journal)
 	_members = _tab("Členové")
 	log_panel = LogPanel.new()
 	log_panel.cs = cs
@@ -100,6 +107,7 @@ func refresh() -> void:
 	_refresh_fights()
 	_refresh_wiki()
 	_refresh_maps()
+	_journal.refresh()
 	_refresh_members()
 
 
@@ -206,7 +214,14 @@ func _refresh_chars() -> void:
 		r.add_child(UITheme.button("Dlouhý odpočinek", func(): send.emit("dm.long_rest", {"char_ids": ids})))
 		r.add_child(UITheme.button("Žádost o hod…", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p)),
 			"Hráč hodí na dovednost / záchranu proti skrytému DC"))
-		r.add_child(UITheme.button("Udělit XP…", func(): _dlg_xp(ids)))
+		r.add_child(UITheme.button("Udělit XP…", func(): _dlg_xp(others + mine, 0, [])))
+		var last := _last_combat_end()
+		if int(last.get("xp_total", 0)) > 0:
+			var lb := UITheme.button("XP za poslední souboj (%d)…" % int(last["xp_total"]), func():
+				_dlg_xp(others + mine, int(last["xp_total"]), last.get("participants", [])),
+				"XP za poražená monstra rovným dílem mezi účastníky souboje (DM může upravit)")
+			lb.add_theme_color_override("font_color", UISkin.ACCENT)
+			r.add_child(lb)
 		r.add_child(UITheme.button("Dát předmět…", func(): _dlg_item(others + mine)))
 		_chars.add_child(r)
 
@@ -248,14 +263,60 @@ func _dlg_reject(ch: Dictionary) -> void:
 		send.emit("dm.approve_character", {"char_id": ch["id"], "approved": false, "note": e.text}))
 
 
-func _dlg_xp(ids: Array) -> void:
+func _last_combat_end() -> Dictionary:
+	for i in range(cs.log.size() - 1, -1, -1):
+		var e: Dictionary = cs.log[i]
+		if str(e.get("type", "")) == EventTypes.COMBAT_ENDED:
+			return e.get("data", {})
+		if str(e.get("type", "")) == Campaign.XP_AWARDED:
+			return {}   # po souboji už DM XP rozdal
+	return {}
+
+
+func _dlg_xp(chars: Array, total: int, preselect: Array) -> void:
+	# XP buď každé vybrané postavě stejně, nebo celkovou částku rovným dílem (XP za monstra po souboji).
+	var sel := {}
+	var flow := HFlowContainer.new()
+	var share_l := UITheme.label("", 14, UISkin.ACCENT)
 	var sp := SpinBox.new()
 	sp.min_value = 0
 	sp.max_value = 100000
-	sp.step = 25
-	sp.value = 100
-	_dialog("Udělit XP", UITheme.vbox([UITheme.label("XP pro každou postavu hráče:"), sp]), "Udělit", func():
-		send.emit("dm.award_xp", {"amount": int(sp.value), "char_ids": ids}))
+	sp.step = 5
+	sp.value = total if total > 0 else 100
+	var split := CheckBox.new()
+	split.text = "Rozdělit rovným dílem (částka = celkem)"
+	split.button_pressed = total > 0
+	var per := func() -> int:
+		var n := 0
+		for k in sel:
+			if bool(sel[k]):
+				n += 1
+		if not split.button_pressed:
+			return int(sp.value)
+		return EncounterMath.xp_share(int(sp.value), n) if n > 0 else 0
+	var upd := func():
+		share_l.text = "Každá vybraná postava dostane %d XP." % per.call()
+	for ch in chars:
+		var chid := str(ch.get("id", ""))
+		var cb := CheckBox.new()
+		cb.text = str(ch.get("name", ""))
+		sel[chid] = preselect.is_empty() or preselect.has(chid)
+		cb.button_pressed = sel[chid]
+		cb.toggled.connect(func(v):
+			sel[chid] = v
+			upd.call())
+		flow.add_child(cb)
+	sp.value_changed.connect(func(_v): upd.call())
+	split.toggled.connect(func(_v): upd.call())
+	upd.call()
+	_dialog("Udělit XP", UITheme.vbox([UITheme.label("Komu:"), flow, UITheme.label("XP:"), sp, split, share_l]), "Udělit", func():
+		var ids: Array = []
+		for k in sel:
+			if bool(sel[k]):
+				ids.append(k)
+		var amount: int = per.call()
+		if ids.size() > 0 and amount > 0:
+			send.emit("dm.award_xp", {"amount": amount, "char_ids": ids}))
 
 
 func _dlg_item(chars: Array) -> void:
@@ -276,6 +337,13 @@ func _dlg_item(chars: Array) -> void:
 		if chars.is_empty():
 			return
 		send.emit("dm.give_item", {"char_id": chars[ob.selected]["id"], "item": item.text.strip_edges(), "qty": int(qty.value), "gold": int(gold.value)}))
+
+
+func _confirm(text: String, on_ok: Callable) -> void:
+	var l := UITheme.label(text, 15)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(380, 0)
+	_dialog("Potvrzení", l, "Ano", on_ok)
 
 
 func _dialog(title: String, content: Control, ok_text: String, on_ok: Callable) -> void:
@@ -330,7 +398,10 @@ func _refresh_fights() -> void:
 	reveal.text = "Skrytá monstra začínají skrytá"
 	reveal.button_pressed = true
 	_section(_fights, "Encountery")
-	_fights.add_child(reveal)
+	var erow := HBoxContainer.new()
+	erow.add_child(reveal)
+	erow.add_child(UITheme.button("+ Nový encounter", func(): edit_encounter.emit(""), "Encounter builder: monstra, rozmístění, obtížnost"))
+	_fights.add_child(erow)
 	var encs: Dictionary = cs.campaign.get("encounters", {})
 	for eid in encs:
 		var en: Dictionary = encs[eid]
@@ -340,12 +411,22 @@ func _refresh_fights() -> void:
 			var md := db.monster(str(m.get("monster_id", "")))
 			xps.append(int(md.get("xp", 0)))
 			names.append(str(m.get("name", md.get("name", ""))) + (" (skrytý)" if bool(m.get("hidden", false)) else ""))
-		var diff := EncounterMath.difficulty(levels, xps)
+		var lv2: Array = levels.duplicate()
+		var assumed := false
+		if lv2.is_empty():
+			# Nikdo nevybrán → obtížnost pro všechny schválené postavy (jinak by rozpočet byl 0).
+			assumed = true
+			for chid in chars:
+				if bool(chars[chid].get("approved", false)) and not bool(chars[chid].get("dead", false)):
+					lv2.append(CharacterBuilder.level_of(chars[chid]))
+		var diff := EncounterMath.difficulty(lv2, xps)
+		var bud: Dictionary = diff.get("budget", {})
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(UITheme.label(str(en.get("name", eid)), 18))
 		var col: Color = {"none": UISkin.TEXT_DIM, "low": UISkin.OK, "moderate": UISkin.ACCENT, "high": Color(1, 0.55, 0.3), "beyond": UISkin.DANGER}.get(diff["category"], UISkin.TEXT)
-		v.add_child(UITheme.label("Obtížnost: %s (%d XP, rozpočet skupiny %s)" % [diff["label"], int(diff["xp"]), str(diff.get("budget", {}))], 13, col))
+		v.add_child(UITheme.label("Obtížnost: %s – %d XP (rozpočet %s: Low %d · Moderate %d · High %d)" % [diff["label"], int(diff["xp"]),
+			"všech postav" if assumed else "vybraných", int(bud.get("low", 0)), int(bud.get("moderate", 0)), int(bud.get("high", 0))], 13, col))
 		var ml := UITheme.label(", ".join(names), 13, UISkin.TEXT_DIM)
 		ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(ml)
@@ -355,6 +436,7 @@ func _refresh_fights() -> void:
 			v.add_child(nl)
 		var row := HBoxContainer.new()
 		row.add_child(v)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		var start := UITheme.button("» Spustit souboj", func():
 			var ids: Array = []
 			for k in _start_sel:
@@ -363,87 +445,19 @@ func _refresh_fights() -> void:
 			send.emit("dm.start_combat", {"encounter_id": eid, "character_ids": ids, "reveal_hidden": not reveal.button_pressed}))
 		start.disabled = cs.in_combat()
 		row.add_child(start)
+		row.add_child(UITheme.button("Upravit", func(): edit_encounter.emit(eid)))
+		row.add_child(UITheme.button("Smazat", func(): _confirm("Smazat encounter %s?" % str(en.get("name", eid)), func():
+			send.emit("dm.delete_encounter", {"encounter_id": eid}))))
+		for bc in row.get_children():
+			if bc is Button:
+				bc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_fights.add_child(UITheme.panel(row, 10))
 
 
 # --- Wiki ------------------------------------------------------------------------------------
 
 func _refresh_wiki() -> void:
-	UITheme.clear(_wiki)
-	var wiki = cs.campaign.get("wiki", {})
-	var items: Array = []
-	if wiki is Dictionary:
-		items = wiki.values()
-	elif wiki is Array:
-		items = wiki
-	items.sort_custom(func(a, b): return str(a.get("title", "")) < str(b.get("title", "")))
-	var list := VBoxContainer.new()
-	list.custom_minimum_size = Vector2(230, 0)
-	for w in items:
-		var b := Button.new()
-		b.text = ("(tajné) " if not bool(w.get("players_know", false)) else "") + str(w.get("title", w.get("id", "")))
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.pressed.connect(func():
-			_wiki_sel = str(w.get("id", ""))
-			_refresh_wiki())
-		list.add_child(b)
-	if cs.is_dm():
-		list.add_child(UITheme.button("+ Nový záznam", func():
-			_wiki_sel = "__new"
-			_refresh_wiki()))
-	# Handouty (hráč: co dostal, DM: co poslal)
-	var hs: Array = cs.campaign.get("handouts", {}).values()
-	hs.sort_custom(func(a, b): return int(a.get("ts", 0)) > int(b.get("ts", 0)))
-	if hs.size() > 0 or cs.is_dm():
-		list.add_child(HSeparator.new())
-		list.add_child(UITheme.label("HANDOUTY", 13, UISkin.ACCENT))
-	for h in hs:
-		var hb := Button.new()
-		hb.text = (str(h.get("title", "")) if str(h.get("title", "")) != "" else "(bez názvu)") + \
-			((" » " + cs.member_name(str(h["to"]))) if cs.is_dm() and str(h.get("to", "")) != "" else "")
-		hb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		hb.pressed.connect(func(): HandoutView.show_handout(self, h))
-		list.add_child(hb)
-	if cs.is_dm():
-		list.add_child(UITheme.button("Poslat handout…", func(): HandoutView.open_send_dialog(self, cs, func(t, p): send.emit(t, p))))
-	_wiki.add_child(list)
-	var detail := VBoxContainer.new()
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_wiki.add_child(detail)
-	var sel := {}
-	for w in items:
-		if str(w.get("id", "")) == _wiki_sel:
-			sel = w
-	if _wiki_sel == "__new":
-		sel = {"id": "w_%d" % (Time.get_unix_time_from_system() as int), "kind": "note", "title": "", "body": "", "players_know": false}
-	if sel.is_empty():
-		detail.add_child(UITheme.label("Vyber záznam vlevo.", 14, UISkin.TEXT_DIM))
-		return
-	if not cs.is_dm():
-		detail.add_child(UITheme.title(str(sel.get("title", "")), 22))
-		var body := UITheme.label(str(sel.get("body", "")), 15)
-		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		detail.add_child(body)
-		return
-	var t := UITheme.line_edit("název")
-	t.text = str(sel.get("title", ""))
-	var body2 := TextEdit.new()
-	body2.text = str(sel.get("body", ""))
-	body2.custom_minimum_size = Vector2(0, 260)
-	body2.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	var pk := CheckBox.new()
-	pk.text = "Hráči tento záznam znají"
-	pk.button_pressed = bool(sel.get("players_know", false))
-	detail.add_child(t)
-	detail.add_child(body2)
-	detail.add_child(pk)
-	detail.add_child(UITheme.button("Uložit", func():
-		var o: Dictionary = sel.duplicate(true)
-		o["title"] = t.text
-		o["body"] = body2.text
-		o["players_know"] = pk.button_pressed
-		_wiki_sel = str(o["id"])
-		send.emit("dm.save_wiki", {"obj": o})))
+	_wiki.refresh()
 
 
 # --- Mapy -----------------------------------------------------------------------------------

@@ -373,6 +373,10 @@ func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, 
 			var en: Dictionary = e.get("ends", {})
 			if en.get("type", "") == "concentration" and en.get("of", "") == cid:
 				remove_effect(state, ctx, o["id"], int(e["eid"]), "concentration")
+		for cond in o.get("conditions", []).duplicate():
+			var enc: Dictionary = cond.get("ends", {})
+			if enc.get("type", "") == "concentration" and enc.get("of", "") == cid:
+				remove_condition(state, ctx, o["id"], cond["id"], "concentration")
 	emit(state, ctx, EventTypes.CONCENTRATION_ENDED, {"creature_id": cid, "spell_id": spell_id, "reason": reason})
 
 
@@ -430,6 +434,9 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			if Conditions.has(c, "invisible"):
 				adv = true
 				reasons.append("neviditelný")
+			if Creature.has_feature(c, "remarkable_athlete"):
+				adv = true
+				reasons.append("Remarkable Athlete")
 			if Conditions.is_incapacitated(c):
 				dis = true
 				reasons.append("incapacitated")
@@ -482,6 +489,21 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			var cid3: String = step["cid"]
 			if state.current_id() != cid3:
 				return CONT
+			# Opakovaná záchrana na konci tahu (např. Hold Person): úspěch stav ukončí.
+			if not bool(step.get("_saves_done", false)):
+				var saves: Array = []
+				for cond in state.creature(cid3).get("conditions", []):
+					var rs: Dictionary = cond.get("repeat_save", {})
+					if not rs.is_empty() and not Creature.is_dead(state.creature(cid3)):
+						saves.append({"op": "save.roll", "cid": cid3, "ability": str(rs.get("ability", "wis")), "dc": int(rs.get("dc", 10)),
+							"source": str(cond.get("source", "")), "label": "%s (opakovaná záchrana)" % str(rs.get("label", "")),
+							"on_success": [{"op": "cond.remove", "target": cid3, "condition": cond["id"], "reason": "save"}]})
+				if saves.size() > 0:
+					var again: Dictionary = step.duplicate(true)
+					again["_saves_done"] = true
+					saves.append(again)
+					ctx.push_front(saves)
+					return CONT
 			expire(state, ctx, "end_of_turn", cid3)
 			emit(state, ctx, EventTypes.TURN_ENDED, {"creature_id": cid3})
 			ctx.push_front([{"op": "turn.advance"}])
@@ -631,6 +653,10 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		emit(state, ctx, EventTypes.NOTE, {"text": "%s: Relentless Endurance – zůstává na 1 HP!" % t.get("name", "")})
 	if dealt <= 0:
 		return CONT
+	t = state.creature(tid)
+	for cond in t.get("conditions", []).duplicate():
+		if str(cond.get("tag", "")) == "turned":
+			remove_condition(state, ctx, tid, cond["id"], "damage")
 	t = state.creature(tid)
 	if hp_after > 0:
 		if not t.get("concentration", {}).is_empty():
@@ -815,6 +841,9 @@ func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
 	if skill == "stealth" and Creature.has_feature(c, "stealth_disadvantage"):
 		dis = true
 		reasons.append("zbroj")
+	if skill == "athletics" and Creature.has_feature(c, "remarkable_athlete"):
+		adv = true
+		reasons.append("Remarkable Athlete")
 	return {"mode": Dice.combine_adv(adv, dis), "reasons": reasons}
 
 
