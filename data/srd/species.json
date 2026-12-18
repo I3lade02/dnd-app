@@ -1,0 +1,22 @@
+[
+  {"id": "human", "name": "Human", "size": "medium", "size_options": ["medium", "small"], "speed": 30, "darkvision": 0,
+   "features": ["resourceful", "skillful", "versatile"], "resistances": [],
+   "extra_skill": 1, "origin_feat": true,
+   "desc": "Resourceful (Heroic Inspiration po dlouhém odpočinku), Skillful (1 dovednost navíc), Versatile (1 origin feat)."},
+  {"id": "dwarf", "name": "Dwarf", "size": "medium", "speed": 30, "darkvision": 120,
+   "features": ["dwarven_resilience", "dwarven_toughness", "stonecunning"], "resistances": ["poison"],
+   "hp_per_level": 1,
+   "desc": "Darkvision 120 ft, rezistence vůči jedu a výhoda proti Poisoned, +1 HP za úroveň, Stonecunning."},
+  {"id": "elf", "name": "Elf", "size": "medium", "speed": 30, "darkvision": 60,
+   "features": ["fey_ancestry", "keen_senses", "trance"], "resistances": [],
+   "keen_senses": ["insight", "perception", "survival"],
+   "lineages": {"high_elf": {"name": "High Elf", "cantrips": ["prestidigitation"]}, "wood_elf": {"name": "Wood Elf", "speed": 35}},
+   "desc": "Darkvision 60 ft, Fey Ancestry (výhoda proti Charmed), Keen Senses, Trance, Elven Lineage (High: Prestidigitation, Wood: rychlost 35)."},
+  {"id": "halfling", "name": "Halfling", "size": "small", "speed": 30, "darkvision": 0,
+   "features": ["brave", "halfling_nimbleness", "luck", "naturally_stealthy"], "resistances": [],
+   "desc": "Malý. Brave (výhoda proti Frightened), Halfling Nimbleness, Luck (přehodí 1 na d20), Naturally Stealthy."},
+  {"id": "orc", "name": "Orc", "size": "medium", "speed": 30, "darkvision": 120,
+   "features": ["adrenaline_rush", "relentless_endurance"], "resistances": [],
+   "resources": {"adrenaline_rush": "pb", "relentless_endurance": 1},
+   "desc": "Darkvision 120 ft, Adrenaline Rush (Dash bonusovou akcí + dočasné HP = PB), Relentless Endurance."}
+]

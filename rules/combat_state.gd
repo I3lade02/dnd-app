@@ -1,0 +1,203 @@
+# combat_state.gd – stav souboje: tvorové, iniciativa, kolo, tah, mřížka, nastavení.
+# Data jsou čistý Dictionary (`data`), aby šla ukládat do JSON a posílat po síti.
+# Stav mění JEN RulesEngine.apply(state, event) – nikdy přímo UI ani server.
+class_name CombatState
+extends RefCounted
+
+var data: Dictionary = {}
+var _grid: TacticalGrid = null
+
+
+static func empty() -> Dictionary:
+	return {
+		"id": "", "active": false, "round": 0, "turn_index": -1, "turn_id": 0,
+		"order": [], "initiative": {}, "creatures": {}, "grid": {"w": 1, "h": 1, "walls": [0], "difficult": [0], "doors": {}},
+		"map_id": "", "encounter_id": "",
+		"settings": {"reaction_timeout": 30, "monster_rolls_public": false, "knockout_monsters": false},
+		"physical": {}, "oa_pref": {}, "next_eid": 1, "next_prompt": 1,
+	}
+
+
+func _init(d: Dictionary = {}) -> void:
+	data = d if not d.is_empty() else CombatState.empty()
+
+
+static func from_dict(d: Dictionary) -> CombatState:
+	return CombatState.new(d)
+
+
+func to_dict() -> Dictionary:
+	return data
+
+
+func duplicate_state() -> CombatState:
+	return CombatState.new(data.duplicate(true))
+
+
+func grid() -> TacticalGrid:
+	if _grid == null:
+		_grid = TacticalGrid.from_data(data.get("grid", {}))
+	return _grid
+
+
+func invalidate_grid() -> void:
+	_grid = null
+
+
+# --- Tvorové ------------------------------------------------------------------
+
+func creature(id: String) -> Dictionary:
+	return data.get("creatures", {}).get(id, {})
+
+
+func has_creature(id: String) -> bool:
+	return data.get("creatures", {}).has(id)
+
+
+func creatures() -> Array:
+	return data.get("creatures", {}).values()
+
+
+func creature_ids() -> Array:
+	return data.get("creatures", {}).keys()
+
+
+func current_id() -> String:
+	var order: Array = data.get("order", [])
+	var i := int(data.get("turn_index", -1))
+	if i < 0 or i >= order.size():
+		return ""
+	return order[i]
+
+
+func current() -> Dictionary:
+	return creature(current_id())
+
+
+func is_active() -> bool:
+	return bool(data.get("active", false))
+
+
+func turn_id() -> int:
+	return int(data.get("turn_id", 0))
+
+
+func creature_cells(exclude: Array = []) -> Dictionary:
+	# Vector2i -> id živých tvorů (mrtví neblokují).
+	var out := {}
+	for c in creatures():
+		if exclude.has(c["id"]) or not Creature.blocks_space(c):
+			continue
+		for cell in Creature.footprint(c):
+			out[cell] = c["id"]
+	return out
+
+
+func creature_at(cell: Vector2i) -> String:
+	for c in creatures():
+		if not Creature.blocks_space(c):
+			continue
+		if Creature.footprint(c).has(cell):
+			return c["id"]
+	return ""
+
+
+func occupancy_for(mover: Dictionary) -> Dictionary:
+	# Pravidla 2024: projít lze prostorem spojence, tvora Incapacitated, Tiny tvora nebo tvora
+	# o 2+ velikosti většího/menšího (Halfling Nimbleness: stačí o 1 větší). Je to obtížný terén.
+	var out := {}
+	var ms := Ability.size_index(str(mover.get("size", "medium")))
+	for c in creatures():
+		if c["id"] == mover["id"] or not Creature.blocks_space(c):
+			continue
+		var cs := Ability.size_index(str(c.get("size", "medium")))
+		var passable := false
+		if not Creature.is_hostile(mover, c):
+			passable = true
+		elif Conditions.is_incapacitated(c) or Creature.is_down(c):
+			passable = true
+		elif str(c.get("size", "")) == "tiny" or absi(cs - ms) >= 2:
+			passable = true
+		elif Creature.has_feature(mover, "halfling_nimbleness") and cs - ms >= 1:
+			passable = true
+		for cell in Creature.footprint(c):
+			out[cell] = "pass" if passable else "block"
+	return out
+
+
+func gap_ft(a: Dictionary, b: Dictionary) -> int:
+	# Vzdálenost mezi dvěma tvory ve stopách (sousedící = 5 ft).
+	return TacticalGrid.rect_gap(Creature.pos(a), Creature.size_cells(a), Creature.pos(b), Creature.size_cells(b)) * 5
+
+
+func gap_ft_at(a: Dictionary, a_pos: Vector2i, b: Dictionary) -> int:
+	return TacticalGrid.rect_gap(a_pos, Creature.size_cells(a), Creature.pos(b), Creature.size_cells(b)) * 5
+
+
+func nearest_cells(a: Dictionary, b: Dictionary) -> Array:
+	# Dvojice buněk (útočník, cíl) s nejmenší vzdáleností – pro výhled/krytí u velkých tvorů.
+	var best: Array = [Creature.pos(a), Creature.pos(b)]
+	var bd := 1 << 30
+	for ca in Creature.footprint(a):
+		for cb in Creature.footprint(b):
+			var d := TacticalGrid.dist_cells(ca, cb)
+			if d < bd:
+				bd = d
+				best = [ca, cb]
+	return best
+
+
+func has_los_between(a: Dictionary, b: Dictionary) -> bool:
+	for ca in Creature.footprint(a):
+		for cb in Creature.footprint(b):
+			if grid().has_los(ca, cb):
+				return true
+	return false
+
+
+func can_see(viewer: Dictionary, target: Dictionary) -> bool:
+	# Zjednodušení v1: žádné světlo/tma; vidí, když není oslepený, cíl není neviditelný a je výhled.
+	if viewer.is_empty() or target.is_empty():
+		return false
+	if Conditions.has(viewer, "blinded"):
+		return false
+	if Conditions.has(target, "invisible") and not Creature.has_feature(viewer, "truesight"):
+		return false
+	return has_los_between(viewer, target)
+
+
+func cover_between(attacker: Dictionary, target: Dictionary) -> int:
+	var cells := nearest_cells(attacker, target)
+	var others := creature_cells([attacker["id"], target["id"]])
+	var blockers := {}
+	for k in others:
+		blockers[k] = true
+	return grid().cover(cells[0], cells[1], blockers)
+
+
+func enemies_of(c: Dictionary) -> Array:
+	var out: Array = []
+	for o in creatures():
+		if Creature.is_hostile(c, o) and not Creature.is_dead(o):
+			out.append(o)
+	return out
+
+
+func allies_of(c: Dictionary) -> Array:
+	var out: Array = []
+	for o in creatures():
+		if Creature.is_ally(c, o) and not Creature.is_dead(o):
+			out.append(o)
+	return out
+
+
+func setting(key: String, default_value = null):
+	return data.get("settings", {}).get(key, default_value)
+
+
+func is_physical(user_id: String) -> bool:
+	return bool(data.get("physical", {}).get(user_id, false))
+
+
+func oa_pref(user_id: String) -> String:
+	return str(data.get("oa_pref", {}).get(user_id, "ask"))

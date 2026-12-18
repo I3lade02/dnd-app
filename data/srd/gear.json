@@ -1,0 +1,23 @@
+[
+  {"id": "dungeoneers_pack", "name": "Dungeoneer's Pack"},
+  {"id": "burglars_pack", "name": "Burglar's Pack"},
+  {"id": "priests_pack", "name": "Priest's Pack"},
+  {"id": "scholars_pack", "name": "Scholar's Pack"},
+  {"id": "holy_symbol", "name": "Holy Symbol"},
+  {"id": "spellbook", "name": "Spellbook"},
+  {"id": "thieves_tools", "name": "Thieves' Tools"},
+  {"id": "arrows", "name": "Arrows"},
+  {"id": "quiver", "name": "Quiver"},
+  {"id": "robe", "name": "Robe"},
+  {"id": "calligraphers_supplies", "name": "Calligrapher's Supplies"},
+  {"id": "book", "name": "Book"},
+  {"id": "parchment", "name": "Parchment"},
+  {"id": "crowbar", "name": "Crowbar"},
+  {"id": "pouch", "name": "Pouch"},
+  {"id": "travelers_clothes", "name": "Traveler's Clothes"},
+  {"id": "healers_kit", "name": "Healer's Kit"},
+  {"id": "gaming_set", "name": "Gaming Set"},
+  {"id": "potion_of_healing", "name": "Potion of Healing", "desc": "Vyléčí 2d4+2 HP."},
+  {"id": "torch", "name": "Torch"},
+  {"id": "rope", "name": "Rope"}
+]

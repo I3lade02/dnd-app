@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Ikona: jednoduchá d20 kreslená ručně (vlastní placeholder). -->
+  <rect width="128" height="128" rx="20" fill="#1b1d23"/>
+  <polygon points="64,10 112,38 112,90 64,118 16,90 16,38" fill="#2c3240" stroke="#d9a441" stroke-width="5"/>
+  <polygon points="64,30 96,84 32,84" fill="none" stroke="#d9a441" stroke-width="4"/>
+  <text x="64" y="74" font-family="sans-serif" font-size="26" font-weight="bold" fill="#f3e6c4" text-anchor="middle">20</text>
+</svg>

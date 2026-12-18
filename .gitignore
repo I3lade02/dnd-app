@@ -1,0 +1,19 @@
+# Godot
+.godot/
+export_credentials.cfg
+
+# Build výstupy a lokální data
+build/
+data-local/
+server_data/
+*.tmp
+
+# Tajemství nikdy do gitu
+.env
+*.pem
+*.key
+tokens.json
+users.json
+
+# macOS
+.DS_Store

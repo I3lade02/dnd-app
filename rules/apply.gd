@@ -1,0 +1,217 @@
+# apply.gd – JEDINÉ místo, kde se mění stav souboje. Každá událost nese absolutní hodnoty
+# (hp_after, after…), takže přehrání logu (replay) je deterministické a nic se nepřepočítává.
+class_name EventApplier
+extends RefCounted
+
+
+static func apply(state: CombatState, ev: Dictionary) -> void:
+	var t: String = ev.get("type", "")
+	var d: Dictionary = ev.get("data", {})
+	var cs: Dictionary = state.data.get("creatures", {})
+	var c: Dictionary = cs.get(str(d.get("creature_id", d.get("target_id", ""))), {})
+	match t:
+		EventTypes.COMBAT_STARTED:
+			var nd := CombatState.empty()
+			nd["id"] = d.get("combat_id", "combat")
+			nd["active"] = true
+			nd["creatures"] = d.get("creatures", {}).duplicate(true)
+			nd["grid"] = d.get("grid", nd["grid"]).duplicate(true)
+			nd["map_id"] = d.get("map_id", "")
+			nd["encounter_id"] = d.get("encounter_id", "")
+			var st: Dictionary = nd["settings"]
+			st.merge(d.get("settings", {}), true)
+			nd["physical"] = d.get("physical", {}).duplicate(true)
+			nd["oa_pref"] = d.get("oa_pref", {}).duplicate(true)
+			state.data = nd
+			state.invalidate_grid()
+		EventTypes.COMBAT_ENDED:
+			state.data["active"] = false
+			state.data["turn_index"] = -1
+		EventTypes.COMBATANT_ADDED:
+			var cr: Dictionary = d.get("creature", {}).duplicate(true)
+			cs[cr["id"]] = cr
+			if d.has("order"):
+				state.data["order"] = d["order"].duplicate()
+		EventTypes.COMBATANT_REMOVED:
+			var rid: String = d.get("creature_id", "")
+			var cur_id := state.current_id()
+			cs.erase(rid)
+			var order: Array = state.data.get("order", [])
+			order.erase(rid)
+			state.data.get("initiative", {}).erase(rid)
+			if cur_id != "" and cur_id != rid:
+				state.data["turn_index"] = order.find(cur_id)
+			elif int(state.data.get("turn_index", -1)) >= order.size():
+				state.data["turn_index"] = 0 if order.size() > 0 else -1
+		EventTypes.INITIATIVE_SET:
+			state.data["initiative"][d["creature_id"]] = {"total": d.get("total", 0), "dex": d.get("dex", 10),
+				"tiebreak": d.get("tiebreak", 0)}
+		EventTypes.INITIATIVE_REORDERED:
+			var cur_id2 := state.current_id()
+			state.data["order"] = d.get("order", []).duplicate()
+			if cur_id2 != "":
+				state.data["turn_index"] = state.data["order"].find(cur_id2)
+		EventTypes.ROUND_STARTED:
+			state.data["round"] = int(d.get("round", 1))
+		EventTypes.TURN_STARTED:
+			state.data["turn_index"] = int(d.get("turn_index", 0))
+			state.data["turn_id"] = int(d.get("turn_id", 0))
+			if not c.is_empty():
+				c["turns_taken"] = int(d.get("turns_taken", int(c.get("turns_taken", 0)) + 1))
+				c["turn"] = {"action": 1, "bonus": 1, "reaction": 1, "object": 1,
+					"move_left": int(d.get("move", 30)), "move_total": int(d.get("move", 30)),
+					"attacks_left": 0, "moved": false, "ready_window": false}
+		EventTypes.TURN_ENDED:
+			if not c.is_empty():
+				c["turn"]["ready_window"] = false
+		EventTypes.MOVED:
+			var path: Array = d.get("path", [])
+			if path.size() > 0:
+				c["pos"] = path[path.size() - 1].duplicate()
+			if d.has("move_left"):
+				c["turn"]["move_left"] = int(d["move_left"])
+			c["turn"]["moved"] = true
+		EventTypes.FORCED_MOVEMENT:
+			c["pos"] = d.get("to", c.get("pos", [0, 0])).duplicate()
+		EventTypes.DAMAGE_APPLIED:
+			c["hp"] = int(d.get("hp_after", c.get("hp", 0)))
+			c["temp_hp"] = int(d.get("temp_after", c.get("temp_hp", 0)))
+		EventTypes.HEALED:
+			c["hp"] = int(d.get("hp_after", c.get("hp", 0)))
+		EventTypes.TEMP_HP_SET:
+			c["temp_hp"] = int(d.get("temp", 0))
+		EventTypes.DROPPED_TO_ZERO:
+			c["hp"] = 0
+			c["death"] = {"s": 0, "f": int(d.get("failures", 0)), "stable": false, "dead": false}
+		EventTypes.DEATH_SAVE_RECORDED:
+			c["death"]["s"] = int(d.get("successes", 0))
+			c["death"]["f"] = int(d.get("failures", 0))
+		EventTypes.STABILIZED:
+			c["death"] = {"s": 0, "f": 0, "stable": true, "dead": false}
+		EventTypes.DIED:
+			c["hp"] = 0
+			c["death"] = {"s": 0, "f": 3, "stable": false, "dead": true}
+			c["concentration"] = {}
+		EventTypes.REVIVED:
+			c["death"] = {"s": 0, "f": 0, "stable": false, "dead": false}
+			if d.has("hp_after"):
+				c["hp"] = int(d["hp_after"])
+		EventTypes.CONDITION_ADDED:
+			var cond: String = d.get("condition", "")
+			var conds: Array = c.get("conditions", [])
+			for i in range(conds.size() - 1, -1, -1):
+				if conds[i].get("id", "") == cond:
+					conds.remove_at(i)
+			var entry := {"id": cond, "source": d.get("source_id", ""), "ends": d.get("ends", {})}
+			if cond == "exhaustion":
+				entry["level"] = int(d.get("level", 1))
+			if d.has("tag"):
+				entry["tag"] = d["tag"]
+			conds.append(entry)
+			c["conditions"] = conds
+		EventTypes.CONDITION_REMOVED:
+			var cond2: String = d.get("condition", "")
+			var conds2: Array = c.get("conditions", [])
+			for i in range(conds2.size() - 1, -1, -1):
+				if conds2[i].get("id", "") == cond2:
+					conds2.remove_at(i)
+		EventTypes.EFFECT_ADDED:
+			var eff: Dictionary = d.get("effect", {}).duplicate(true)
+			c["effects"].append(eff)
+			state.data["next_eid"] = maxi(int(state.data.get("next_eid", 1)), int(eff.get("eid", 0)) + 1)
+		EventTypes.EFFECT_REMOVED:
+			var effs: Array = c.get("effects", [])
+			for i in range(effs.size() - 1, -1, -1):
+				if int(effs[i].get("eid", -1)) == int(d.get("eid", -2)):
+					effs.remove_at(i)
+		EventTypes.CONCENTRATION_STARTED:
+			c["concentration"] = {"spell_id": d.get("spell_id", ""), "name": d.get("name", "")}
+		EventTypes.CONCENTRATION_ENDED:
+			c["concentration"] = {}
+		EventTypes.RESOURCE_SPENT, EventTypes.RESOURCE_RESTORED:
+			_set_resource(c, str(d.get("resource", "")), d.get("after", 0))
+		EventTypes.TURN_FLAG_SET:
+			var f: Dictionary = c.get("flags", {})
+			if int(f.get("turn_id", -1)) != int(d.get("turn_id", 0)):
+				f = {"turn_id": int(d.get("turn_id", 0))}
+			f[d.get("key", "")] = d.get("value", true)
+			c["flags"] = f
+		EventTypes.DM_OVERRIDE:
+			_apply_override(state, c, d)
+		EventTypes.HIDDEN_CHANGED:
+			c["hidden"] = bool(d.get("hidden", false))
+		EventTypes.DOOR_CHANGED:
+			var doors: Dictionary = state.data["grid"].get("doors", {})
+			if doors.has(d.get("door_id", "")):
+				doors[d["door_id"]]["open"] = bool(d.get("open", false))
+				if d.has("locked"):
+					doors[d["door_id"]]["locked"] = bool(d["locked"])
+			state.invalidate_grid()
+		EventTypes.SETTING_CHANGED:
+			state.data["settings"][d.get("key", "")] = d.get("value")
+		EventTypes.DICE_MODE_SET:
+			if d.has("physical"):
+				state.data["physical"][d.get("user_id", "")] = bool(d["physical"])
+			if d.has("oa_pref"):
+				state.data["oa_pref"][d.get("user_id", "")] = str(d["oa_pref"])
+		_:
+			pass  # roll, attack_resolved, save_resolved, reaction_* … – jen záznam, stav nemění
+
+
+static func _set_resource(c: Dictionary, res: String, after) -> void:
+	# Cesty zdrojů: "action", "bonus", "reaction", "object", "attacks_left", "move_left" (v turn),
+	# "slot:1" (sloty kouzel), "res:second_wind" (zdroje), "free:bless" (zdarma seslání), "inspiration", "stealth".
+	if c.is_empty():
+		return
+	if res.begins_with("slot:"):
+		var lvl := res.substr(5)
+		if c["slots"].has(lvl):
+			c["slots"][lvl]["current"] = int(after)
+	elif res.begins_with("res:"):
+		var k := res.substr(4)
+		if c["resources"].has(k):
+			c["resources"][k]["current"] = int(after)
+	elif res.begins_with("free:"):
+		var k2 := res.substr(5)
+		if c["free_casts"].has(k2):
+			c["free_casts"][k2]["current"] = int(after)
+	elif res == "inspiration":
+		c["inspiration"] = bool(after)
+	elif res == "stealth":
+		c["stealth"] = int(after)
+	elif res == "ready_window":
+		c["turn"]["ready_window"] = bool(after)
+	else:
+		if not c.has("turn") or typeof(c["turn"]) != TYPE_DICTIONARY:
+			c["turn"] = {}
+		c["turn"][res] = int(after)
+
+
+static func _apply_override(state: CombatState, c: Dictionary, d: Dictionary) -> void:
+	var what: String = d.get("what", "")
+	var after = d.get("after")
+	match what:
+		"hp":
+			c["hp"] = int(after)
+			if int(after) > 0:
+				c["death"] = {"s": 0, "f": 0, "stable": false, "dead": false}
+		"temp_hp":
+			c["temp_hp"] = int(after)
+		"pos":
+			c["pos"] = after.duplicate()
+		"side":
+			c["side"] = str(after)
+		"controller":
+			c["controller"] = str(after)
+		"dead":
+			c["death"]["dead"] = bool(after)
+		"death":
+			c["death"] = after.duplicate(true)
+		"ac":
+			c["ac"] = int(after)
+		"turn_index":
+			state.data["turn_index"] = int(after)
+		"field":
+			c[d.get("field", "")] = after
+		_:
+			pass

@@ -1,0 +1,191 @@
+# content_db.gd – obsah hry z JSON (SRD 5.2.1 v data/srd/ + homebrew kampaně), vyhledávání podle id
+# a převod statblocku monstra na runtime tvora.
+class_name ContentDB
+extends RefCounted
+
+const SRD_DIR := "res://data/srd/"
+const KINDS := ["classes", "species", "backgrounds", "feats", "weapons", "armor", "spells", "monsters", "conditions", "skills", "gear"]
+
+var tables: Dictionary = {}  # kind -> {id: def}
+
+static var _default: ContentDB = null
+
+
+static func load_default() -> ContentDB:
+	# Sdílená instance SRD obsahu (načte se jednou).
+	if _default == null:
+		_default = ContentDB.new()
+		_default.load_dir(SRD_DIR)
+	return _default
+
+
+static func fresh_with_homebrew(homebrew: Dictionary) -> ContentDB:
+	var db := ContentDB.new()
+	var base := load_default()
+	for k in base.tables:
+		db.tables[k] = base.tables[k].duplicate()
+	db.merge(homebrew)
+	return db
+
+
+func load_dir(dir: String) -> void:
+	for kind in KINDS:
+		var arr = JsonUtil.load_file(dir + kind + ".json", [])
+		var t := {}
+		if arr is Array:
+			for item in arr:
+				if item is Dictionary and item.has("id"):
+					t[item["id"]] = item
+		tables[kind] = t
+
+
+func merge(homebrew: Dictionary) -> void:
+	# homebrew: {kind: [defs]} – přepíše/doplní SRD.
+	for kind in homebrew:
+		if not tables.has(kind):
+			tables[kind] = {}
+		var items = homebrew[kind]
+		if items is Array:
+			for item in items:
+				if item is Dictionary and item.has("id"):
+					var it: Dictionary = item.duplicate(true)
+					it["homebrew"] = true
+					tables[kind][it["id"]] = it
+		elif items is Dictionary:
+			for id in items:
+				var it2: Dictionary = items[id].duplicate(true)
+				it2["id"] = id
+				it2["homebrew"] = true
+				tables[kind][id] = it2
+
+
+func get_def(kind: String, id: String) -> Dictionary:
+	return tables.get(kind, {}).get(id, {})
+
+
+func all(kind: String) -> Array:
+	var arr: Array = tables.get(kind, {}).values()
+	arr.sort_custom(func(a, b): return str(a.get("name", a.get("id", ""))) < str(b.get("name", b.get("id", ""))))
+	return arr
+
+
+func spell(id: String) -> Dictionary:
+	return get_def("spells", id)
+
+
+func weapon(id: String) -> Dictionary:
+	return get_def("weapons", id)
+
+
+func armor(id: String) -> Dictionary:
+	return get_def("armor", id)
+
+
+func monster(id: String) -> Dictionary:
+	return get_def("monsters", id)
+
+
+func klass(id: String) -> Dictionary:
+	return get_def("classes", id)
+
+
+func species_def(id: String) -> Dictionary:
+	return get_def("species", id)
+
+
+func background(id: String) -> Dictionary:
+	return get_def("backgrounds", id)
+
+
+func feat(id: String) -> Dictionary:
+	return get_def("feats", id)
+
+
+func item_name(id: String) -> String:
+	for kind in ["weapons", "armor", "gear"]:
+		var d := get_def(kind, id)
+		if not d.is_empty():
+			return str(d.get("name", id))
+	return id.capitalize()
+
+
+func spells_for_class(class_list: String, level: int) -> Array:
+	var out: Array = []
+	for s in all("spells"):
+		if s.get("classes", []).has(class_list) and int(s.get("level", 0)) == level:
+			out.append(s)
+	return out
+
+
+# --- Monstrum → tvor -------------------------------------------------------------
+
+static func split_damage(expr: String) -> Dictionary:
+	# "1d6+2" -> {dice: "1d6", bonus: 2}
+	var p := Dice.parse(expr)
+	var dice_parts: Array = []
+	for t in p["terms"]:
+		dice_parts.append(("-" if int(t["sign"]) < 0 else "") + "%dd%d" % [int(t["count"]), int(t["sides"])])
+	return {"dice": "+".join(dice_parts).replace("+-", "-"), "bonus": int(p["mod"])}
+
+
+func monster_to_creature(mid: String, cid: String, display_name: String = "", use_avg_hp: bool = true, dice: Dice = null) -> Dictionary:
+	var m := monster(mid)
+	if m.is_empty():
+		return {}
+	var c := Creature.blank(cid, display_name if display_name != "" else str(m.get("name", mid)))
+	c["kind"] = "monster"
+	c["side"] = "enemy"
+	c["controller"] = "dm"
+	c["monster_id"] = mid
+	c["size"] = str(m.get("size", "medium"))
+	var hp := int(m.get("hp", {}).get("avg", 1))
+	if not use_avg_hp and dice != null and str(m.get("hp", {}).get("dice", "")) != "":
+		hp = maxi(1, dice.roll_expr(str(m["hp"]["dice"]))["total"])
+	c["hp"] = hp
+	c["hp_max"] = hp
+	c["ac"] = int(m.get("ac", 10))
+	c["abilities"] = m.get("abilities", c["abilities"]).duplicate()
+	c["pb"] = int(m.get("pb", Ability.pb_for_cr(str(m.get("cr", "0")))))
+	c["cr"] = str(m.get("cr", "0"))
+	c["xp"] = int(m.get("xp", Ability.xp_for_cr(m.get("cr", "0"))))
+	c["speed"] = int(m.get("speed", {}).get("walk", 30))
+	c["initiative_bonus"] = int(m.get("initiative", Creature.amod(c, "dex")))
+	var sb := {}
+	for ab in Ability.ABILITIES:
+		sb[ab] = Creature.amod(c, ab)
+	for ab in m.get("saves", {}):
+		sb[ab] = int(m["saves"][ab])
+	c["save_bonus"] = sb
+	var sk := {}
+	for skill in Ability.SKILLS:
+		sk[skill] = Creature.amod(c, Ability.SKILLS[skill])
+	for skill in m.get("skills", {}):
+		sk[skill] = int(m["skills"][skill])
+	c["skill_bonus"] = sk
+	c["resist"] = m.get("resistances", []).duplicate()
+	c["vuln"] = m.get("vulnerabilities", []).duplicate()
+	c["immune"] = m.get("immunities", []).duplicate()
+	c["cond_immune"] = m.get("condition_immunities", []).duplicate()
+	c["features"] = m.get("features", []).duplicate()
+	var attacks: Array = []
+	for a in m.get("actions", []):
+		var kind: String = str(a.get("kind", ""))
+		if not kind.ends_with("weapon") and not kind.ends_with("spell"):
+			continue
+		var parts: Array = []
+		for d in a.get("damage", []):
+			var sd := split_damage(str(d.get("dice", "")))
+			parts.append({"dice": sd["dice"], "bonus": sd["bonus"], "type": d.get("type", "bludgeoning")})
+		var atk := {"id": a.get("id", ""), "name": a.get("name", ""), "kind": "melee" if kind.begins_with("melee") else "ranged",
+			"to_hit": int(a.get("to_hit", 0)), "reach": int(a.get("reach_ft", 5)), "range": a.get("range", [int(a.get("reach_ft", 5)), int(a.get("reach_ft", 5))]),
+			"damage": parts, "properties": a.get("properties", []).duplicate(), "mastery": "", "weapon_id": "",
+			"source": "natural", "bonus_if_advantage": a.get("bonus_if_advantage", []).duplicate(true),
+			"on_hit": a.get("on_hit", []).duplicate(true), "ability_mod": 0}
+		attacks.append(atk)
+	c["attacks"] = attacks
+	c["bonus_actions"] = m.get("bonus_actions", []).duplicate(true)
+	var tt: Array = []
+	for t in m.get("traits", []):
+		tt.append(t)
+	c["traits_text"] = tt
+	return c

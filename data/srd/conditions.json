@@ -1,0 +1,17 @@
+[
+  {"id": "blinded", "name": "Blinded", "desc": "Nevidí; automaticky neuspěje v ověřeních vyžadujících zrak. Útoky proti němu mají výhodu, jeho útoky nevýhodu."},
+  {"id": "charmed", "name": "Charmed", "desc": "Nemůže útočit na okouzlujícího ani na něj mířit škodlivými efekty; okouzlující má výhodu na sociální ověření."},
+  {"id": "deafened", "name": "Deafened", "desc": "Neslyší; automaticky neuspěje v ověřeních vyžadujících sluch."},
+  {"id": "exhaustion", "name": "Exhaustion", "desc": "Úrovně 1–6: D20 Testy −2 × úroveň, rychlost −5 stop × úroveň; úroveň 6 = smrt. Dlouhý odpočinek −1 úroveň."},
+  {"id": "frightened", "name": "Frightened", "desc": "Nevýhoda na ověření a útoky, dokud vidí zdroj strachu; nesmí se k němu dobrovolně přiblížit."},
+  {"id": "grappled", "name": "Grappled", "desc": "Rychlost 0; nevýhoda na útoky proti komukoli jinému než držiteli."},
+  {"id": "incapacitated", "name": "Incapacitated", "desc": "Žádné akce, bonusové akce ani reakce; ruší koncentraci; nemůže mluvit; nevýhoda na iniciativu."},
+  {"id": "invisible", "name": "Invisible", "desc": "Výhoda na iniciativu; útoky proti němu nevýhoda, jeho útoky výhoda (pokud ho protivník nevidí jinak)."},
+  {"id": "paralyzed", "name": "Paralyzed", "desc": "Incapacitated, rychlost 0, auto neúspěch záchran Str/Dex, útoky proti výhoda, zásah z 5 stop je kritický."},
+  {"id": "petrified", "name": "Petrified", "desc": "Incapacitated, rychlost 0, útoky proti výhoda, auto neúspěch Str/Dex, rezistence na vše, imunita vůči Poisoned."},
+  {"id": "poisoned", "name": "Poisoned", "desc": "Nevýhoda na hody útoku a ověření vlastností."},
+  {"id": "prone", "name": "Prone", "desc": "Pohyb jen plazením nebo vstát (polovina rychlosti); jeho útoky nevýhoda; útoky proti němu výhoda z 5 stop, jinak nevýhoda."},
+  {"id": "restrained", "name": "Restrained", "desc": "Rychlost 0; útoky proti výhoda; jeho útoky nevýhoda; nevýhoda na záchrany Dex."},
+  {"id": "stunned", "name": "Stunned", "desc": "Incapacitated; auto neúspěch záchran Str/Dex; útoky proti výhoda."},
+  {"id": "unconscious", "name": "Unconscious", "desc": "Incapacitated a Prone, upustí, co drží; rychlost 0; auto neúspěch Str/Dex; útoky proti výhoda; zásah z 5 stop je kritický."}
+]

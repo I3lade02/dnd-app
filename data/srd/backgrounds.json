@@ -1,0 +1,14 @@
+[
+  {"id": "acolyte", "name": "Acolyte", "abilities": ["int", "wis", "cha"], "feat": "magic_initiate_cleric",
+   "skills": ["insight", "religion"], "tool": "Calligrapher's Supplies",
+   "equipment_a": [{"item": "calligraphers_supplies"}, {"item": "book"}, {"item": "holy_symbol"}, {"item": "parchment", "qty": 10}, {"item": "robe"}], "gold_a": 8},
+  {"id": "criminal", "name": "Criminal", "abilities": ["dex", "con", "int"], "feat": "alert",
+   "skills": ["sleight_of_hand", "stealth"], "tool": "Thieves' Tools",
+   "equipment_a": [{"item": "dagger", "qty": 2}, {"item": "thieves_tools"}, {"item": "crowbar"}, {"item": "pouch", "qty": 2}, {"item": "travelers_clothes"}], "gold_a": 16},
+  {"id": "sage", "name": "Sage", "abilities": ["con", "int", "wis"], "feat": "magic_initiate_wizard",
+   "skills": ["arcana", "history"], "tool": "Calligrapher's Supplies",
+   "equipment_a": [{"item": "quarterstaff"}, {"item": "calligraphers_supplies"}, {"item": "book"}, {"item": "parchment", "qty": 8}, {"item": "robe"}], "gold_a": 8},
+  {"id": "soldier", "name": "Soldier", "abilities": ["str", "dex", "con"], "feat": "savage_attacker",
+   "skills": ["athletics", "intimidation"], "tool": "Gaming Set",
+   "equipment_a": [{"item": "spear"}, {"item": "shortbow"}, {"item": "arrows", "qty": 20}, {"item": "gaming_set"}, {"item": "healers_kit"}, {"item": "quiver"}, {"item": "travelers_clothes"}], "gold_a": 14}
+]

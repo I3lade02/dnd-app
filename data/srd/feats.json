@@ -1,0 +1,22 @@
+[
+  {"id": "alert", "name": "Alert", "category": "origin", "features": ["alert"],
+   "desc": "Initiative Proficiency: k iniciativě přičti PB. Initiative Swap: po hodu iniciativy si ji můžeš prohodit se spojencem."},
+  {"id": "magic_initiate_cleric", "name": "Magic Initiate (Cleric)", "category": "origin", "features": ["magic_initiate"],
+   "magic_initiate": {"list": "cleric", "cantrips": 2, "level1": 1, "ability": "wis"},
+   "desc": "2 cantripy a 1 kouzlo 1. kruhu ze seznamu Cleric; kouzlo 1. kruhu jednou zdarma za dlouhý odpočinek."},
+  {"id": "magic_initiate_wizard", "name": "Magic Initiate (Wizard)", "category": "origin", "features": ["magic_initiate"],
+   "magic_initiate": {"list": "wizard", "cantrips": 2, "level1": 1, "ability": "int"},
+   "desc": "2 cantripy a 1 kouzlo 1. kruhu ze seznamu Wizard; kouzlo 1. kruhu jednou zdarma za dlouhý odpočinek."},
+  {"id": "savage_attacker", "name": "Savage Attacker", "category": "origin", "features": ["savage_attacker"],
+   "desc": "Jednou za tah při zásahu zbraní hoď kostky zranění zbraně dvakrát a použij lepší výsledek."},
+  {"id": "skilled", "name": "Skilled", "category": "origin", "features": ["skilled"], "skills": 3,
+   "desc": "Zdatnost ve 3 dovednostech dle volby."},
+  {"id": "fighting_style_archery", "name": "Archery", "category": "fighting_style", "features": ["fighting_style_archery"],
+   "desc": "+2 k hodům útoku zbraněmi na dálku."},
+  {"id": "fighting_style_defense", "name": "Defense", "category": "fighting_style", "features": ["fighting_style_defense"],
+   "desc": "+1 AC, když máš lehkou, střední nebo těžkou zbroj."},
+  {"id": "fighting_style_great_weapon", "name": "Great Weapon Fighting", "category": "fighting_style", "features": ["fighting_style_great_weapon"],
+   "desc": "Při zranění zbraní na blízko držené obouruč (Two-Handed/Versatile) ber 1 nebo 2 na kostce jako 3."},
+  {"id": "fighting_style_two_weapon", "name": "Two-Weapon Fighting", "category": "fighting_style", "features": ["fighting_style_two_weapon"],
+   "desc": "K extra útoku lehkou zbraní přičti modifikátor vlastnosti ke zranění."}
+]
