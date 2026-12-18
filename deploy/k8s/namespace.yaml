@@ -1,0 +1,5 @@
+# Namespace pro Tabletop (kompatibilní s 5e).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dnd

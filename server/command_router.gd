@@ -62,6 +62,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_answer(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.PREFS_SET:
 			_prefs(conn_id, camp, uid, p, rid)
+		Protocol.ROLL_REQUEST_ANSWER:
+			_roll_request_answer(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAT_SEND:
 			var text := str(p.get("text", "")).strip_edges().left(500)
 			if text == "":
@@ -158,6 +160,57 @@ func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 	_set_pending(camp, r["pending"])
 	_commit(camp, evs)
 	_ok(conn_id, rid)
+
+
+func _roll_request_answer(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	var req: Dictionary = camp.state.get("roll_requests", {}).get(str(p.get("req_id", "")), {})
+	if req.is_empty():
+		_err(conn_id, "no_request", "Žádost o hod už neplatí.", rid)
+		return
+	if str(req.get("user_id", "")) != uid and not is_dm:
+		_err(conn_id, "not_yours", "Tahle žádost není pro tebe.", rid)
+		return
+	var phys := -1
+	if p.has("result") and p["result"] != null:
+		phys = clampi(int(p["result"]), 1, 20)
+	_commit(camp, [roll_request_result(camp, req, phys, camp.next_group())])
+	_ok(conn_id, rid)
+
+
+func roll_request_result(camp: Campaign, req: Dictionary, physical: int, g: String) -> Dictionary:
+	# Vyhodnotí žádost o hod: d20 (+ výhoda/nevýhoda) + bonus postavy (v souboji z tvora, jinak z karty).
+	var ch: Dictionary = camp.state["characters"].get(str(req.get("char_id", "")), {})
+	var bonus := 0
+	var kind := str(req.get("kind", "skill"))
+	var key := str(req.get("key", ""))
+	var cr := camp.combat.creature("pc_" + str(req.get("char_id", ""))) if camp.combat.is_active() else {}
+	if not cr.is_empty():
+		match kind:
+			"skill": bonus = int(cr.get("skill_bonus", {}).get(key, 0))
+			"save": bonus = int(cr.get("save_bonus", {}).get(key, 0))
+			_: bonus = Creature.amod(cr, key)
+	elif not ch.is_empty():
+		var d := CharacterBuilder.derive(ch, camp.engine.content)
+		match kind:
+			"skill": bonus = int(d["skills"].get(key, 0))
+			"save": bonus = int(d["saves"].get(key, 0))
+			_: bonus = int(d["mods"].get(key, 0))
+	var results: Array = []
+	if physical > 0:
+		results = [physical]
+	else:
+		results = [camp.dice.roll_die(20)]
+		if str(req.get("adv", "none")) != "none":
+			results.append(camp.dice.roll_die(20))
+	var kept := int(results[0])
+	if results.size() > 1:
+		kept = maxi(int(results[0]), int(results[1])) if str(req.get("adv", "")) == "adv" else mini(int(results[0]), int(results[1]))
+	var total := kept + bonus
+	var owner := str(req.get("user_id", ""))
+	return camp.emit(Campaign.ROLL_REQUEST_RESULT, {"req_id": req["id"], "char_id": req.get("char_id", ""), "char_name": req.get("char_name", ""),
+		"kind": kind, "key": key, "label": req.get("label", ""), "results": results, "kept": kept, "bonus": bonus, "total": total,
+		"dc": int(req.get("dc", 10)), "success": total >= int(req.get("dc", 10)), "physical": physical > 0},
+		("dm+player:" + owner) if owner != "" else "dm", g)
 
 
 func _set_pending(camp: Campaign, pending) -> void:
@@ -458,6 +511,23 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				_err(conn_id, "bad_encounter", "Encounter musí mít id.", rid)
 				return
 			evs.append(camp.emit(Campaign.ENCOUNTER_SAVED, {"encounter": en}, "dm", g))
+		"request_roll":
+			var rch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+			var rkind := str(p.get("kind", "skill"))
+			var rkey := str(p.get("key", ""))
+			if rch.is_empty() or not ["skill", "save", "ability"].has(rkind) or (rkind == "skill" and not Ability.SKILLS.has(rkey)) \
+					or (rkind != "skill" and not Ability.ABILITIES.has(rkey)):
+				_err(conn_id, "bad_request", "Vyber postavu a dovednost / záchranu.", rid)
+				return
+			var owner := str(rch.get("owner_user_id", ""))
+			var req := {"id": "rr_%d" % (camp.seq + 1), "char_id": rch["id"], "char_name": rch.get("name", ""),
+				"user_id": owner, "kind": rkind, "key": rkey, "dc": clampi(int(p.get("dc", 10)), 1, 40),
+				"label": str(p.get("label", "")).left(80), "adv": str(p.get("adv", "none"))}
+			evs.append(camp.emit(Campaign.ROLL_REQUESTED, {"req": req}, ("dm+player:" + owner) if owner != "" else "dm", g))
+			if owner == "":
+				# Volná postava (ovládá DM) – hodí se hned digitálně.
+				_commit(camp, evs)
+				evs = [roll_request_result(camp, req, -1, g)]
 		"save_wiki":
 			var wo: Dictionary = p.get("obj", {})
 			if str(wo.get("id", "")) == "":

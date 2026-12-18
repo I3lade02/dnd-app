@@ -2,10 +2,10 @@
 
 **Rychlý start:**
 1. Nainstaluj Godot 4.7.2 (stačí rozbalit do `~/Downloads` nebo `/Applications`).
-2. `scripts/run_local.sh` – spustí server (`--dev`) a tři okna: DM, hrac1, hrac2.
-3. DM otevře kampaň „Demo kampaň“, hráči si vyberou předpřipravenou postavu.
-4. DM spustí encounter „Hlídka goblinů“ – hraje se.
-5. Prohlížeč: `scripts/export_web.sh && scripts/serve_web.sh` → http://localhost:8060
+2. `scripts/run_local.sh` – spustí server (`--dev`) a tři okna: DM, hrac1, hrac2 (všichni rovnou v „Demo kampani“).
+3. Hráči: záložka Postavy → „Vzít si“ (nebo „+ Vytvořit postavu“ – DM ji schválí).
+4. DM: záložka Souboje → „Hlídka goblinů“ → „Spustit souboj“ – hraje se.
+5. Prohlížeč: `scripts/export_web.sh`, `scripts/run_local.sh` a `scripts/serve_web.sh` → http://localhost:8060/?dev=hrac1
 
 ---
 
@@ -23,6 +23,9 @@ scripts/test.sh                  # všechny testy
 scripts/test.sh --no-integration # jen jednotkové
 ```
 
+UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui_bot.gd` (DM/hráč přes server),
+`tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
+
 ## Struktura
 
 - `rules/` – čisté jádro pravidel (bez UI a sítě), deterministické
@@ -33,3 +36,4 @@ scripts/test.sh --no-integration # jen jednotkové
 - `tests/` – testy (`test_*.gd`, `integration/`)
 - `scripts/` – spouštění, export, nasazení
 - `deploy/` – Dockerfile, nginx, k8s manifesty
+- `tools/` – kontrola skriptů, validátor obsahu, UI testy

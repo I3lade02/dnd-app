@@ -1,0 +1,12 @@
+# Trvalá data serveru (kampaně, účty, logy událostí) – /data v kontejneru „server“.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dnd-data
+  namespace: dnd
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

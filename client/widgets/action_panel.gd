@@ -178,7 +178,7 @@ func rebuild() -> void:
 			var nm := str(sp.get("name", sid))
 			var tag := "" if lvl == 0 else " (%d)" % slot
 			if str(sp.get("casting_time", "")) == "bonus":
-				tag += " ⚡"
+				tag += " (B)"
 			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false), _spell_tip(sp)))
 			if lvl > 0 and int(c.get("free_casts", {}).get(sid, {}).get("current", 0)) > 0:
 				var act3 := act2.duplicate()
@@ -234,7 +234,7 @@ func rebuild() -> void:
 
 
 func _dot(n: int) -> String:
-	return "●" if n > 0 else "○"
+	return "•" if n > 0 else "·"
 
 
 func _lowest_slot(c: Dictionary, lvl: int) -> int:

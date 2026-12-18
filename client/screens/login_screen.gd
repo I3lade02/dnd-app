@@ -66,6 +66,7 @@ func _ready() -> void:
 		drow.add_child(UITheme.button(u, func(): dev_login.emit(u)))
 	_dev_box.add_child(drow)
 	box.add_child(_dev_box)
+	box.add_child(UITheme.button("O aplikaci a licence", _show_credits))
 	if not OS.has_feature("web"):
 		box.add_child(HSeparator.new())
 		box.add_child(UITheme.button("Hrát lokálně bez serveru (hot-seat, demo)", func(): play_local.emit(),
@@ -85,3 +86,25 @@ func set_status(text: String, err: bool = false) -> void:
 func set_dev(dev: bool) -> void:
 	if _dev_box:
 		_dev_box.visible = dev
+
+
+const CREDITS := """Tabletop %s – herní stůl pro DM a hráče, kompatibilní s 5e (pravidla 2024).
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Aplikace není nijak spojena s vydavatelem SRD ani jím schválena. Grafika je kreslená kódem; žádné cizí obrázky, písma ani zvuky. Vytvořeno v enginu Godot (MIT licence, godotengine.org)."""
+
+
+func _show_credits() -> void:
+	var d := AcceptDialog.new()
+	d.title = "O aplikaci"
+	d.ok_button_text = "Zavřít"
+	var l := Label.new()
+	l.text = CREDITS % Protocol.APP_VERSION
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(560, 0)
+	d.add_child(l)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()

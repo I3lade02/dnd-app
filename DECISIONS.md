@@ -61,3 +61,49 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
 - **2026-12-18 – Kouzla nad rámec 6.7**: doplněny SRD cantripy Chill Touch, Poison Spray a utilitní cantripy
   (Light, Mending, Thaumaturgy, Resistance, Mage Hand, Message, Minor Illusion), aby šly vybrat při tvorbě postav
   (Magic Initiate, High Elf). Utilitní cantripy v souboji jen zapíší seslání do logu.
+
+## Server a síť (M4–M5)
+
+- **2026-12-18 – Správa relací je součástí `ServerCore`** (žádný samostatný session_manager). · Méně vrstev.
+- **2026-12-18 – Po každé změně server pošle `events` a hned `state.patch`** (jen `combat`, když jsou všechny
+  události souboje, jinak celý pohled). Klient formátuje log až po patchi (jména nově odhalených tvorů).
+- **2026-12-18 – Server po připojení pošle `hello {name, version, dev}`**, aby klient věděl, zda nabídnout
+  vývojové přihlášení. · Jen informační; `auth.dev` server stejně odmítne mimo `--dev`.
+- **2026-12-18 – Start souboje: skrytá monstra z encounteru zůstanou skrytá** (volba „Skrytá monstra začínají
+  skrytá“, výchozí zapnuto). Skrytý útočník/kouzelník se při akci automaticky odhalí.
+- **2026-12-18 – Krátký odpočinek utratí kostky životů automaticky** (dokud postava nemá plné HP nebo kostky).
+  · Rychlejší u stolu. · Změna: `CommandRouter.rest_result`.
+- **2026-12-18 – „Upravit hod“ (dm.edit_roll)** vrátí celou poslední akci a přehraje ji znovu se stejnými hody kromě
+  upraveného. Jen pro poslední skupinu.
+- **2026-12-18 – „Žádost o hod“ (dm.request_roll)**: žádost je v stavu kampaně (`roll_requests`, přežije reconnect),
+  hráč nevidí DC; výsledek (`roll_request_result`) vidí DM a daný hráč; DC a úspěch hráč uvidí jen při nastavení
+  kampaně „Zveřejňovat DC záchran“ (výchozí zapnuto). Volné (předpřipravené) postavy hodí server hned.
+
+## Klient (M3, M5, M6)
+
+- **2026-12-18 – Měřítko UI podle velikosti okna** (`project.godot`: stretch disabled, `content_scale_factor`
+  = min(šířka/1600, výška/900), omezeno 0,6–2,5). · Layout se přizpůsobí oknu, text zůstane čitelný i v menších
+  oknech. · Změna: `ClientMain._update_scale`.
+- **2026-12-18 – `run_local.sh` rozmístí okna: DM vlevo (polovina obrazovky), hrac1 a hrac2 vpravo nad sebou**
+  (`--tile=i/3`). · Tři úzké sloupce by byly nečitelné. · Změna: `ClientMain._apply_tile`.
+- **2026-12-18 – Symboly v UI jen ze znaků výchozího fontu Godotu** (•, ·, «, », †, ×, √…). Na webu nejsou systémové
+  záložní fonty, takže emoji a šipky (▶, ⚔, 🎲) by byly čtverečky. Fonty se nestahují (kap. 0).
+- **2026-12-18 – Vývojové přihlášení na webu: `?dev=dm`** (obdoba `--dev-user`), funguje jen proti serveru s `--dev`.
+- **2026-12-18 – Tvorba postavy: vybavení vždy balíček A** povolání + původu (spec: „ve v1 bez nakupování“).
+  Volba velikosti jen u druhů, které ji v SRD mají (Human).
+- **2026-12-18 – Předpřipravené postavy bez hráče ovládá DM;** DM je může zařadit do souboje (zaškrtnutím v záložce
+  Souboje). Hráč si postavu vezme tlačítkem „Vzít si“ (bez schvalování – už je schválená).
+- **2026-12-18 – Útok na spojence je povolený** (pravidla to dovolují), ale v UI jsou nepřátelé zvýrazněni červeně
+  a spojenci žlutě a nepřátelé jsou v seznamu cílů první.
+- **2026-12-18 – Token hráče během animace pohybu ukazuje animovanou pozici;** stav (pozice ze serveru) se použije
+  hned po doběhnutí animace. Animace lze zrychlit (2×) nebo vypnout.
+
+## Nasazení (M7)
+
+- **2026-12-18 – Server se exportuje s odděleným `.pck`** (`build/server/dnd_server.arm64` + `dnd_server.pck`)
+  podle kap. 13.3; export „Linux Server“ vyžaduje zapnutý alespoň jeden formát textur (ETC2/ASTC), i když server
+  nic nekreslí.
+- **2026-12-18 – Vývojová data `run_local.sh` jsou v `~/dnd-app-data-dev`**, odděleně od ostrých dat
+  `~/dnd-app-data` (`run_server.sh`). `run_local.sh --fresh` je smaže.
+- **2026-12-18 – Ingress pro Tailscale používá `defaultBackend`** (doporučený tvar pro Tailscale operator); Funnel
+  je zakomentovaný s varováním.

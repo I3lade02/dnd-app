@@ -109,7 +109,7 @@ func _play(e: Dictionary) -> void:
 		"temp_hp_set":
 			grid.float_text(str(d.get("target_id", "")), "+%d dočasné" % int(d.get("temp", 0)), Color(0.6, 0.8, 1.0))
 		"died":
-			grid.float_text(str(d.get("creature_id", "")), "☠", Color(0.9, 0.9, 0.9), true)
+			grid.float_text(str(d.get("creature_id", "")), "†", Color(0.9, 0.9, 0.9), true)
 			await _wait(0.3)
 		"dropped_to_zero":
 			grid.float_text(str(d.get("creature_id", "")), "Padá!", UISkin.DANGER, true)
@@ -118,7 +118,7 @@ func _play(e: Dictionary) -> void:
 			grid.float_text(str(d.get("target_id", "")), Conditions.label(str(d.get("condition", ""))), Color(1, 0.8, 0.4))
 			await _wait(0.15)
 		"spell_cast":
-			grid.float_text(str(d.get("caster_id", "")), "✦ " + str(d.get("name", "")), Color(0.8, 0.65, 1.0))
+			grid.float_text(str(d.get("caster_id", "")), "* " + str(d.get("name", "")), Color(0.8, 0.65, 1.0))
 			await _wait(0.3)
 		"turn_started":
 			banner.emit("Na tahu: %s" % EventFormat.name_of(cs, str(d.get("creature_id", ""))))
@@ -131,6 +131,16 @@ func _play(e: Dictionary) -> void:
 		"hidden_changed":
 			if not bool(d.get("hidden", false)):
 				grid.float_text(str(d.get("creature_id", "")), "!", UISkin.ACCENT, true)
+		Campaign.ROLL_REQUEST_RESULT:
+			if speed > 0.0:
+				var txt := "%s%d = %d" % ["+" if int(d.get("bonus", 0)) >= 0 else "", int(d.get("bonus", 0)), int(d.get("total", 0))]
+				if d.has("dc"):
+					txt += " vs DC %d" % int(d["dc"])
+				if d.has("success"):
+					txt += "  »  " + ("úspěch" if bool(d["success"]) else "neúspěch")
+				dice.show_roll("%s: %s" % [str(d.get("char_name", "")), RollRequest.label_of(str(d.get("kind", "")), str(d.get("key", "")))],
+					20, d.get("results", []), int(d.get("kept", 0)), txt, speed)
+				await get_tree().create_timer(dice.duration()).timeout
 		Campaign.HIDDEN_ROLL:
 			if speed > 0.0:
 				dice.show_roll("DM hází za plentou", 20, [], int(d.get("total", 0)) if d.has("total") else -1,
@@ -144,7 +154,7 @@ func _roll(e: Dictionary) -> void:
 	if bool(d.get("hidden", false)) and not d.has("total"):
 		var who := str(d.get("roller_id", ""))
 		if who != "" and grid.vis_pos.has(who):
-			grid.float_text(who, "🎲 ?", Color(0.8, 0.8, 0.8))
+			grid.float_text(who, "?", Color(0.8, 0.8, 0.8))
 		return
 	if kind in ["damage", "heal", "initiative", "other"] or speed <= 0.0:
 		return
@@ -166,15 +176,15 @@ func _roll(e: Dictionary) -> void:
 			var res_ev := _find_next("attack_resolved", str(e.get("group", "")))
 			if not res_ev.is_empty():
 				var rd: Dictionary = res_ev["data"]
-				text += "  →  " + ("KRITICKÝ ZÁSAH!" if bool(rd.get("crit", false)) else ("ZÁSAH" if bool(rd.get("hit", false)) else "VEDLE"))
+				text += "  »  " + ("KRITICKÝ ZÁSAH!" if bool(rd.get("crit", false)) else ("ZÁSAH" if bool(rd.get("hit", false)) else "VEDLE"))
 		"save", "check", "death_save":
 			var sv := _find_next("save_resolved" if kind == "save" else "check_resolved", str(e.get("group", "")))
 			if kind == "death_save":
-				text += "  →  " + ("úspěch" if total >= 10 else "neúspěch")
+				text += "  »  " + ("úspěch" if total >= 10 else "neúspěch")
 			elif not sv.is_empty() and sv["data"].get("success") != null:
 				if sv["data"].has("dc"):
 					text += " vs DC %d" % int(sv["data"]["dc"])
-				text += "  →  " + ("úspěch" if bool(sv["data"]["success"]) else "neúspěch")
+				text += "  »  " + ("úspěch" if bool(sv["data"]["success"]) else "neúspěch")
 	var adv := str(d.get("adv", "none"))
 	if adv == "adv":
 		title += " – výhoda"

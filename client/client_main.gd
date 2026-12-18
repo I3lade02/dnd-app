@@ -27,6 +27,7 @@ var prefs: Dictionary = {}
 var stay_in_lobby := false
 var _was_in_combat := false
 var _status_text := ""
+var _roll_panel: Control = null
 
 
 func _ready() -> void:
@@ -59,6 +60,13 @@ func _ready() -> void:
 	if args.has("tile") and not OS.has_feature("web"):
 		_apply_tile(str(args["tile"]))
 	_update_scale()
+	if OS.has_feature("web"):
+		# Web: ?dev=dm (jen vývojový server) a ?campaign=<id> jako ekvivalent --dev-user / --campaign
+		var q := _web_query()
+		if q.has("dev") and not args.has("dev-user"):
+			args["dev-user"] = q["dev"]
+		if q.has("campaign"):
+			args["campaign"] = q["campaign"]
 	if args.has("dev-user"):
 		dev_user = str(args["dev-user"])
 		auto_open = str(args.get("campaign", "demo"))
@@ -101,6 +109,15 @@ func _update_scale() -> void:
 	var f := clampf(minf(s.x / 1600.0, s.y / 900.0), 0.6, 2.5)
 	if absf(get_tree().root.content_scale_factor - f) > 0.01:
 		get_tree().root.content_scale_factor = f
+
+
+func _web_query() -> Dictionary:
+	var out := {}
+	var href := str(JavaScriptBridge.eval("window.location.search", true))
+	for part in href.trim_prefix("?").split("&", false):
+		var kv := part.split("=", true, 1)
+		out[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else ""
+	return out
 
 
 func _initial_url() -> String:
@@ -216,6 +233,14 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 			if p.has("campaign_id") and screen is CampaignListScreen:
 				open_campaign(str(p["campaign_id"]))
 	cs.handle(t, p)
+	if t == Protocol.EVENTS and not (screen is CombatScreen):
+		for e in p.get("events", []):
+			if e.get("type", "") == Campaign.ROLL_REQUEST_RESULT:
+				var d: Dictionary = e.get("data", {})
+				var msg := "%s: %s = %d" % [str(d.get("char_name", "")), RollRequest.label_of(str(d.get("kind", "")), str(d.get("key", ""))), int(d.get("total", 0))]
+				if d.has("success"):
+					msg += " – " + ("úspěch" if bool(d["success"]) else "neúspěch")
+				show_toast(msg)
 	if t == Protocol.CAMPAIGN_SNAPSHOT and not (screen_kind in ["campaign", "combat", "creator"]):
 		_show_campaign_or_combat()
 
@@ -236,6 +261,7 @@ func _on_server_error(code: String, message: String) -> void:
 
 
 func _on_state_changed() -> void:
+	_update_roll_request()
 	var inc := cs.in_combat()
 	if inc and not _was_in_combat:
 		stay_in_lobby = false
@@ -245,6 +271,30 @@ func _on_state_changed() -> void:
 	elif screen_kind == "combat" and not inc:
 		show_toast("Souboj skončil.")
 		_show_campaign()
+
+
+func _update_roll_request() -> void:
+	# Žádost DM o hod pro tohoto hráče: panel nahoře uprostřed, dokud ji hráč nevyřídí.
+	var req := {}
+	for rid in cs.campaign.get("roll_requests", {}):
+		var r: Dictionary = cs.campaign["roll_requests"][rid]
+		if str(r.get("user_id", "")) == cs.user_id():
+			req = r
+			break
+	var cur_id := str(_roll_panel.get_meta("req_id", "")) if _roll_panel != null and is_instance_valid(_roll_panel) else ""
+	if str(req.get("id", "")) == cur_id:
+		return
+	if _roll_panel != null and is_instance_valid(_roll_panel):
+		_roll_panel.queue_free()
+	_roll_panel = null
+	if req.is_empty():
+		return
+	var physical := bool(cs.you.get("prefs", {}).get("physical", false))
+	_roll_panel = RollRequest.build_player_panel(req, physical, func(t, p): send(t, p))
+	_roll_panel.set_meta("req_id", str(req.get("id", "")))
+	ui.add_child(_roll_panel)
+	_roll_panel.reset_size()
+	_roll_panel.position = Vector2((ui.size.x - _roll_panel.size.x) / 2.0, 110)
 
 
 # --- Obrazovky -------------------------------------------------------------------------------

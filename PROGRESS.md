@@ -11,20 +11,72 @@ Poslední aktualizace: 2026-12-18
   oblasti), stav souboje, události + EventApplier, krokový resolver s pauzou pro reakce a fyzické kostky,
   akce (útok včetně grapple/shove a 8 mastery, pohyb s příležitostnými útoky, malé akce, kouzla 6.7),
   koncentrace, záchrany proti smrti, replay, undo, tvorba postav, matematika encounterů.
-  Testy: 126 jednotkových testů, všechny procházejí.
+  Testy jednotkové + integrační, všechny procházejí (viz níže).
 
-## Rozpracováno / zbývá
+- **M2 – Data**: validátor obsahu (`tools/validate_content.gd`, 0 chyb), demo mapa „Goblinní doupě“ (24×16,
+  mlha, dveře, skrytá past, oblasti s textem), encounter „Hlídka goblinů“ (4 goblini – jeden skrytý – a vlk),
+  demo kampaň s wiki, 4 předpřipravené postavy (Thorin, Pip, Mara, Elarin), tabulky jmen.
+- **M3 – UI souboje**: mapa kreslená kódem (dlaždice, zdi, dveře, voda, sutiny, pasti jen DM, mlha – hráči černá,
+  DM poloprůhledná), tokeny (barva strany, iniciály, kroužek HP / stav u monster, stavy, aktivní, mrtví šedí),
+  overlaye (dosah pohybu, cesta s cenou a varováním před příležitostným útokem, dosah útoku, cíle, náhled oblasti
+  kouzla), kostka d20 s animací (zlatá 20, červená 1), přehrávač událostí (pohyb po polích, bliknutí, čísla
+  zranění, „Vedle!“, otřes kamery při kritickém zásahu, rychlost 1×/2×/vyp), panel akcí s lokální validací,
+  dialog reakcí s odpočtem a zadání fyzické kostky, log s filtrem a chat. Hot-seat: „Hrát lokálně bez serveru“.
+- **M4 – Síť**: headless server (WebSocket), účty (hash hesla se solí, tokeny 30 dní, rate limit), kampaně a zvací
+  kódy, append-only log událostí se snapshoty, filtr viditelnosti, reconnect s dohráním událostí, integrační test se
+  třemi WebSocket boty.
+- **M5 – Nástroje DM**: skrytý hod, žádost o hod (skryté DC), úprava HP / dočasných HP, stavy, přesun tokenu,
+  skrýt/odkrýt, inspirace, spuštění Ready, přidání monstra kliknutím, odebrání, vrácení akce (undo), úprava
+  posledního hodu, ukončení tahu / souboje (XP), dveře, mlha (odkrytí oblastí), nastavení (veřejné hody monster,
+  timeout reakcí, vynucení digitálních kostek), pořadí iniciativy, odpočinky, XP, předměty, wiki, pozvánky.
+- **M6 – Postavy**: průvodce tvorbou (druh, povolání, původ, standard array / point buy / hod 4d6 na serveru,
+  bonus z původu, dovednosti, expertise, featy, fighting style, mastery, kouzla, Magic Initiate) s živou validací a
+  náhledem, odeslání DM ke schválení (schválit / vrátit s poznámkou), karta postavy s poznámkami, předpřipravené
+  postavy „Vzít si“.
+- **M7 – Nasazení (připraveno, nic nenasazeno)**: `export_presets.cfg` (Web bez vláken, Linux Server arm64,
+  macOS), skripty `run_local.sh`, `run_server.sh`, `export_web.sh`, `export_server.sh`, `export_mac.sh`,
+  `serve_web.sh`, `deploy/` (Dockerfile.server, Dockerfile.web, nginx.conf, k8s manifesty, build_images.sh,
+  deploy.sh), [DEPLOY.md](DEPLOY.md).
+  **Ověřeno lokálně:** export webu, serveru (ELF arm64) i macOS aplikace; `run_local.sh` (server + 3 okna);
+  webový klient v prohlížeči (headless Chrome) – přihlášení, kampaň i živý souboj přes `ws://…:9080`.
+  **Neověřeno (nesmělo se):** build Docker image, nginx v kontejneru, nasazení na k3s.
 
-- M2 – data a demo obsah (mapa „Goblinní doupě“, encounter „Hlídka goblinů“, validace obsahu, tabulky jmen)
-- M3 – UI souboje (hot-seat)
-- M4 – síť (server, auth, kampaně, viditelnost, reconnect)
-- M5 – nástroje DM
-- M6 – tvorba postavy v UI
-- M7 – příprava nasazení
+## Jak ověřeno
 
-## Známé chyby
+- `scripts/test.sh` – 150 testů (jednotkové + integrační síťový souboj), všechny procházejí.
+- `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
+  kouzla (Magic Missile, Bless, Burning Hands), reakce, zásahy DM; ukládá screenshoty.
+- `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
+  tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
+- `tools/web_check.py` – webový build v headless Chrome přes DevTools protokol (screenshoty + konzole).
 
-- zatím žádné známé
+## Rozpracováno / zbývá (M8+)
+
+- Editor map (štětec po vrstvách, dveře, pasti, oblasti) – zatím jen demo mapa a ukládání map přes `dm.save_map`.
+- Encounter builder v UI (filtr CR, rozmístění) – zatím encountery z dat + přidání monstra za běhu souboje.
+- Homebrew editor, deník party / recapy, plánovač sezení, nástěnka, downtime, mapa světa, režim stolu (`?view=table`),
+  průzkum mimo souboj (volný pohyb tokenů), handouty, generátor NPC v UI (tabulky jmen už jsou v datech).
+- Klikací počitadla zdrojů na kartě postavy (teď jen zobrazení), level up.
+
+## Známé chyby a omezení
+
+- Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší
+  (měřítko UI min. 0,6).
+- Burning Hands / Thunderwave se dají seslat i do prázdné oblasti (hodí se zranění bez cílů) – neškodné.
+- Při zavření okna klienta během animace může v logu Godotu zůstat hláška o „leaked instances“ – neškodné.
+
+## Jak spustit
+
+- **Ranní test:** `scripts/run_local.sh` (server `--dev` + okna DM, hrac1, hrac2; `--fresh` = čistá data).
+  DM je rovnou v „Demo kampani“: záložka *Postavy* (schvalování, žádost o hod), *Souboje* → „Hlídka goblinů“ →
+  **Spustit souboj**. Hráči: *Postavy* → „Vzít si“ u předpřipravené postavy, nebo „+ Vytvořit postavu“.
+- **Prohlížeč:** `scripts/export_web.sh`, server (`scripts/run_server.sh`, nebo `run_local.sh`), `scripts/serve_web.sh`
+  → <http://localhost:8060> (v síti `http://<IP Macu>:8060`). Proti `--dev` serveru jde rychlé přihlášení
+  `http://localhost:8060/?dev=hrac1`.
+- **Jedno okno bez serveru:** spusť klienta (`"$GODOT" --path .`) → „Hrát lokálně bez serveru“ (DM ovládá vše).
+- **Ovládání mapy:** pravé tlačítko táhnout / WASD / šipky = posun, kolečko = zoom; klik na pole = náhled cesty,
+  druhý klik = pohyb; Esc nebo pravý klik = zrušit výběr cíle.
+- Nasazení: [DEPLOY.md](DEPLOY.md).
 
 ## Jak spustit testy
 
@@ -32,6 +84,7 @@ Poslední aktualizace: 2026-12-18
 scripts/test.sh                 # všechny testy (i integrační)
 scripts/test.sh --no-integration
 scripts/test.sh --filter=mastery
+"$GODOT" --path . --resolution 1600x900 --script res://tools/ui_shots.gd -- --out=/tmp/shots   # UI test s okny
 ```
 
 ## Otevřené otázky – rozhodne uživatel (kap. 15)

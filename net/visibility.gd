@@ -241,6 +241,14 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 		if k != "monsters":
 			hb[k] = s["homebrew"][k].duplicate(true)
 	out["homebrew"] = hb
+	var rr := {}
+	for rid in s.get("roll_requests", {}):
+		var r: Dictionary = s["roll_requests"][rid]
+		if str(r.get("user_id", "")) == user_id:
+			var r2 := r.duplicate(true)
+			r2.erase("dc")
+			rr[rid] = r2
+	out["roll_requests"] = rr
 	return out
 
 
@@ -312,6 +320,15 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 				od.erase("ac")
 		Campaign.CHARACTER_SAVED:
 			od["character"] = filter_character(d.get("character", {}), user_id, false)
+		Campaign.ROLL_REQUESTED:
+			if od.has("req"):
+				var rq: Dictionary = od["req"].duplicate(true)
+				rq.erase("dc")
+				od["req"] = rq
+		Campaign.ROLL_REQUEST_RESULT:
+			if not bool(s.get("settings", {}).get("publish_dc_results", true)):
+				od.erase("dc")
+				od.erase("success")
 		Campaign.INVITE_CREATED, Campaign.INVITE_REVOKED, Campaign.MAP_SAVED, Campaign.ENCOUNTER_SAVED, Campaign.FOG_CHANGED:
 			return {}
 		Campaign.WIKI_SAVED:

@@ -1,0 +1,23 @@
+# Přístup přes Tailscale Kubernetes operator: https://dnd.<tailnet>.ts.net (jen pro zařízení v tailnetu).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dnd
+  namespace: dnd
+  # VEŘEJNÝ PŘÍSTUP (Tailscale Funnel) – ZATÍM VYPNUTO. Zapni až po rozhodnutí uživatele a teprve když:
+  #   1) server na clusteru NEBĚŽÍ s --dev,
+  #   2) ověříš omezení pokusů o přihlášení (10 chyb / 10 min),
+  #   3) máš zálohu dat.
+  # Pak odkomentuj:
+  # annotations:
+  #   tailscale.com/funnel: "true"
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: dnd
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - dnd

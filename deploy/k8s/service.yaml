@@ -1,0 +1,14 @@
+# Interní služba: port 80 → web (nginx 8080), který obsluhuje i /ws.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dnd
+  namespace: dnd
+spec:
+  type: ClusterIP
+  selector:
+    app: dnd
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

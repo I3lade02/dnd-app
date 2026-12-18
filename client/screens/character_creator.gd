@@ -66,7 +66,7 @@ func _build() -> void:
 	left.add_theme_constant_override("separation", 8)
 	left_sc.add_child(left)
 	var head := HBoxContainer.new()
-	head.add_child(UITheme.button("◀ Zpět", func(): cancel.emit()))
+	head.add_child(UITheme.button("« Zpět", func(): cancel.emit()))
 	head.add_child(UITheme.title("Nová postava", 26))
 	left.add_child(head)
 	# Trvalá pole (nepřestavují se, aby se neztrácel fokus při psaní)
@@ -74,7 +74,7 @@ func _build() -> void:
 	_name.text_changed.connect(func(t):
 		ch["name"] = t
 		_rebuild_summary())
-	left.add_child(UITheme.hbox([UITheme.label("Jméno", 15), UITheme.expand(_name), UITheme.button("🎲 Náhodné", _random_name)]))
+	left.add_child(UITheme.hbox([UITheme.label("Jméno", 15), UITheme.expand(_name), UITheme.button("Náhodné", _random_name)]))
 	_desc = TextEdit.new()
 	_desc.placeholder_text = "Krátký popis, vzhled, povaha…"
 	_desc.custom_minimum_size = Vector2(0, 70)
@@ -503,7 +503,7 @@ func _rebuild_summary() -> void:
 		_summary.add_child(_dim("Vlastnosti a featy: " + ", ".join(d["features"])))
 	_summary.add_child(UITheme.spacer(8))
 	if errs.is_empty():
-		_summary.add_child(UITheme.label("✔ Postava je v pořádku.", 15, UISkin.OK))
+		_summary.add_child(UITheme.label("Postava je v pořádku.", 15, UISkin.OK))
 	else:
 		_summary.add_child(UITheme.label("Ještě chybí:", 15, UISkin.DANGER))
 		for e in errs:

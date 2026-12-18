@@ -19,6 +19,8 @@ const CHARACTER_SAVED := "character_saved"
 const CHARACTER_APPROVED := "character_approved"
 const CHARACTER_CLAIMED := "character_claimed"
 const CHARACTER_DELETED := "character_deleted"
+const ROLL_REQUESTED := "roll_requested"           # DM žádá hráče o hod (dovednost/záchrana, skryté DC)
+const ROLL_REQUEST_RESULT := "roll_request_result"
 const CHARACTERS_SYNCED := "characters_synced"
 const XP_AWARDED := "xp_awarded"
 const ITEM_GIVEN := "item_given"
@@ -63,7 +65,7 @@ static func empty_state(campaign_id: String, name: String, dm_id: String, dm_nam
 		"settings": {"reaction_timeout": 30, "monster_rolls_public": false, "knockout_monsters": false,
 			"lock_player_movement": false, "publish_dc_results": true},
 		"characters": {}, "maps": {}, "encounters": {}, "wiki": {}, "prefs": {}, "fog": {},
-		"homebrew": {},
+		"homebrew": {}, "roll_requests": {},
 	}
 
 
@@ -148,6 +150,13 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 			s["encounters"][d["encounter"]["id"]] = d["encounter"].duplicate(true)
 		WIKI_SAVED:
 			s["wiki"][d["obj"]["id"]] = d["obj"].duplicate(true)
+		ROLL_REQUESTED:
+			if not s.has("roll_requests"):
+				s["roll_requests"] = {}
+			s["roll_requests"][d["req"]["id"]] = d["req"].duplicate(true)
+		ROLL_REQUEST_RESULT:
+			if s.has("roll_requests"):
+				s["roll_requests"].erase(str(d.get("req_id", "")))
 
 
 # --- Zápis událostí --------------------------------------------------------------------

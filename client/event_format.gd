@@ -12,7 +12,7 @@ const ROLL_KIND := {"attack": "útok", "damage": "zranění", "save": "záchrana
 
 static func category(ev: Dictionary) -> String:
 	match str(ev.get("type", "")):
-		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL:
+		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL, Campaign.ROLL_REQUEST_RESULT, Campaign.ROLL_REQUESTED:
 			return "rolls"
 		"damage_applied", "healed", "died", "dropped_to_zero", "temp_hp_set", "death_save_recorded", "stabilized", "revived":
 			return "damage"
@@ -39,14 +39,14 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 	var t: String = ev.get("type", "")
 	match t:
 		"combat_started":
-			return _b("⚔ Souboj začíná!", UISkin.ACCENT)
+			return _b("Souboj začíná!", UISkin.ACCENT)
 		"combat_ended":
 			var xp := int(d.get("xp_total", 0))
 			return _b("Souboj skončil." + (" XP za poražené: %d" % xp if xp > 0 and cs.is_dm() else ""), UISkin.ACCENT)
 		"round_started":
 			return _b("—— Kolo %d ——" % int(d.get("round", 1)), UISkin.ACCENT)
 		"turn_started":
-			return _b("▶ Na tahu: %s" % name_of(cs, str(d.get("creature_id", ""))), UISkin.ACCENT2)
+			return _b("» Na tahu: %s" % name_of(cs, str(d.get("creature_id", ""))), UISkin.ACCENT2)
 		"moved":
 			return "%s se přesouvá (%d ft)" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("cost_ft", 0))]
 		"forced_movement":
@@ -81,13 +81,13 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		"dropped_to_zero":
 			return _b("  %s padá v bezvědomí!" % name_of(cs, str(d.get("creature_id", ""))), UISkin.DANGER)
 		"died":
-			return _b("  ☠ %s umírá." % name_of(cs, str(d.get("creature_id", ""))), UISkin.DANGER)
+			return _b("  † %s umírá." % name_of(cs, str(d.get("creature_id", ""))), UISkin.DANGER)
 		"revived":
 			return _b("  %s se probírá!" % name_of(cs, str(d.get("creature_id", ""))), UISkin.OK)
 		"stabilized":
 			return _b("  %s je stabilizovaný." % name_of(cs, str(d.get("creature_id", ""))), UISkin.OK)
 		"death_save_recorded":
-			return "  %s: záchrany před smrtí %d✓ %d✗" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("successes", 0)), int(d.get("failures", 0))]
+			return "  %s: záchrany před smrtí %d× úspěch, %d× neúspěch" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("successes", 0)), int(d.get("failures", 0))]
 		"condition_added":
 			return "  %s: %s" % [name_of(cs, str(d.get("target_id", ""))), Conditions.label(str(d.get("condition", "")))]
 		"condition_removed":
@@ -103,12 +103,12 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 				txt += " %d" % int(d["total"])
 			if d.has("dc"):
 				txt += " vs DC %d" % int(d["dc"])
-			return txt + (_b(" → úspěch", UISkin.OK) if ok else _b(" → neúspěch", UISkin.DANGER))
+			return txt + (_b(" » úspěch", UISkin.OK) if ok else _b(" » neúspěch", UISkin.DANGER))
 		"check_resolved":
 			var sk := str(d.get("skill", ""))
 			var line := "  %s – %s: %d" % [name_of(cs, str(d.get("creature_id", ""))), Ability.SKILL_NAMES.get(sk, sk), int(d.get("total", 0))]
 			if d.get("success") != null:
-				line += _b(" → úspěch", UISkin.OK) if bool(d["success"]) else _b(" → neúspěch", UISkin.DANGER)
+				line += _b(" » úspěch", UISkin.OK) if bool(d["success"]) else _b(" » neúspěch", UISkin.DANGER)
 			return line
 		"action_taken":
 			return "%s: %s%s" % [name_of(cs, str(d.get("creature_id", ""))), str(d.get("name", "")), " (bonusová akce)" if bool(d.get("as_bonus", false)) else ""]
@@ -125,10 +125,10 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			var what := str(d.get("what", ""))
 			var who := name_of(cs, str(d.get("target_id", "")))
 			if d.has("after") and what == "hp":
-				return _b("DM: %s HP → %d" % [who, int(d["after"])], UISkin.ACCENT)
+				return _b("DM: %s HP » %d" % [who, int(d["after"])], UISkin.ACCENT)
 			return _b("DM upravil: %s (%s)" % [who, what], UISkin.ACCENT)
 		"undo":
-			return _b("↶ DM vrátil poslední akci", UISkin.ACCENT)
+			return _b("« DM vrátil poslední akci", UISkin.ACCENT)
 		"hidden_changed":
 			return _b("%s %s" % [name_of(cs, str(d.get("creature_id", ""))), "je skrytý" if bool(d.get("hidden", false)) else "se objevuje!"], UISkin.ACCENT)
 		"door_changed":
@@ -151,10 +151,26 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		Campaign.CHAT_MESSAGE:
 			var to := str(d.get("to", ""))
 			return "%s%s: %s" % [_b(str(d.get("from_name", "?")), UISkin.ACCENT2), " (šeptem)" if to != "" else "", str(d.get("text", ""))]
+		Campaign.ROLL_REQUESTED:
+			var rq: Dictionary = d.get("req", {})
+			var what := "%s: %s" % [str(rq.get("char_name", "")), RollRequest.label_of(str(rq.get("kind", "")), str(rq.get("key", "")))]
+			if rq.has("dc"):
+				what += " (DC %d)" % int(rq["dc"])
+			return _b("DM žádá o hod – " + what, UISkin.ACCENT2)
+		Campaign.ROLL_REQUEST_RESULT:
+			var line2 := "• %s: %s d20 %s %s = %d" % [str(d.get("char_name", "")), RollRequest.label_of(str(d.get("kind", "")), str(d.get("key", ""))),
+				str(d.get("results", [])), Ability.fmt_mod(int(d.get("bonus", 0))), int(d.get("total", 0))]
+			if bool(d.get("physical", false)):
+				line2 += " (fyzická kostka)"
+			if d.has("dc"):
+				line2 += " vs DC %d" % int(d["dc"])
+			if d.has("success"):
+				return line2 + (_b(" » úspěch", UISkin.OK) if bool(d["success"]) else _b(" » neúspěch", UISkin.DANGER))
+			return line2
 		Campaign.HIDDEN_ROLL:
 			if d.has("total"):
-				return _b("🎲 DM za plentou: %s %s = %d" % [str(d.get("label", "")), str(d.get("dice", "")), int(d["total"])], UISkin.ACCENT)
-			return _b("🎲 DM hází za plentou…", UISkin.TEXT_DIM)
+				return _b("• DM za plentou: %s %s = %d" % [str(d.get("label", "")), str(d.get("dice", "")), int(d["total"])], UISkin.ACCENT)
+			return _b("• DM hází za plentou…", UISkin.TEXT_DIM)
 		Campaign.CHARACTER_SAVED:
 			return _b("Postava %s uložena" % str(d.get("character", {}).get("name", "")), UISkin.TEXT_DIM)
 		Campaign.CHARACTER_APPROVED:
@@ -173,12 +189,12 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 
 static func format_roll(d: Dictionary, cs: ClientState) -> String:
 	if bool(d.get("hidden", false)) and not d.has("total"):
-		return _b("  🎲 DM hází za plentou", UISkin.TEXT_DIM)
+		return _b("  • DM hází za plentou", UISkin.TEXT_DIM)
 	var kind := str(d.get("kind", "other"))
 	var res: Array = d.get("results", [])
 	var mod := int(d.get("modifier", 0))
 	var who := name_of(cs, str(d.get("roller_id", ""))) if str(d.get("roller_id", "")) != "" else ""
-	var s := "  🎲 %s%s %s %s" % [(who + ": ") if who != "" else "", ROLL_KIND.get(kind, kind), str(d.get("dice", "")), str(res)]
+	var s := "  • %s%s %s %s" % [(who + ": ") if who != "" else "", ROLL_KIND.get(kind, kind), str(d.get("dice", "")), str(res)]
 	if kind in ["attack", "save", "check", "initiative", "death_save"]:
 		var adv := str(d.get("adv", "none"))
 		if adv == "adv":

@@ -55,7 +55,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 		int(d["passive_perception"]), int(d["pb"])], 16))
 	v.add_child(UITheme.label("XP %d   Kostky životů %s: %d/%d   Zlaťáky %d%s" % [int(ch.get("xp", 0)), str(ch.get("hit_dice", {}).get("die", "")),
 		int(ch.get("hit_dice", {}).get("total", 1)) - int(ch.get("hit_dice", {}).get("spent", 0)), int(ch.get("hit_dice", {}).get("total", 1)),
-		int(ch.get("gold", 0)), "   Heroic Inspiration ✦" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
+		int(ch.get("gold", 0)), "   Heroic Inspiration *" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
 	# Vlastnosti a záchrany
 	var g := GridContainer.new()
 	g.columns = 6
@@ -65,7 +65,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 		box.add_child(UITheme.label(Ability.ABILITY_NAMES[a], 13, UISkin.TEXT_DIM))
 		box.add_child(UITheme.label("%d  (%s)" % [int(d["abilities"][a]), Ability.fmt_mod(int(d["mods"][a]))], 22))
 		var save_prof: bool = cls.get("saves", []).has(a)
-		box.add_child(UITheme.label("záchrana %s%s" % [Ability.fmt_mod(int(d["saves"][a])), " ●" if save_prof else ""], 13, UISkin.ACCENT if save_prof else UISkin.TEXT_DIM))
+		box.add_child(UITheme.label("záchrana %s%s" % [Ability.fmt_mod(int(d["saves"][a])), " •" if save_prof else ""], 13, UISkin.ACCENT if save_prof else UISkin.TEXT_DIM))
 		g.add_child(UITheme.panel(box, 6))
 	v.add_child(g)
 	# Dovednosti
@@ -77,7 +77,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
 	for s in keys:
 		var prof: bool = d["skill_prof"].has(s)
 		var expt: bool = ch.get("expertise", []).has(s)
-		g2.add_child(UITheme.label("%s %s %s" % ["◆" if expt else ("●" if prof else "○"), Ability.SKILL_NAMES[s], Ability.fmt_mod(int(d["skills"][s]))], 14,
+		g2.add_child(UITheme.label("%s %s %s" % ["••" if expt else ("•" if prof else "·"), Ability.SKILL_NAMES[s], Ability.fmt_mod(int(d["skills"][s]))], 14,
 			UISkin.TEXT if prof else UISkin.TEXT_DIM))
 	v.add_child(g2)
 	# Útoky

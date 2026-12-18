@@ -21,6 +21,7 @@ var _wiki: HBoxContainer
 var _members: VBoxContainer
 var _wiki_sel := ""
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
+var _pending_log: Array = []
 
 
 func setup(state: ClientState, content: ContentDB) -> void:
@@ -28,7 +29,9 @@ func setup(state: ClientState, content: ContentDB) -> void:
 	db = content
 	_build()
 	cs.changed.connect(refresh)
-	cs.events_received.connect(func(evs): log_panel.add_events(evs))
+	cs.events_received.connect(func(evs):
+		_pending_log.append_array(evs)
+		_flush_log.call_deferred())
 	log_panel.rebuild()
 	refresh()
 
@@ -79,7 +82,14 @@ func _tab(title: String) -> VBoxContainer:
 	return v
 
 
+func _flush_log() -> void:
+	if _pending_log.size() > 0:
+		log_panel.add_events(_pending_log)
+		_pending_log = []
+
+
 func refresh() -> void:
+	_flush_log()
 	if cs.campaign.is_empty() or _header == null:
 		return
 	_refresh_header()
@@ -91,12 +101,12 @@ func refresh() -> void:
 
 func _refresh_header() -> void:
 	UITheme.clear(_header)
-	_header.add_child(UITheme.button("◀ Kampaně", func(): back.emit()))
+	_header.add_child(UITheme.button("« Kampaně", func(): back.emit()))
 	_header.add_child(UITheme.title(str(cs.campaign.get("name", "")), 24))
 	_header.add_child(UITheme.label("  %s" % ("DM" if cs.is_dm() else "hráč"), 15, UISkin.ACCENT))
 	_header.add_child(UITheme.expand(Control.new()))
 	if cs.in_combat():
-		var b := UITheme.button("⚔ Do souboje", func(): to_combat.emit())
+		var b := UITheme.button("Do souboje", func(): to_combat.emit())
 		b.add_theme_color_override("font_color", UISkin.ACCENT)
 		_header.add_child(b)
 	# Předvolby hráče: fyzické kostky, příležitostné útoky
@@ -166,8 +176,8 @@ func _refresh_chars() -> void:
 			_section(_chars, "Ke schválení")
 			for ch in pending:
 				_chars.add_child(_char_card(ch, [["Karta", func(): show_sheet.emit(ch["id"])],
-					["✔ Schválit", func(): send.emit("dm.approve_character", {"char_id": ch["id"], "approved": true})],
-					["✖ Vrátit", func(): _dlg_reject(ch)]], "Hráč: %s" % cs.member_name(str(ch.get("owner_user_id", "")))))
+					["Schválit", func(): send.emit("dm.approve_character", {"char_id": ch["id"], "approved": true})],
+					["Vrátit", func(): _dlg_reject(ch)]], "Hráč: %s" % cs.member_name(str(ch.get("owner_user_id", "")))))
 		_section(_chars, "Postavy hráčů")
 		for ch in others + mine:
 			_chars.add_child(_char_card(ch, [["Karta", func(): show_sheet.emit(ch["id"])], ["Uvolnit", func(): send.emit(Protocol.CHAR_RELEASE, {"char_id": ch["id"]})]],
@@ -183,13 +193,15 @@ func _refresh_chars() -> void:
 		for ch in others:
 			_chars.add_child(_char_card(ch, [], "Hráč: %s" % cs.member_name(str(ch.get("owner_user_id", "")))))
 	if cs.is_dm():
-		_section(_chars, "Odpočinek a odměny")
+		_section(_chars, "Hody, odpočinek a odměny")
 		var ids: Array = []
 		for ch in others + mine:
 			ids.append(ch["id"])
 		var r := HFlowContainer.new()
 		r.add_child(UITheme.button("Krátký odpočinek", func(): send.emit("dm.short_rest", {"char_ids": ids}), "Postavy utratí kostky životů dle potřeby a obnoví zdroje"))
 		r.add_child(UITheme.button("Dlouhý odpočinek", func(): send.emit("dm.long_rest", {"char_ids": ids})))
+		r.add_child(UITheme.button("Žádost o hod…", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p)),
+			"Hráč hodí na dovednost / záchranu proti skrytému DC"))
 		r.add_child(UITheme.button("Udělit XP…", func(): _dlg_xp(ids)))
 		r.add_child(UITheme.button("Dát předmět…", func(): _dlg_item(others + mine)))
 		_chars.add_child(r)
@@ -212,7 +224,7 @@ func _char_card(ch: Dictionary, actions: Array, extra: String = "") -> Control:
 	var hp_t := ""
 	if hp is Dictionary and hp.has("max"):
 		hp_t = "   HP %d/%d" % [int(hp.get("current", 0)), int(hp.get("max", 0))]
-	info.add_child(UITheme.label(str(ch.get("name", "")) + ("  ☠" if bool(ch.get("dead", false)) else ""), 18))
+	info.add_child(UITheme.label(str(ch.get("name", "")) + ("  †" if bool(ch.get("dead", false)) else ""), 18))
 	info.add_child(UITheme.label(_char_line(ch) + hp_t + ("   XP %d" % int(ch.get("xp", 0)) if ch.has("xp") else ""), 13, UISkin.TEXT_DIM))
 	if str(ch.get("description", "")) != "":
 		var d := UITheme.label(str(ch["description"]), 13)
@@ -282,7 +294,7 @@ func _refresh_fights() -> void:
 	_fights.add_child(UITheme.title("Souboje", 22))
 	if cs.in_combat():
 		_fights.add_child(UITheme.label("Právě probíhá souboj (kolo %d)." % int(cs.combat.get("round", 1)), 16, UISkin.ACCENT))
-		_fights.add_child(UITheme.button("⚔ Do souboje", func(): to_combat.emit()))
+		_fights.add_child(UITheme.button("Do souboje", func(): to_combat.emit()))
 	if not cs.is_dm():
 		if not cs.in_combat():
 			_fights.add_child(UITheme.label("Čeká se, až DM spustí souboj. Mezitím si vyber postavu.", 15, UISkin.TEXT_DIM))
@@ -339,7 +351,7 @@ func _refresh_fights() -> void:
 			v.add_child(nl)
 		var row := HBoxContainer.new()
 		row.add_child(v)
-		var start := UITheme.button("▶ Spustit souboj", func():
+		var start := UITheme.button("» Spustit souboj", func():
 			var ids: Array = []
 			for k in _start_sel:
 				if bool(_start_sel[k]) and chars.has(k):
@@ -365,7 +377,7 @@ func _refresh_wiki() -> void:
 	list.custom_minimum_size = Vector2(230, 0)
 	for w in items:
 		var b := Button.new()
-		b.text = ("🔒 " if not bool(w.get("players_know", false)) else "") + str(w.get("title", w.get("id", "")))
+		b.text = ("(tajné) " if not bool(w.get("players_know", false)) else "") + str(w.get("title", w.get("id", "")))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(func():
 			_wiki_sel = str(w.get("id", ""))

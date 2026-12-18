@@ -57,8 +57,8 @@ func rebuild() -> void:
 			rebuild())
 		add_child(b)
 	if cs.is_dm() and selected != "" and order.has(selected):
-		add_child(UITheme.button("◀", func(): _move(-1), "Posunout dřív"))
-		add_child(UITheme.button("▶", func(): _move(1), "Posunout později"))
+		add_child(UITheme.button("«", func(): _move(-1), "Posunout dřív"))
+		add_child(UITheme.button("»", func(): _move(1), "Posunout později"))
 
 
 func _move(dir: int) -> void:

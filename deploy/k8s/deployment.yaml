@@ -1,0 +1,78 @@
+# Jeden Pod: „web“ (nginx se statickým klientem, proxy /ws) + „server“ (headless Godot, data na PVC).
+# Strategie Recreate – PVC local-path je ReadWriteOnce a server drží stav kampaní v paměti.
+# Tagy image nastavuje deploy.sh (IMAGE_TAG = git short sha); nepoužívej :latest.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dnd
+  namespace: dnd
+  labels:
+    app: dnd
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dnd
+  template:
+    metadata:
+      labels:
+        app: dnd
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: web
+          image: ghcr.io/i3lade02/dnd-web:IMAGE_TAG
+          ports:
+            - containerPort: 8080
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+        - name: server
+          image: ghcr.io/i3lade02/dnd-server:IMAGE_TAG
+          # NIKDY nepřidávej --dev (účty bez hesel)!
+          args: []
+          ports:
+            - containerPort: 9080
+              name: ws
+          readinessProbe:
+            tcpSocket:
+              port: 9080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 9080
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dnd-data

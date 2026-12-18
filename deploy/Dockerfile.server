@@ -1,0 +1,21 @@
+# Dockerfile.server – headless server Tabletop pro Linux arm64 (Raspberry Pi 4, k3s).
+# Předpoklad: scripts/export_server.sh vytvořil build/server/dnd_server.arm64 + dnd_server.pck.
+# Build: docker buildx build --platform linux/arm64 -f deploy/Dockerfile.server -t ghcr.io/i3lade02/dnd-server:<verze> .
+FROM debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 1000 dnd \
+    && useradd -u 1000 -g 1000 -M -d /app -s /usr/sbin/nologin dnd \
+    && mkdir -p /data /app \
+    && chown 1000:1000 /data
+
+COPY build/server/ /app/
+RUN chmod 755 /app/dnd_server.arm64
+
+USER 1000:1000
+VOLUME ["/data"]
+EXPOSE 9080
+# Pozor: nikdy nepřidávej --dev (účty bez hesel).
+CMD ["/app/dnd_server.arm64", "--headless", "--", "--server", "--port=9080", "--data-dir=/data"]

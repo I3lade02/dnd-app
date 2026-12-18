@@ -310,7 +310,7 @@ func _draw() -> void:
 		draw_circle(last, cz * 0.12, UISkin.OVERLAY_PATH)
 		var label := "%d ft" % path_cost
 		if path_warn != "":
-			label += "  ⚠ " + path_warn
+			label += "  ! " + path_warn
 		_text(last + Vector2(cz * 0.2, -cz * 0.25), label, 15, Color.WHITE if path_warn == "" else Color(1, 0.6, 0.4), true)
 	# Hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:

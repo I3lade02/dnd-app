@@ -1,0 +1,7 @@
+# Dockerfile.web – webový klient Tabletop (statické soubory) + proxy /ws na server ve stejném Podu.
+# Předpoklad: scripts/export_web.sh vytvořil build/web/.
+# Build: docker buildx build --platform linux/arm64 -f deploy/Dockerfile.web -t ghcr.io/i3lade02/dnd-web:<verze> .
+FROM nginx:alpine
+COPY build/web/ /usr/share/nginx/html/
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 8080

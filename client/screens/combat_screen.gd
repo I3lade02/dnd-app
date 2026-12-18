@@ -31,6 +31,8 @@ var _banner_t := 0.0
 var _toast_t := 0.0
 var _last_turn_id := -1
 var _last_prompt := ""
+var _pending_log: Array = []
+var _spell_box: Control = null
 
 
 func setup(state: ClientState) -> void:
@@ -147,6 +149,7 @@ func _build() -> void:
 # --- Aktualizace -------------------------------------------------------------------------
 
 func _on_changed() -> void:
+	_flush_log()
 	if cs.combat.is_empty():
 		return
 	grid.sync_from_state()
@@ -173,11 +176,24 @@ func _on_changed() -> void:
 
 
 func _on_events(evs: Array) -> void:
-	log_panel.add_events(evs)
+	# Animace hned (tokeny se ještě nesmí posunout na novou pozici), log až po stavu ze serveru
+	# (state.patch chodí hned za událostmi) – jinak by chyběla jména nově odhalených tvorů.
+	_pending_log.append_array(evs)
 	player.enqueue(evs)
+	_flush_log.call_deferred()
+
+
+func _flush_log() -> void:
+	if _pending_log.size() > 0:
+		log_panel.add_events(_pending_log)
+		_pending_log = []
 
 
 func _refresh_side() -> void:
+	if _spell_box != null and is_instance_valid(_spell_box):
+		_spell_box.queue_free()
+		side.remove_child(_spell_box)
+	_spell_box = null
 	UITheme.clear(info_box)
 	var sel := grid.selected_cid
 	var c := cs.creature(sel)
@@ -231,7 +247,7 @@ func _creature_card(c: Dictionary) -> Control:
 		v.add_child(UITheme.label(", ".join(conds), 13, Color(1, 0.82, 0.5)))
 	if Creature.is_down(c) and c.get("kind", "") == "pc" and not Creature.is_dead(c):
 		var dth: Dictionary = c.get("death", {})
-		v.add_child(UITheme.label("Záchrany před smrtí: %d ✓  %d ✗%s" % [int(dth.get("s", 0)), int(dth.get("f", 0)), "  (stabilní)" if bool(dth.get("stable", false)) else ""], 14, UISkin.DANGER))
+		v.add_child(UITheme.label("Záchrany před smrtí: %d× úspěch, %d× neúspěch%s" % [int(dth.get("s", 0)), int(dth.get("f", 0)), "  (stabilní)" if bool(dth.get("stable", false)) else ""], 14, UISkin.DANGER))
 	if cs.is_dm():
 		var tr_lines: Array = []
 		var tt_raw = c.get("traits_text", [])
@@ -377,6 +393,7 @@ func _spell_mode_controls() -> void:
 		box.add_child(UITheme.button("Zrušit", func(): _set_mode("", {})))
 	side.add_child(box)
 	side.move_child(box, 2)
+	_spell_box = box
 
 
 func _cast_now() -> void:
@@ -542,9 +559,11 @@ func _build_dm_bar() -> void:
 		b.add_theme_font_size_override("font_size", 14)
 		dm_bar.add_child(b)
 	add.call("Skrytý hod", _dlg_hidden_roll, "Hod za plentou – hráči uvidí jen, že DM hází")
+	add.call("Žádost o hod", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p)),
+		"Hráč hodí na dovednost / záchranu proti skrytému DC")
 	add.call("Přidat monstrum", _menu_add_monster, "Vybrat monstrum a kliknout na mapu")
 	add.call("Upravit hod", _dlg_edit_roll, "Změnit výsledek posledního hodu (akce se přehraje znovu)")
-	add.call("↶ Vrátit", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
+	add.call("« Vrátit", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
 	add.call("Ukončit tah", func(): send.emit("dm.end_turn", {}), "Ukončit tah tvora na tahu")
 	add.call("Dveře", func(): _set_mode("dm_door", {}), "Klikni na dveře na mapě")
 	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
