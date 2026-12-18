@@ -1,0 +1,81 @@
+[
+ {
+  "id": "enc_goblins",
+  "name": "Hlídka goblinů",
+  "map_id": "map_cave1",
+  "monsters": [
+   {
+    "monster_id": "goblin_warrior",
+    "cell": [
+     12,
+     3
+    ],
+    "name": "Goblin 1",
+    "hidden": false
+   },
+   {
+    "monster_id": "goblin_warrior",
+    "cell": [
+     15,
+     5
+    ],
+    "name": "Goblin 2",
+    "hidden": false
+   },
+   {
+    "monster_id": "goblin_warrior",
+    "cell": [
+     16,
+     8
+    ],
+    "name": "Goblin 3",
+    "hidden": false
+   },
+   {
+    "monster_id": "goblin_warrior",
+    "cell": [
+     15,
+     11
+    ],
+    "name": "Goblin 4",
+    "hidden": true
+   },
+   {
+    "monster_id": "wolf",
+    "cell": [
+     14,
+     7
+    ],
+    "name": "Vlk",
+    "hidden": false
+   }
+  ],
+  "party_cells": [
+   [
+    3,
+    7
+   ],
+   [
+    3,
+    8
+   ],
+   [
+    4,
+    7
+   ],
+   [
+    4,
+    8
+   ],
+   [
+    2,
+    7
+   ],
+   [
+    2,
+    8
+   ]
+  ],
+  "notes": "Utečou, když padne polovina. Goblin 4 se skrývá za sutí a připojí se ve 2. kole."
+ }
+]

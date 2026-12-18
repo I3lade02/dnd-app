@@ -1,0 +1,65 @@
+{
+ "id": "demo",
+ "name": "Demo kampaň",
+ "description": "Krátká ukázková kampaň: hlídka goblinů v jeskyni nad vesnicí Lomná.",
+ "maps": [
+  "map_cave1"
+ ],
+ "encounters": [
+  "enc_goblins"
+ ],
+ "wiki": [
+  {
+   "id": "loc_lomna",
+   "kind": "location",
+   "title": "Lomná",
+   "body": "Horská vesnice pod jeskyněmi. Lidé se bojí chodit do lesa.",
+   "links": [
+    "npc_vojta",
+    "loc_cave"
+   ],
+   "players_know": true,
+   "tags": [
+    "vesnice"
+   ]
+  },
+  {
+   "id": "npc_vojta",
+   "kind": "npc",
+   "title": "Vojta, hostinský",
+   "body": "Hostinský U Rezavé podkovy. Ví o goblinech víc, než přiznává – platí jim výpalné.",
+   "links": [
+    "loc_lomna"
+   ],
+   "players_know": true,
+   "tags": [
+    "vesnice"
+   ],
+   "statblock_id": "bandit"
+  },
+  {
+   "id": "loc_cave",
+   "kind": "location",
+   "title": "Goblinní doupě",
+   "body": "Jeskyně nad vesnicí, kde se usadila hlídka goblinů s vlkem.",
+   "links": [
+    "loc_lomna"
+   ],
+   "players_know": false,
+   "tags": [
+    "dungeon"
+   ]
+  },
+  {
+   "id": "sec_vojta",
+   "kind": "secret",
+   "title": "Vojtovo tajemství",
+   "body": "Vojta goblinům posílá jídlo výměnou za to, že nechají jeho povoz na pokoji.",
+   "links": [
+    "npc_vojta"
+   ],
+   "players_know": false,
+   "tags": []
+  }
+ ]
+}
