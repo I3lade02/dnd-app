@@ -37,7 +37,8 @@ func rebuild() -> void:
 		sb.border_color = UISkin.ACCENT if cid == cs.current_id() else col.darkened(0.2)
 		sb.set_border_width_all(3 if cid == cs.current_id() else 1)
 		sb.set_corner_radius_all(5)
-		sb.content_margin_left = 8
+		var has_por := UISkin.portrait_texture(str(c.get("portrait", ""))) != null
+		sb.content_margin_left = 30 if has_por else 8
 		sb.content_margin_right = 8
 		sb.content_margin_top = 3
 		sb.content_margin_bottom = 3
@@ -48,6 +49,13 @@ func rebuild() -> void:
 			sb.bg_color.a = 0.5
 		if cid == selected:
 			sb.border_color = Color.WHITE
+		if has_por:
+			var pv := PortraitView.make(str(c["portrait"]), 22, col)
+			pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pv.position = Vector2(4, 2)
+			pv.size = Vector2(22, 22)
+			pv.modulate = Color(0.5, 0.5, 0.5) if Creature.is_dead(c) else Color.WHITE
+			b.add_child(pv)
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)

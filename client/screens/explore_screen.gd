@@ -358,7 +358,8 @@ func _on_cell_clicked(c: Vector2i, button: int) -> void:
 		_paint_at(c)
 		return
 	if cs.is_dm() and mode == "place_npc":
-		send.emit("dm.explore_token", {"name": str(_npc.get("name", "NPC")), "cell": [c.x, c.y], "hidden": bool(_npc.get("hidden", false))})
+		send.emit("dm.explore_token", {"name": str(_npc.get("name", "NPC")), "cell": [c.x, c.y], "hidden": bool(_npc.get("hidden", false)),
+			"portrait": str(_npc.get("portrait", ""))})
 		mode = ""
 		_npc = {}
 		_update_mode_text()
@@ -465,11 +466,19 @@ func _dlg_npc() -> void:
 	desc.custom_minimum_size = Vector2(380, 0)
 	var hid := CheckBox.new()
 	hid.text = "Skrytý (hráči ho neuvidí)"
+	var pv := PortraitView.make(str(n.get("portrait", "")), 72, UISkin.NEUTRAL, str(n["name"]))
 	var reroll := UITheme.button("Jiné", func():
 		n = NpcGen.npc()
 		name_e.text = str(n["name"])
-		desc.text = NpcGen.describe(n))
-	var box := UITheme.vbox([UITheme.hbox([UITheme.expand(name_e), reroll]), desc, hid])
+		desc.text = NpcGen.describe(n)
+		pv.fallback_name = str(n["name"])
+		pv.set_portrait(str(n.get("portrait", ""))))
+	var pick := UITheme.button("Portrét…", func():
+		PortraitPicker.open(self, [["NPC", UISkin.portraits_with_prefix("npc_")], ["Postavy", UISkin.portraits_with_prefix("pc_")],
+			["Monstra", UISkin.portraits_with_prefix("m_")]], str(n.get("portrait", "")), null, func(id):
+				n["portrait"] = id
+				pv.set_portrait(id), true), "Vybrat jiný portrét")
+	var box := UITheme.vbox([UITheme.hbox([pv, UITheme.vbox([UITheme.hbox([UITheme.expand(name_e), reroll]), desc])]), UITheme.hbox([hid, pick])])
 	var d := ConfirmationDialog.new()
 	d.title = "Rychlé NPC"
 	d.ok_button_text = "Postavit na mapu"
@@ -477,7 +486,7 @@ func _dlg_npc() -> void:
 	d.add_button("Uložit do wiki", true, "wiki")
 	d.add_child(box)
 	d.confirmed.connect(func():
-		_npc = {"name": name_e.text.strip_edges(), "hidden": hid.button_pressed}
+		_npc = {"name": name_e.text.strip_edges(), "hidden": hid.button_pressed, "portrait": str(n.get("portrait", ""))}
 		mode = "place_npc"
 		_update_mode_text()
 		_refresh_side())

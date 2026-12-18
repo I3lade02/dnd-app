@@ -205,7 +205,14 @@ func _refresh_side() -> void:
 func _creature_card(c: Dictionary) -> Control:
 	var v := VBoxContainer.new()
 	var name_l := UITheme.label(str(c.get("name", "")), 20, UISkin.token_color(c).lightened(0.3))
-	v.add_child(name_l)
+	if UISkin.portrait_texture(str(c.get("portrait", ""))) != null:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		head.add_child(PortraitView.make(str(c["portrait"]), 56, UISkin.token_color(c)))
+		head.add_child(UITheme.expand(name_l))
+		v.add_child(head)
+	else:
+		v.add_child(name_l)
 	var line := ""
 	if c.has("hp"):
 		line = "HP %d/%d" % [int(c["hp"]), int(c.get("hp_max", 0))]

@@ -119,3 +119,59 @@ static func initials(name: String) -> String:
 			return parts[0].substr(0, 1).to_upper() + last
 		return (parts[0].substr(0, 1) + parts[1].substr(0, 1)).to_upper()
 	return name.substr(0, 2).capitalize() if name.length() > 1 else name.to_upper()
+
+
+# --- Portréty (client/theme/portraits, vygenerované v Meshy, upravené tools/make_portraits.gd) -----------------
+# Tvor nese veřejný klíč „portrait“ (id obrázku). Token kreslí portrét v kruhu (výřez kolem hlavy), okraj v barvě
+# strany; chybí-li obrázek, zůstává kolečko s iniciálami.
+const PORTRAIT_DIR := "res://client/theme/portraits/"
+const PORTRAIT_TOKEN_UV := Rect2(0.18, 0.06, 0.64, 0.64)   # výřez hlavy pro kulatý token (v 0–1)
+const SPECIES_CZ := {"human": "Člověk", "dwarf": "Trpaslík", "elf": "Elf", "halfling": "Půlčík", "orc": "Ork"}
+const CLASS_CZ := {"fighter": "bojovník", "rogue": "tulák", "cleric": "klerik", "wizard": "kouzelník"}
+
+static var _por_cache: Dictionary = {}
+
+
+static func portrait_texture(id: String) -> Texture2D:
+	if id == "":
+		return null
+	if _por_cache.has(id):
+		return _por_cache[id]
+	var path := PORTRAIT_DIR + id + ".jpg"
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_por_cache[id] = tex
+	return tex
+
+
+static func draw_portrait_circle(ci: CanvasItem, tex: Texture2D, center: Vector2, radius: float, modulate: Color = Color.WHITE,
+		uv: Rect2 = PORTRAIT_TOKEN_UV) -> void:
+	# Portrét jako kruhový polygon s UV – bez masek a shaderů.
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var seg := 40
+	for i in seg:
+		var a := TAU * i / seg
+		var d := Vector2(cos(a), sin(a))
+		pts.append(center + d * radius)
+		uvs.append(uv.get_center() + d * uv.size / 2.0)
+	ci.draw_colored_polygon(pts, modulate, uvs, tex)
+
+
+static func portraits_with_prefix(prefix: String) -> Array:
+	return PortraitList.IDS.filter(func(id): return str(id).begins_with(prefix))
+
+
+static func portrait_label(id: String, db: ContentDB = null) -> String:
+	var parts := id.split("_")
+	var g := ""
+	if parts.size() > 2 and parts[parts.size() - 1] in ["m", "f"]:
+		g = " (žena)" if parts[parts.size() - 1] == "f" else " (muž)"
+	if id.begins_with("m_"):
+		var mid := id.substr(2)
+		var name := str(db.monster(mid).get("name", "")) if db != null else ""
+		return (name if name != "" else mid.capitalize())
+	if id.begins_with("pc_") and parts.size() >= 3:
+		return "%s %s%s" % [SPECIES_CZ.get(parts[1], parts[1].capitalize()), CLASS_CZ.get(parts[2], parts[2]), g]
+	if id.begins_with("npc_") and parts.size() >= 2:
+		return "%s%s" % [NpcGen.occupation_name(parts[1]), g]
+	return id

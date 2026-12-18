@@ -19,8 +19,8 @@ func _initialize() -> void:
 	var grid := GridView.new()
 	grid.map_override = m
 	grid.source = {"map_id": m["id"], "grid": TacticalGrid.data_from_map(m), "creatures": {
-		"pc_a": {"id": "pc_a", "name": "Thorin", "side": "party", "pos": [3, 3], "hp": 20, "hp_max": 24, "size": "medium"},
-		"m_g": {"id": "m_g", "name": "Goblin 1", "side": "enemy", "pos": [14, 8], "hp": 4, "hp_max": 10, "size": "small"}}}
+		"pc_a": {"id": "pc_a", "name": "Thorin", "side": "party", "portrait": "pc_dwarf_fighter_m", "pos": [3, 3], "hp": 20, "hp_max": 24, "size": "medium"},
+		"m_g": {"id": "m_g", "name": "Goblin 1", "side": "enemy", "portrait": "m_goblin_warrior", "pos": [14, 8], "hp": 4, "hp_max": 10, "size": "small"}}}
 	root.add_child(grid)
 	grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await create_timer(0.3).timeout

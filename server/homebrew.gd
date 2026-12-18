@@ -49,6 +49,8 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 	x["name"] = str(x.get("name", "")).strip_edges().left(80)
 	x["source"] = "homebrew"
 	x.erase("homebrew")
+	if x.has("portrait") and not (str(x["portrait"]) != "" and CharacterBuilder.valid_portrait(x["portrait"])):
+		x.erase("portrait")
 	match kind:
 		"monsters":
 			var cr := str(x.get("cr", "1"))

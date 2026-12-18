@@ -13,7 +13,7 @@ const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "
 const PC_PRIVATE_KEYS := ["abilities", "save_bonus", "skill_bonus", "skill_prof", "attacks", "spells", "slots", "resources",
 	"free_casts", "features", "spellcasting", "masteries", "sneak_dice", "stealth", "bonus_actions", "traits_text"]
 const CHAR_SUMMARY_KEYS := ["id", "name", "class", "species", "background", "level", "owner_user_id", "approved", "hp",
-	"token_color", "description", "lineage", "dead", "conditions", "safety"]
+	"token_color", "description", "lineage", "dead", "conditions", "safety", "portrait"]
 
 
 static func hp_status(hp: int, hp_max: int) -> String:

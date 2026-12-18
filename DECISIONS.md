@@ -260,3 +260,26 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   „rock“ je skalní stěna, jinak zdivo. Dveře jsou dřevěné křídlo osazené podle sousedních zdí (otevřené
   vyklopené, zamčené s kováním). Šrafování obtížného terénu jen bez textury – s texturou je obtížnost
   vidět na povrchu (a hledání cesty ji započítá). Jas textur: `UISkin.TILE_TINT`.
+
+## Portréty (po M12)
+
+- **2026-12-18 – Portréty z Meshy.** Na přání uživatele („použij všechny dostupné tokeny, pusť se do postav“).
+  83 portrétů (13 monster ze SRD obsahu, 40 postav = 5 druhů × 4 povolání × muž/žena, 30 NPC = 15 povolání
+  z generátoru × muž/žena), `nano-banana-pro`, 9 kreditů za kus = 747 kreditů. Zkušební medailony z prvního
+  promptu (kruh s rámečkem, nejednotné okraje) se zahodily; konečný prompt chce čtvercový portrét bez rámu
+  s tmavým pozadím přes celý obrázek, kolečko ořezává až hra. Prompt a seznam v `client/theme/portraits/PROMPTS.md`.
+- **Uložení.** JPG 384 px (`client/theme/portraits/<id>.jpg`, importované jako ztrátový WebP s mipmapami),
+  dohromady 2,6 MB; web export narostl z 2,9 na 4,9 MB. Seznam id je vygenerovaný skript `PortraitList.IDS`,
+  protože export neumí vypsat složku a JSON mimo `data/` se do exportu nebalí.
+- **Veřejný klíč `portrait` na tvorovi.** `monster_id` hráči nedostanou (tajné), takže portrét nejde odvodit
+  na klientu – server ho dá do tvora při jeho vzniku (`m_<monster_id>`, u postavy `CharacterBuilder.portrait_of`).
+  Hráči tím vidí, jak monstrum vypadá, ale ne jeho statistiky. Homebrew monstrum může mít vlastní `portrait`
+  (třeba půjčený vlk); bez něj zkouší `m_<id>` a když obrázek není, kreslí se iniciály jako dřív.
+- **Volba portrétu.** Tvorba postavy navrhne portrét podle druhu a povolání (pohlaví náhodně, dokud hráč
+  nevybere sám); na kartě postavy ho majitel nebo DM změní kliknutím (`char.update` s `portrait`, prázdné =
+  výchozí). Starým postavám bez portrétu se vybere podle druhu a povolání a hashe id. Předpřipravené postavy
+  mají portrét zadaný. NPC z generátoru dostane portrét podle povolání a pohlaví, DM ho může změnit.
+  Server přijímá jen id `^[a-z0-9_]{1,48}$` (žádné cesty).
+- **Žeton.** Portrét v kolečku přes barevný kroužek strany, výřez na obličej (`UISkin.PORTRAIT_TOKEN_UV`);
+  mrtvý tvor šedě, zásah bíle problikne; u očíslovaných monster (Goblin 1, 2…) malé číslo v rohu.
+

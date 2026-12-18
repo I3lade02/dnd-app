@@ -117,6 +117,8 @@ func _char_create(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dic
 	ch["approved"] = is_dm
 	ch["description"] = str(choices.get("description", "")).left(1000)
 	ch["token_color"] = str(choices.get("token_color", "#4a7fc0"))
+	if CharacterBuilder.valid_portrait(choices.get("portrait", "")):
+		ch["portrait"] = str(choices["portrait"])
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch})])
 	_ok(conn_id, rid, {"char_id": ch["id"]})
 
@@ -131,13 +133,18 @@ func _char_update(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dic
 	for k in ["notes", "description", "token_color"]:
 		if p.has(k):
 			ch[k] = str(p[k]).left(4000)
+	if p.has("portrait"):
+		if str(p["portrait"]) == "":
+			ch.erase("portrait")
+		elif CharacterBuilder.valid_portrait(p["portrait"]):
+			ch["portrait"] = str(p["portrait"])
 	if p.has("choices") and (is_dm or not bool(old.get("approved", false))):
 		var b := CharacterBuilder.build(p["choices"], camp.engine.content)
 		if not b["ok"]:
 			_err(conn_id, "invalid_character", "\n".join(b["errors"]), rid)
 			return
 		var nc: Dictionary = b["character"]
-		for k in ["id", "owner_user_id", "description", "token_color", "notes", "xp"]:
+		for k in ["id", "owner_user_id", "description", "token_color", "notes", "xp", "portrait"]:
 			if ch.has(k):
 				nc[k] = ch[k]
 		nc["approved"] = is_dm and bool(old.get("approved", false))
@@ -832,6 +839,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				for k in ["name", "token_color", "side"]:
 					if p.has(k):
 						tok[k] = str(p[k]).left(40)
+				if p.has("portrait") and (str(p["portrait"]) == "" or CharacterBuilder.valid_portrait(p["portrait"])):
+					tok["portrait"] = str(p["portrait"])
 				if p.has("hidden"):
 					tok["hidden"] = bool(p["hidden"])
 				if p.has("cell"):
@@ -840,6 +849,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				var ec: Array = p.get("cell", [0, 0])
 				tok = Exploration.npc_token("npc_%d" % (camp.seq + 1), str(p.get("name", "NPC")), str(p.get("token_color", "")),
 					Vector2i(int(ec[0]), int(ec[1])), bool(p.get("hidden", false)), str(p.get("side", "neutral")))
+				if CharacterBuilder.valid_portrait(p.get("portrait", "")):
+					tok["portrait"] = str(p["portrait"])
 			evs.append(camp.emit(Exploration.TOKEN_SET, {"token": tok}, "dm" if bool(tok.get("hidden", false)) else "all", g))
 		"explore_remove":
 			if not camp.state.get("explore", {}).get("tokens", {}).has(str(p.get("token_id", ""))):

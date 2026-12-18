@@ -711,9 +711,16 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 		col.a = 0.45
 	if Conditions.has(c, "invisible"):
 		col.a = minf(col.a, 0.6)
-	# Stín
+	# Stín, okraj v barvě strany a portrét (chybí-li obrázek, jen barevné kolečko s iniciálami)
+	var ptex := UISkin.portrait_texture(str(c.get("portrait", "")))
 	draw_circle(center + Vector2(2, 3), rad, Color(0, 0, 0, 0.35))
 	draw_circle(center, rad, col)
+	if ptex != null:
+		var pm := Color.WHITE.lerp(Color(0.36, 0.36, 0.4), die_k if dead else 0.0)
+		pm.a = col.a
+		UISkin.draw_portrait_circle(self, ptex, center, rad * 0.84, pm)
+		if flashes.has(cid):
+			draw_circle(center, rad * 0.84, Color(1, 1, 1, 0.8 * clampf(flashes[cid] / 0.25, 0, 1)))
 	# Kroužek HP
 	if not dead:
 		var frac := -1.0
@@ -744,11 +751,23 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 			_text(center + Vector2(rad, -rad), "×%d" % cnt, 16, Color(1, 0.7, 0.3), true)
 	if hidden:
 		_text(center + Vector2(-rad, -rad - 4), "skrytý", 12, Color(0.9, 0.9, 0.6), true)
-	# Iniciály
-	var fs := int(clampf(rad * 0.75, 9, 40))
-	var txt := UISkin.initials(str(c.get("name", "?")))
-	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-	draw_string(font, center + Vector2(-tw.x / 2.0, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if not dead else 0.5))
+	# Iniciály (bez portrétu), s portrétem jen číslo u „Goblin 2“ – ať jdou stejná monstra rozlišit
+	if ptex == null:
+		var fs := int(clampf(rad * 0.75, 9, 40))
+		var txt := UISkin.initials(str(c.get("name", "?")))
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		draw_string(font, center + Vector2(-tw.x / 2.0, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if not dead else 0.5))
+	else:
+		var words := str(c.get("name", "")).strip_edges().split(" ", false)
+		if words.size() >= 2 and words[words.size() - 1].is_valid_int():
+			var num := words[words.size() - 1]
+			var br := clampf(rad * 0.34, 7.0, 16.0)
+			var bc := center + Vector2(rad * 0.72, rad * 0.72)
+			draw_circle(bc, br, Color(0.07, 0.07, 0.09, 0.92 * col.a))
+			draw_arc(bc, br, 0, TAU, 24, Color(col, col.a), 1.5, true)
+			var bfs := int(br * 1.25)
+			var bw := font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
+			draw_string(font, bc + Vector2(-bw / 2.0, bfs * 0.36), num, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Color(1, 1, 1, col.a))
 	if dead:
 		var xa := 0.7 * die_k
 		draw_line(center + Vector2(-rad * 0.6, -rad * 0.6), center + Vector2(rad * 0.6, rad * 0.6), Color(0.1, 0.1, 0.1, xa), 3.0)

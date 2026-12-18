@@ -53,6 +53,7 @@ static func apply(s: Dictionary, t: String, d: Dictionary) -> void:
 static func pc_token(ch: Dictionary, pos: Vector2i) -> Dictionary:
 	return {"id": "pc_" + str(ch.get("id", "")), "char_id": str(ch.get("id", "")), "name": str(ch.get("name", "")),
 		"side": "party", "token_color": str(ch.get("token_color", "")), "size": str(ch.get("size", "medium")),
+		"portrait": CharacterBuilder.portrait_of(ch),
 		"owner": str(ch.get("owner_user_id", "")), "pos": [pos.x, pos.y], "hidden": false}
 
 

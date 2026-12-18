@@ -42,8 +42,32 @@ static func npc() -> Dictionary:
 	var female := randf() < 0.5
 	var n := first_name(female)
 	var sur := pick("surname")
-	return {"name": (n + " " + sur).strip_edges(), "first": n, "occupation": pick("occupation"), "trait": pick("trait"),
-		"want": pick("want")}
+	var occ := pick("occupation")
+	return {"name": (n + " " + sur).strip_edges(), "first": n, "occupation": occ, "trait": pick("trait"),
+		"want": pick("want"), "female": female, "portrait": portrait_for(occ, female)}
+
+
+static func slug(text: String) -> String:
+	# „bylinkářka“ -> „bylinkarka“ (id portrétu z povolání).
+	var out := ""
+	for ch0 in text.to_lower():
+		var ch: String = Homebrew.TRANSLIT.get(ch0, ch0)
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			out += ch
+	return out
+
+
+static func portrait_for(occupation: String, female: bool) -> String:
+	# Portrét NPC podle povolání a pohlaví (npc_<povolání>_<m|f>); prázdné, když obrázek neexistuje.
+	var id := "npc_%s_%s" % [slug(occupation), "f" if female else "m"]
+	return id if PortraitList.IDS.has(id) else ""
+
+
+static func occupation_name(key: String) -> String:
+	for occ in tables().get("occupation", []):
+		if slug(str(occ)) == key:
+			return str(occ)
+	return key
 
 
 static func describe(n: Dictionary) -> String:

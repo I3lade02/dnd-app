@@ -610,6 +610,25 @@ static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient
 	return out
 
 
+# --- Portrét ---------------------------------------------------------------------------
+# Id obrázku v client/theme/portraits (bez přípony). Postava si ho může zvolit; jinak výchozí podle rasy,
+# povolání a (stabilně podle id) ženské či mužské varianty. Server jen hlídá tvar id – chybí-li obrázek,
+# klient kreslí kolečko s iniciálami.
+
+static func valid_portrait(p) -> bool:
+	return p is String and RegEx.create_from_string("^[a-z0-9_]{1,48}$").search(p) != null
+
+
+static func default_portrait(c: Dictionary) -> String:
+	var g := "f" if abs(hash(str(c.get("id", c.get("name", ""))))) % 2 == 1 else "m"
+	return "pc_%s_%s_%s" % [str(c.get("species", "human")), str(c.get("class", "fighter")), g]
+
+
+static func portrait_of(c: Dictionary) -> String:
+	var p := str(c.get("portrait", ""))
+	return p if p != "" and valid_portrait(p) else default_portrait(c)
+
+
 # --- Postava → tvor do souboje --------------------------------------------------------
 
 static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dictionary:
@@ -619,6 +638,7 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["side"] = "party"
 	cr["controller"] = str(c.get("owner_user_id", "dm")) if str(c.get("owner_user_id", "")) != "" else "dm"
 	cr["char_id"] = str(c.get("id", ""))
+	cr["portrait"] = portrait_of(c)
 	cr["creature_type"] = "humanoid"
 	cr["size"] = d["size"]
 	var hp: Dictionary = c.get("hp", {})

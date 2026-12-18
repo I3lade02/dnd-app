@@ -540,6 +540,9 @@ func _show_sheet(char_id: String) -> void:
 	sh.save_notes.connect(func(cid, notes):
 		send(Protocol.CHAR_UPDATE, {"char_id": cid, "notes": notes})
 		show_toast("Poznámky uloženy."))
+	sh.portrait_change.connect(func(cid, id):
+		send(Protocol.CHAR_UPDATE, {"char_id": cid, "portrait": id})
+		show_toast("Portrét změněn."))
 	sh.level_up.connect(func(cid):
 		var ch2: Dictionary = cs.campaign.get("characters", {}).get(cid, {})
 		_close_overlay()

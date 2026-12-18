@@ -533,6 +533,13 @@ static func damage_opts() -> Array:
 func _form_monster() -> void:
 	var b := _section("ZÁKLAD")
 	_text(b, "Název", "name")
+	# Portrét na žetonu: některý z existujících (vlastní monstrum si může půjčit třeba vlka), jinak iniciály.
+	var pv := PortraitView.make(str(_getp("portrait", "")), 48, UISkin.ENEMY, str(_getp("name", "?")))
+	var pick := UITheme.button("Vybrat…", func():
+		PortraitPicker.open(self, PortraitPicker.all_groups(), str(_getp("portrait", "")), db, func(id):
+			_setp("portrait", id)
+			pv.set_portrait(id), true), "Portrét na žetonu monstra")
+	_row(b, "Portrét", UITheme.hbox([pv, pick]))
 	_enum(b, "Velikost", "size", SIZES, "medium")
 	_text(b, "Typ", "type", "např. beast, undead, fiend (goblinoid)")
 	var crb := _enum(b, "Nebezpečnost (CR)", "cr", _pairs(Ability.CR_LIST), "1")

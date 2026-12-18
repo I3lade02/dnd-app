@@ -7,6 +7,7 @@ signal close
 signal save_notes(char_id: String, notes: String)
 signal level_up(char_id: String)
 signal resource_change(char_id: String, resource: String, delta: int)
+signal portrait_change(char_id: String, portrait: String)
 
 var db: ContentDB
 
@@ -43,6 +44,16 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	v.add_theme_constant_override("separation", 6)
 	sc.add_child(v)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	var pv := PortraitView.make(CharacterBuilder.portrait_of(ch), 84, UISkin.token_color(ch), str(ch.get("name", "")), true)
+	if editable:
+		pv.tooltip_text = "Klikni pro změnu portrétu"
+		pv.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		pv.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				PortraitPicker.open(self, PortraitPicker.pc_groups(str(ch.get("species", "")), str(ch.get("class", ""))),
+					str(ch.get("portrait", "")), db, func(id): portrait_change.emit(str(ch.get("id", "")), id), true))
+	head.add_child(pv)
 	head.add_child(UITheme.expand(UITheme.title(str(ch.get("name", "")), 28)))
 	head.add_child(UITheme.button("Zavřít", func(): close.emit()))
 	v.add_child(head)

@@ -16,6 +16,9 @@ var _summary: VBoxContainer
 var _name: LineEdit
 var _desc: TextEdit
 var _color: ColorPickerButton
+var _portrait_view: PortraitView
+var _portrait_manual := false            # hráč si portrét vybral sám – změna rasy/povolání ho nepřepíše
+var _gender := "m" if randf() < 0.5 else "f"
 var _bonus_mode := "21"
 
 
@@ -84,7 +87,17 @@ func _build() -> void:
 	_color.custom_minimum_size = Vector2(60, 30)
 	_color.color_changed.connect(func(c): ch["token_color"] = "#" + c.to_html(false))
 	ch["token_color"] = "#" + _color.color.to_html(false)
-	left.add_child(UITheme.hbox([UITheme.label("Barva žetonu", 15), _color]))
+	_portrait_view = PortraitView.make("", 64, _color.color)
+	_color.color_changed.connect(func(c):
+		_portrait_view.ring = c
+		_portrait_view.queue_redraw())
+	var pick_b := UITheme.button("Vybrat portrét…", func():
+		PortraitPicker.open(self, PortraitPicker.pc_groups(str(ch["species"]), str(ch["class"])), str(ch.get("portrait", "")), db,
+			func(id):
+				ch["portrait"] = id
+				_portrait_manual = true
+				_portrait_view.set_portrait(id)), "Portrét na žetonu a kartě postavy")
+	left.add_child(UITheme.hbox([UITheme.label("Barva žetonu", 15), _color, UITheme.label("Portrét", 15), _portrait_view, pick_b]))
 	_opts = VBoxContainer.new()
 	_opts.add_theme_constant_override("separation", 8)
 	left.add_child(_opts)
@@ -108,8 +121,20 @@ func _random_name() -> void:
 
 # --- Volby ----------------------------------------------------------------------------------
 
+func _auto_portrait() -> void:
+	# Dokud si hráč portrét nevybral sám, sleduje rasu a povolání.
+	if _portrait_manual or _portrait_view == null:
+		return
+	var id := "pc_%s_%s_%s" % [str(ch["species"]), str(ch["class"]), _gender]
+	if not PortraitList.IDS.has(id):
+		id = "pc_%s_%s_%s" % [str(ch["species"]), str(ch["class"]), "f" if _gender == "m" else "m"]
+	ch["portrait"] = id if PortraitList.IDS.has(id) else ""
+	_portrait_view.set_portrait(str(ch["portrait"]))
+
+
 func _reset_dependent() -> void:
 	# Po změně druhu/povolání/původu: vynulovat volby, které na nich závisí, a nabídnout rozumné výchozí.
+	_auto_portrait()
 	var cls := db.klass(str(ch["class"]))
 	var bg := db.background(str(ch["background"]))
 	for k in ["skills", "expertise", "weapon_masteries", "cantrips", "prepared", "spellbook", "mi_cantrips", "skilled_skills"]:

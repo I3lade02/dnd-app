@@ -284,10 +284,11 @@ func _section(parent: Control, t: String) -> void:
 
 func _char_card(ch: Dictionary, actions: Array, extra: String = "") -> Control:
 	var row := HBoxContainer.new()
-	var sw := ColorRect.new()
-	sw.color = Color.from_string(str(ch.get("token_color", "#4a7fc0")), Color(0.3, 0.5, 0.8))
-	sw.custom_minimum_size = Vector2(10, 0)
-	row.add_child(sw)
+	row.add_theme_constant_override("separation", 10)
+	var pv := PortraitView.make(CharacterBuilder.portrait_of(ch), 52, Color.from_string(str(ch.get("token_color", "#4a7fc0")),
+		Color(0.3, 0.5, 0.8)), str(ch.get("name", "")))
+	pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pv)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hp = ch.get("hp", {})

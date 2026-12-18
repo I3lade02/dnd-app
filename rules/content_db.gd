@@ -146,6 +146,9 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["side"] = "enemy"
 	c["controller"] = "dm"
 	c["monster_id"] = mid
+	# Portrét (veřejný – monster_id hráči nedostanou): homebrew může mít vlastní, jinak podle id monstra.
+	var por := str(m.get("portrait", ""))
+	c["portrait"] = por if CharacterBuilder.valid_portrait(por) else "m_" + mid
 	c["size"] = str(m.get("size", "medium"))
 	c["creature_type"] = str(m.get("type", "humanoid")).split(" ")[0].to_lower()
 	var hp := int(m.get("hp", {}).get("avg", 1))

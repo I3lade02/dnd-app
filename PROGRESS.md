@@ -90,7 +90,12 @@ Poslední aktualizace: 2026-12-18
 - **Grafika mapy (po M12).** Povrchy mapy (kámen, dlaždice, hlína, suť, voda, bláto, křoví, tráva, led, dřevo),
   zdivo a skalní stěny mají textury vygenerované v Meshy. Zdi vrhají stín na podlahu, dveře jsou dřevěné
   (otevřené, zamčené, svislé), opakování vzoru tlumí nepravidelné ztmavení. Platí pro souboj, průzkum,
-  režim stolu i editor map. Tokeny postav a monster jsou zatím kolečka s iniciálami (další krok).
+  režim stolu i editor map.
+
+- **Portréty (po M12).** 83 portrétů z Meshy (monstra, postavy podle druhu/povolání/pohlaví, NPC podle povolání).
+  Jsou na žetonech na mapě, v liště iniciativy, v panelu vybraného tvora, na kartách postav, v hlavičce karty
+  postavy (kliknutím změna) a při tvorbě postavy. Rychlé NPC i homebrew monstrum si portrét vyberou.
+  Testy `test_portraits.gd`.
 
 ## Jak ověřeno
 
@@ -158,7 +163,7 @@ scripts/test.sh --filter=mastery
 
 ## Otevřené otázky – rozhodne uživatel (kap. 15)
 
-- Grafický styl (teď placeholdery kreslené kódem).
+- Grafický styl (mapa a portréty z Meshy, ovládací prvky kreslené kódem).
 - Finální název aplikace (pracovně „Tabletop“).
 - Hra naživo u stolu vs. online (aplikace umí obojí).
 - Cíl nasazení (připraveno pro k8s na pi-cluster, viz DEPLOY.md).
