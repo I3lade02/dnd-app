@@ -1,0 +1,134 @@
+# character_sheet.gd – karta postavy (odvozené hodnoty přes CharacterBuilder.derive): vlastnosti, záchrany,
+# dovednosti, útoky, kouzla a sloty, zdroje, inventář, poznámky. Cizí postavy jen v souhrnu.
+class_name CharacterSheet
+extends Control
+
+signal close
+signal save_notes(char_id: String, notes: String)
+
+var db: ContentDB
+
+
+func show_character(ch: Dictionary, content: ContentDB, editable: bool) -> void:
+	db = content
+	UITheme.clear(self)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.6)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed:
+			close.emit())
+	add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(900, 720)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	center.add_child(UITheme.panel(sc, 18))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 6)
+	sc.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_child(UITheme.expand(UITheme.title(str(ch.get("name", "")), 28)))
+	head.add_child(UITheme.button("Zavřít", func(): close.emit()))
+	v.add_child(head)
+	var cls := db.klass(str(ch.get("class", "")))
+	var sp := db.species_def(str(ch.get("species", "")))
+	var bgd := db.background(str(ch.get("background", "")))
+	v.add_child(UITheme.label("%s · %s · původ %s · úroveň %d" % [str(sp.get("name", "")), str(cls.get("name", "")), str(bgd.get("name", "")), int(ch.get("level", 1))], 16, UISkin.TEXT_DIM))
+	if str(ch.get("description", "")) != "":
+		var dl := UITheme.label(str(ch["description"]), 14)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(dl)
+	if not ch.has("base_abilities") and not ch.has("abilities"):
+		v.add_child(UITheme.label("(Podrobnosti cizí postavy nevidíš.)", 14, UISkin.TEXT_DIM))
+		return
+	var d := CharacterBuilder.derive(ch, db)
+	var hp: Dictionary = ch.get("hp", {}) if ch.get("hp") is Dictionary else {}
+	v.add_child(UITheme.label("HP %d/%d%s   AC %d (%s%s)   Rychlost %d ft   Iniciativa %s   Pasivní vnímání %d   PB +%d" % [
+		int(hp.get("current", d["hp_max"])), int(d["hp_max"]), (" +%d dočasné" % int(hp.get("temp", 0))) if int(hp.get("temp", 0)) > 0 else "",
+		int(d["ac"]), str(d["armor_name"]), ", štít" if bool(d.get("shield", false)) else "", int(d["speed"]), Ability.fmt_mod(int(d["initiative"])),
+		int(d["passive_perception"]), int(d["pb"])], 16))
+	v.add_child(UITheme.label("XP %d   Kostky životů %s: %d/%d   Zlaťáky %d%s" % [int(ch.get("xp", 0)), str(ch.get("hit_dice", {}).get("die", "")),
+		int(ch.get("hit_dice", {}).get("total", 1)) - int(ch.get("hit_dice", {}).get("spent", 0)), int(ch.get("hit_dice", {}).get("total", 1)),
+		int(ch.get("gold", 0)), "   Heroic Inspiration ✦" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
+	# Vlastnosti a záchrany
+	var g := GridContainer.new()
+	g.columns = 6
+	for a in Ability.ABILITIES:
+		var box := VBoxContainer.new()
+		box.custom_minimum_size = Vector2(130, 0)
+		box.add_child(UITheme.label(Ability.ABILITY_NAMES[a], 13, UISkin.TEXT_DIM))
+		box.add_child(UITheme.label("%d  (%s)" % [int(d["abilities"][a]), Ability.fmt_mod(int(d["mods"][a]))], 22))
+		var save_prof: bool = cls.get("saves", []).has(a)
+		box.add_child(UITheme.label("záchrana %s%s" % [Ability.fmt_mod(int(d["saves"][a])), " ●" if save_prof else ""], 13, UISkin.ACCENT if save_prof else UISkin.TEXT_DIM))
+		g.add_child(UITheme.panel(box, 6))
+	v.add_child(g)
+	# Dovednosti
+	v.add_child(UITheme.label("DOVEDNOSTI", 13, UISkin.ACCENT))
+	var g2 := GridContainer.new()
+	g2.columns = 3
+	var keys: Array = Ability.SKILLS.keys()
+	keys.sort()
+	for s in keys:
+		var prof: bool = d["skill_prof"].has(s)
+		var expt: bool = ch.get("expertise", []).has(s)
+		g2.add_child(UITheme.label("%s %s %s" % ["◆" if expt else ("●" if prof else "○"), Ability.SKILL_NAMES[s], Ability.fmt_mod(int(d["skills"][s]))], 14,
+			UISkin.TEXT if prof else UISkin.TEXT_DIM))
+	v.add_child(g2)
+	# Útoky
+	v.add_child(UITheme.label("ÚTOKY", 13, UISkin.ACCENT))
+	for a in d["attacks"]:
+		var dmg: Array = []
+		for p in a.get("damage", []):
+			dmg.append("%s%s %s" % [str(p.get("dice", "")), (" %s" % Ability.fmt_mod(int(p.get("bonus", 0)))) if int(p.get("bonus", 0)) != 0 else "", str(p.get("type", ""))])
+		var rng := ("dosah %d ft" % int(a.get("reach", 5))) if a.get("kind", "") == "melee" else ("dostřel %s ft" % "/".join(a.get("range", []).map(func(x): return str(x))))
+		v.add_child(UITheme.label("%s  %s  %s  (%s)%s" % [str(a.get("name", "")), Ability.fmt_mod(int(a.get("to_hit", 0))), ", ".join(dmg), rng,
+			("  mastery: " + str(a.get("mastery", ""))) if str(a.get("mastery", "")) != "" else ""], 14))
+	# Kouzla
+	if not d["spellcasting"].is_empty():
+		v.add_child(UITheme.label("KOUZLA – DC %d, útok %s" % [int(d["spellcasting"]["dc"]), Ability.fmt_mod(int(d["spellcasting"]["attack"]))], 13, UISkin.ACCENT))
+		var sl: Array = []
+		for k in d["slots"]:
+			sl.append("%s. kruh %d/%d" % [k, int(d["slots"][k]["current"]), int(d["slots"][k]["max"])])
+		if sl.size() > 0:
+			v.add_child(UITheme.label("Sloty: " + ", ".join(sl), 14))
+		for s in d["spells"]:
+			var spd := db.spell(str(s))
+			var l := UITheme.label("%s (%s)%s – %s" % [str(spd.get("name", s)), "cantrip" if int(spd.get("level", 0)) == 0 else "%d. kruh" % int(spd.get("level", 0)),
+				" [zdarma 1×]" if d["free_casts"].has(s) else "", str(spd.get("desc_cs", spd.get("desc", ""))).left(160)], 13, UISkin.TEXT_DIM)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(l)
+	# Zdroje a schopnosti
+	if not d["resources"].is_empty():
+		var rs: Array = []
+		for k in d["resources"]:
+			var r = d["resources"][k]
+			rs.append("%s %s" % [k, ("%d/%d" % [int(r.get("current", 0)), int(r.get("max", 0))]) if r is Dictionary else str(r)])
+		v.add_child(UITheme.label("Zdroje: " + ", ".join(rs), 14))
+	var fl := UITheme.label("Schopnosti: " + ", ".join(d["features"]), 13, UISkin.TEXT_DIM)
+	fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(fl)
+	# Inventář
+	v.add_child(UITheme.label("INVENTÁŘ", 13, UISkin.ACCENT))
+	var inv: Array = []
+	for it in ch.get("inventory", []):
+		inv.append("%s%s%s" % [db.item_name(str(it.get("item", ""))), (" ×%d" % int(it.get("qty", 1))) if int(it.get("qty", 1)) > 1 else "",
+			" (nasazeno)" if bool(it.get("equipped", false)) else ""])
+	var il := UITheme.label(", ".join(inv), 14)
+	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(il)
+	# Poznámky
+	v.add_child(UITheme.label("POZNÁMKY", 13, UISkin.ACCENT))
+	var notes := TextEdit.new()
+	notes.text = str(ch.get("notes", ""))
+	notes.custom_minimum_size = Vector2(0, 100)
+	notes.editable = editable
+	notes.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(notes)
+	if editable:
+		v.add_child(UITheme.button("Uložit poznámky", func(): save_notes.emit(str(ch.get("id", "")), notes.text)))

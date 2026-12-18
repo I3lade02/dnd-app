@@ -291,7 +291,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
 				var hm := int(creatures[tid].get("hp_max", 1))
 				od["hp_status"] = hp_status(int(d.get("hp_after", creatures[tid].get("hp", 0))), hm)
-				for k in ["hp_before", "hp_after", "temp_before", "temp_after", "amount_raw"]:
+				for k in ["hp_before", "hp_after", "temp_before", "temp_after", "amount_raw", "hp_max"]:
 					od.erase(k)
 			var src := str(d.get("source_id", ""))
 			if src != "" and creatures.has(src) and not creature_visible(creatures[src], fog):
@@ -305,7 +305,11 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 				od.erase("total")
 		EventTypes.EFFECT_ADDED:
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
-				out["data"] = {"target_id": tid, "kind": d.get("kind", ""), "name": d.get("fields", d).get("name", "")}
+				var eff: Dictionary = d.get("effect", {})
+				out["data"] = {"target_id": tid, "effect": {"eid": eff.get("eid", 0), "kind": eff.get("kind", ""), "name": eff.get("name", "")}}
+		EventTypes.ATTACK_RESOLVED:
+			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
+				od.erase("ac")
 		Campaign.CHARACTER_SAVED:
 			od["character"] = filter_character(d.get("character", {}), user_id, false)
 		Campaign.INVITE_CREATED, Campaign.INVITE_REVOKED, Campaign.MAP_SAVED, Campaign.ENCOUNTER_SAVED, Campaign.FOG_CHANGED:

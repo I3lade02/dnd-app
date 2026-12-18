@@ -29,9 +29,9 @@ func _init(server_core: ServerCore) -> void:
 
 
 func connect_to(_url: String = "") -> void:
-	core.connect_client(conn_id, "local")
 	# ServerCore má jednu funkci sender; loopback klienti se registrují v mapě.
 	LoopbackHub.register(core, conn_id, self)
+	core.connect_client(conn_id, "local")
 	status = "open"
 	connected.emit()
 

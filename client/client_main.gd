@@ -1,8 +1,401 @@
-# client_main.gd – vstup klienta (placeholder pro M0).
+# client_main.gd – vstup klienta: připojení k serveru (WebSocket) nebo lokální hra (server v procesu, hot-seat),
+# přihlášení (heslo / token / --dev-user), přepínání obrazovek (přihlášení → kampaně → kampaň ↔ souboj, tvorba
+# postavy, karta postavy). Argumenty: --server-url=ws://… --dev-user=dm --local. Na webu se adresa serveru
+# odvodí z URL stránky (Protocol.web_server_url).
 extends Node
 
+const PREFS_PATH := "user://client_prefs.json"
+
 var args: Dictionary = {}
+var conn = null                    # NetClient nebo LoopbackClient
+var cs := ClientState.new()
+var db: ContentDB
+var ui: Control
+var screen: Control
+var screen_kind := ""
+var overlay: Control
+var toast: Label
+var _toast_t := 0.0
+var server_url := ""
+var server_dev := false
+var local_core: ServerCore = null
+var dev_user := ""
+var auto_open := ""
+var remember := true
+var user: Dictionary = {}
+var prefs: Dictionary = {}
+var stay_in_lobby := false
+var _was_in_combat := false
+var _status_text := ""
 
 
 func _ready() -> void:
-	print("[client] start, args=", args)
+	DisplayServer.window_set_title("Tabletop" + ((" – " + str(args["dev-user"])) if args.has("dev-user") else ""))
+	db = ContentDB.load_default()
+	var loaded = JsonUtil.load_file(PREFS_PATH, {})
+	prefs = loaded if loaded is Dictionary else {}
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	ui = Control.new()
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.theme = UITheme.build()
+	layer.add_child(ui)
+	var bg := ColorRect.new()
+	bg.color = UISkin.BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(bg)
+	toast = UITheme.label("", 17)
+	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.add_theme_constant_override("outline_size", 6)
+	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	toast.z_index = 100
+	cs.changed.connect(_on_state_changed)
+	cs.server_error.connect(_on_server_error)
+	cs.campaigns_listed.connect(func(_l):
+		if screen is CampaignListScreen:
+			(screen as CampaignListScreen).refresh())
+	get_tree().root.size_changed.connect(_update_scale)
+	if args.has("tile") and not OS.has_feature("web"):
+		_apply_tile(str(args["tile"]))
+	_update_scale()
+	if args.has("dev-user"):
+		dev_user = str(args["dev-user"])
+		auto_open = str(args.get("campaign", "demo"))
+	_show_login()
+	ui.add_child(toast)
+	if args.has("local"):
+		start_local()
+	else:
+		_connect(_initial_url())
+
+
+func _apply_tile(spec: String) -> void:
+	# --tile=i/n: rozmístí okna vedle sebe (run_local.sh). Pro 3 okna: DM vlevo na půl obrazovky,
+	# hráči vpravo nad sebou (čitelnější než tři úzké sloupce).
+	var parts := spec.split("/")
+	if parts.size() != 2:
+		return
+	var i := int(parts[0])
+	var n := maxi(1, int(parts[1]))
+	var r := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var title_h := 28
+	var rect := Rect2i()
+	if n == 3:
+		var half := r.size.x / 2
+		if i == 0:
+			rect = Rect2i(r.position.x, r.position.y + title_h, half, r.size.y - title_h)
+		else:
+			var hh := (r.size.y - 2 * title_h) / 2
+			rect = Rect2i(r.position.x + half, r.position.y + title_h + (i - 1) * (hh + title_h), r.size.x - half, hh)
+	else:
+		var w := r.size.x / n
+		rect = Rect2i(r.position.x + i * w, r.position.y + title_h, w, r.size.y - title_h)
+	DisplayServer.window_set_size(rect.size)
+	DisplayServer.window_set_position(rect.position)
+
+
+func _update_scale() -> void:
+	# Měřítko UI podle velikosti okna (základ 1600×900); funguje i na Retina, kde má okno víc pixelů.
+	var s := Vector2(DisplayServer.window_get_size())
+	var f := clampf(minf(s.x / 1600.0, s.y / 900.0), 0.6, 2.5)
+	if absf(get_tree().root.content_scale_factor - f) > 0.01:
+		get_tree().root.content_scale_factor = f
+
+
+func _initial_url() -> String:
+	if args.has("server-url"):
+		return str(args["server-url"])
+	if OS.has_feature("web"):
+		var href = JavaScriptBridge.eval("window.location.href", true)
+		return Protocol.web_server_url(str(href))
+	return str(prefs.get("server_url", "ws://127.0.0.1:%d" % Protocol.DEFAULT_PORT))
+
+
+func _save_prefs() -> void:
+	JsonUtil.save_file_atomic(PREFS_PATH, prefs, "\t")
+
+
+# --- Spojení -------------------------------------------------------------------------------
+
+func _connect(url: String) -> void:
+	if conn != null:
+		conn.close()
+	server_url = url
+	var nc := NetClient.new()
+	nc.message.connect(_on_message)
+	nc.connected.connect(_on_connected)
+	nc.disconnected.connect(_on_disconnected)
+	conn = nc
+	_set_status("Připojuji k %s…" % url)
+	nc.connect_to(url)
+
+
+func start_local() -> void:
+	# Lokální hra: server běží uvnitř aplikace (data v user://local_server), přihlásí se dev uživatel DM.
+	if conn != null:
+		conn.close()
+	if local_core == null:
+		var dir := ProjectSettings.globalize_path("user://local_server")
+		DirAccess.make_dir_recursive_absolute(dir)
+		local_core = ServerCore.new(dir, true)
+		local_core.log_enabled = false
+		DevSeed.seed(local_core)
+	var lc := LoopbackClient.new(local_core)
+	lc.message.connect(_on_message)
+	lc.connected.connect(_on_connected)
+	conn = lc
+	server_url = "lokálně"
+	if dev_user == "":
+		dev_user = "dm"
+		auto_open = "demo"
+	lc.connect_to()
+
+
+func _process(delta: float) -> void:
+	if conn != null:
+		conn.poll()
+	if local_core != null:
+		local_core.tick()
+	if _toast_t > 0.0:
+		_toast_t -= delta
+		toast.modulate.a = clampf(_toast_t / 0.6, 0.0, 1.0)
+
+
+func _on_connected() -> void:
+	_set_status("Připojeno k %s" % server_url)
+	if not user.is_empty():
+		return  # obnovu po výpadku řeší NetClient (token + znovuotevření kampaně)
+	if dev_user != "":
+		conn.request(Protocol.AUTH_DEV, {"username": dev_user})
+	elif str(prefs.get("tokens", {}).get(server_url, "")) != "":
+		conn.request(Protocol.AUTH_RESUME, {"token": str(prefs["tokens"][server_url])})
+
+
+func _on_disconnected() -> void:
+	_set_status("Spojení se serverem ztraceno – zkouším znovu…", true)
+	show_toast("Spojení přerušeno, obnovuji…", true)
+
+
+func _set_status(t: String, err: bool = false) -> void:
+	_status_text = t
+	if screen is LoginScreen:
+		(screen as LoginScreen).set_status(t, err)
+
+
+func send(t: String, p: Dictionary = {}) -> void:
+	if conn != null:
+		conn.request(t, p)
+
+
+# --- Zprávy ze serveru ----------------------------------------------------------------------
+
+func _on_message(t: String, p: Dictionary, _id: String) -> void:
+	match t:
+		Protocol.HELLO:
+			server_dev = bool(p.get("dev", false))
+			if screen is LoginScreen:
+				(screen as LoginScreen).set_dev(server_dev)
+		Protocol.AUTH_OK:
+			var first := user.is_empty()
+			user = p.get("user", {})
+			if remember and dev_user == "" and local_core == null:
+				var toks: Dictionary = prefs.get("tokens", {})
+				toks[server_url] = str(p.get("token", ""))
+				prefs["tokens"] = toks
+				_save_prefs()
+			if first:
+				if auto_open != "":
+					var cid := auto_open
+					auto_open = ""
+					conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0})
+				else:
+					_show_list()
+				conn.request(Protocol.CAMPAIGN_LIST)
+		Protocol.OK:
+			if p.has("campaign_id") and screen is CampaignListScreen:
+				open_campaign(str(p["campaign_id"]))
+	cs.handle(t, p)
+	if t == Protocol.CAMPAIGN_SNAPSHOT and not (screen_kind in ["campaign", "combat", "creator"]):
+		_show_campaign_or_combat()
+
+
+func _on_server_error(code: String, message: String) -> void:
+	if code == "bad_token":
+		var toks: Dictionary = prefs.get("tokens", {})
+		toks.erase(server_url)
+		prefs["tokens"] = toks
+		_save_prefs()
+		user = {}
+	if screen is LoginScreen:
+		(screen as LoginScreen).set_status(message, true)
+	elif screen is CampaignListScreen:
+		(screen as CampaignListScreen).set_status(message, true)
+	elif not (screen is CombatScreen):
+		show_toast(message, true)
+
+
+func _on_state_changed() -> void:
+	var inc := cs.in_combat()
+	if inc and not _was_in_combat:
+		stay_in_lobby = false
+	_was_in_combat = inc
+	if screen_kind == "campaign" and inc and not stay_in_lobby:
+		_show_combat()
+	elif screen_kind == "combat" and not inc:
+		show_toast("Souboj skončil.")
+		_show_campaign()
+
+
+# --- Obrazovky -------------------------------------------------------------------------------
+
+func _set_screen(s: Control, kind: String) -> void:
+	if screen != null:
+		screen.queue_free()
+	_close_overlay()
+	screen = s
+	screen_kind = kind
+	ui.add_child(s)
+	ui.move_child(s, 1)
+
+
+func _show_login() -> void:
+	var s := LoginScreen.new()
+	s.server_url = server_url if server_url != "" else _initial_url()
+	s.login.connect(func(u, pw, rem):
+		remember = rem
+		dev_user = ""
+		conn.request(Protocol.AUTH_LOGIN, {"username": u, "password": pw}))
+	s.register.connect(func(u, pw, rem):
+		remember = rem
+		dev_user = ""
+		conn.request(Protocol.AUTH_REGISTER, {"username": u, "password": pw}))
+	s.dev_login.connect(func(u):
+		dev_user = u
+		auto_open = "demo"
+		conn.request(Protocol.AUTH_DEV, {"username": u}))
+	s.change_server.connect(func(url):
+		if url == "":
+			return
+		prefs["server_url"] = url
+		_save_prefs()
+		local_core = null
+		_connect(url))
+	s.play_local.connect(func():
+		dev_user = ""
+		start_local())
+	_set_screen(s, "login")
+	s.set_dev(server_dev)
+	s.set_status(_status_text)
+
+
+func _show_list() -> void:
+	var s := CampaignListScreen.new()
+	s.cs = cs
+	s.username = str(user.get("username", ""))
+	s.open_campaign.connect(open_campaign)
+	s.create_campaign.connect(func(n): conn.request(Protocol.CAMPAIGN_CREATE, {"name": n}))
+	s.join_campaign.connect(func(code): conn.request(Protocol.CAMPAIGN_JOIN, {"invite_code": code}))
+	s.logout.connect(_logout)
+	_set_screen(s, "list")
+	conn.request(Protocol.CAMPAIGN_LIST)
+
+
+func open_campaign(cid: String) -> void:
+	cs.reset_campaign()
+	if conn is NetClient:
+		(conn as NetClient).last_seq = 0
+	conn.request(Protocol.CAMPAIGN_OPEN, {"campaign_id": cid, "last_seq": 0})
+
+
+func _logout() -> void:
+	conn.request(Protocol.AUTH_LOGOUT, {"token": str(conn.token)})
+	var toks: Dictionary = prefs.get("tokens", {})
+	toks.erase(server_url)
+	prefs["tokens"] = toks
+	_save_prefs()
+	user = {}
+	dev_user = ""
+	cs.reset_campaign()
+	_show_login()
+
+
+func _show_campaign_or_combat() -> void:
+	if cs.in_combat() and not stay_in_lobby:
+		_show_combat()
+	else:
+		_show_campaign()
+
+
+func _show_campaign() -> void:
+	var s := CampaignScreen.new()
+	s.setup(cs, db)
+	s.send.connect(send)
+	s.back.connect(func():
+		conn.request(Protocol.CAMPAIGN_CLOSE, {})
+		cs.reset_campaign()
+		_show_list())
+	s.to_combat.connect(func():
+		stay_in_lobby = false
+		_show_combat())
+	s.new_character.connect(_show_creator)
+	s.show_sheet.connect(_show_sheet)
+	s.set_prefs.connect(func(pp): send(Protocol.PREFS_SET, pp))
+	_set_screen(s, "campaign")
+
+
+func _show_combat() -> void:
+	var s := CombatScreen.new()
+	s.setup(cs)
+	s.send.connect(send)
+	s.leave.connect(func():
+		stay_in_lobby = true
+		_show_campaign())
+	_set_screen(s, "combat")
+
+
+func _show_creator() -> void:
+	var s := CharacterCreator.new()
+	s.setup(cs, db)
+	s.cancel.connect(_show_campaign)
+	s.request_rolls.connect(func(): send(Protocol.CHAR_ROLL_ABILITIES, {}))
+	s.submit.connect(func(choices):
+		conn.request(Protocol.CHAR_CREATE, {"choices": choices}, func(t, p):
+			if t == Protocol.OK:
+				show_toast("Postava odeslána." if not cs.is_dm() else "Postava vytvořena.")
+				_show_campaign()
+			else:
+				show_toast(str(p.get("message", "Chyba")), true)))
+	_set_screen(s, "creator")
+
+
+func _show_sheet(char_id: String) -> void:
+	var ch: Dictionary = cs.campaign.get("characters", {}).get(char_id, {})
+	if ch.is_empty():
+		return
+	_close_overlay()
+	var sh := CharacterSheet.new()
+	ui.add_child(sh)
+	ui.move_child(sh, ui.get_child_count() - 2)
+	var editable := cs.is_dm() or str(ch.get("owner_user_id", "")) == cs.user_id()
+	sh.show_character(ch, db, editable)
+	sh.close.connect(_close_overlay)
+	sh.save_notes.connect(func(cid, notes):
+		send(Protocol.CHAR_UPDATE, {"char_id": cid, "notes": notes})
+		show_toast("Poznámky uloženy."))
+	overlay = sh
+
+
+func _close_overlay() -> void:
+	if overlay != null and is_instance_valid(overlay):
+		overlay.queue_free()
+	overlay = null
+
+
+func show_toast(t: String, err: bool = false) -> void:
+	toast.text = t
+	toast.add_theme_color_override("font_color", Color(1, 0.55, 0.5) if err else UISkin.TEXT)
+	toast.modulate.a = 1.0
+	_toast_t = 3.5
+	toast.reset_size()
+	toast.position = Vector2((ui.size.x - toast.size.x) / 2.0, 60)

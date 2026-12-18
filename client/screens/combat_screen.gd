@@ -1,0 +1,771 @@
+# combat_screen.gd – obrazovka souboje (DM i hráč): iniciativa nahoře, vlevo karta tvora + akce, uprostřed mapa,
+# vpravo log a chat, dole nástroje DM. Interakce: pohyb (klik = náhled cesty a ceny, druhý klik = potvrzení,
+# varování před příležitostným útokem), cílení útoků a kouzel, náhled oblasti, reakce a fyzické kostky.
+class_name CombatScreen
+extends Control
+
+signal send(t: String, p: Dictionary)
+signal leave
+
+var cs: ClientState
+var eng: RulesEngine
+var grid: GridView
+var dice: DicePopup
+var player: EventPlayer
+var log_panel: LogPanel
+var init_bar: InitiativeBar
+var actions: ActionPanel
+var side: VBoxContainer
+var info_box: VBoxContainer
+var dm_bar: HFlowContainer
+var reaction: ReactionDialog
+var banner: Label
+var toast: Label
+var speed_btn: Button
+
+var mode := ""                 # "", attack, spell, help, dm_move, dm_place, dm_door
+var mode_data: Dictionary = {}
+var actor_id := ""
+var pending_move := Vector2i(-1, -1)
+var _banner_t := 0.0
+var _toast_t := 0.0
+var _last_turn_id := -1
+var _last_prompt := ""
+
+
+func setup(state: ClientState) -> void:
+	cs = state
+	eng = RulesEngine.new(ContentDB.load_default())
+	_build()
+	cs.changed.connect(_on_changed)
+	cs.events_received.connect(_on_events)
+	cs.prompt_received.connect(func(_p): _update_prompt())
+	cs.server_error.connect(func(_c, m): show_toast(m, true))
+	log_panel.rebuild()
+	_on_changed()
+
+
+func _build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_theme_constant_override("separation", 4)
+	add_child(root)
+	# Horní lišta
+	var top := HBoxContainer.new()
+	init_bar = InitiativeBar.new()
+	init_bar.cs = cs
+	init_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	init_bar.creature_clicked.connect(func(cid): _select(cid))
+	init_bar.reorder.connect(func(o): send.emit("dm.reorder_initiative", {"order": o}))
+	var scroll_init := ScrollContainer.new()
+	scroll_init.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_init.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll_init.custom_minimum_size = Vector2(0, 42)
+	scroll_init.add_child(init_bar)
+	top.add_child(scroll_init)
+	speed_btn = UITheme.button("Animace 1×", _cycle_speed, "Rychlost animací")
+	top.add_child(speed_btn)
+	top.add_child(UITheme.button("Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (souboj běží dál)"))
+	root.add_child(UITheme.panel(top))
+	# Střed
+	var mid := HBoxContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 4)
+	root.add_child(mid)
+	var left_scroll := ScrollContainer.new()
+	left_scroll.custom_minimum_size = Vector2(330, 0)
+	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var left_panel := UITheme.panel(left_scroll)
+	left_panel.custom_minimum_size = Vector2(350, 0)
+	mid.add_child(left_panel)
+	side = VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_scroll.add_child(side)
+	info_box = VBoxContainer.new()
+	side.add_child(info_box)
+	side.add_child(HSeparator.new())
+	actions = ActionPanel.new()
+	actions.cs = cs
+	actions.eng = eng
+	actions.begin_attack.connect(_begin_attack)
+	actions.begin_spell.connect(_begin_spell)
+	actions.begin_help.connect(func(): _set_mode("help", {}))
+	actions.do_action.connect(_do_action)
+	side.add_child(actions)
+	grid = GridView.new()
+	grid.cs = cs
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.cell_clicked.connect(_on_cell_clicked)
+	grid.cell_hovered.connect(_on_cell_hovered)
+	mid.add_child(grid)
+	log_panel = LogPanel.new()
+	log_panel.cs = cs
+	log_panel.custom_minimum_size = Vector2(330, 0)
+	log_panel.chat_send.connect(func(t): send.emit(Protocol.CHAT_SEND, {"text": t}))
+	mid.add_child(UITheme.panel(log_panel))
+	# Spodní lišta DM
+	dm_bar = HFlowContainer.new()
+	dm_bar.add_theme_constant_override("h_separation", 4)
+	dm_bar.add_theme_constant_override("v_separation", 4)
+	root.add_child(UITheme.panel(dm_bar))
+	# Překryvné prvky
+	dice = DicePopup.new()
+	add_child(dice)
+	dice.visible = false
+	player = EventPlayer.new()
+	player.grid = grid
+	player.dice = dice
+	player.cs = cs
+	player.banner.connect(func(t): show_banner(t))
+	add_child(player)
+	reaction = ReactionDialog.new()
+	reaction.answered.connect(func(pid, payload):
+		var p: Dictionary = payload.duplicate()
+		p["prompt_id"] = pid
+		send.emit(Protocol.REACTION_ANSWER, p))
+	add_child(reaction)
+	reaction.set_anchors_preset(Control.PRESET_CENTER)
+	banner = UITheme.label("", 30, UISkin.ACCENT)
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	banner.position.y = 70
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_theme_constant_override("outline_size", 6)
+	banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	add_child(banner)
+	toast = UITheme.label("", 17)
+	toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.add_theme_constant_override("outline_size", 6)
+	toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	add_child(toast)
+
+
+# --- Aktualizace -------------------------------------------------------------------------
+
+func _on_changed() -> void:
+	if cs.combat.is_empty():
+		return
+	grid.sync_from_state()
+	init_bar.rebuild()
+	var cur := cs.current_id()
+	if cs.can_control(cur):
+		actor_id = cur
+	elif actor_id == "" or not cs.can_control(actor_id):
+		var mine := cs.my_creature_ids()
+		actor_id = mine[0] if mine.size() > 0 else ""
+	if int(cs.combat.get("turn_id", 0)) != _last_turn_id:
+		_last_turn_id = int(cs.combat.get("turn_id", 0))
+		_set_mode("", {})
+		if cs.can_control(cur):
+			grid.selected_cid = cur
+			if not cs.is_dm() or cs.creature(cur).get("kind", "") != "pc":
+				pass
+	if grid.selected_cid == "" or cs.creature(grid.selected_cid).is_empty():
+		grid.selected_cid = actor_id if actor_id != "" else cur
+	_refresh_side()
+	_refresh_overlays()
+	_build_dm_bar()
+	_update_prompt()
+
+
+func _on_events(evs: Array) -> void:
+	log_panel.add_events(evs)
+	player.enqueue(evs)
+
+
+func _refresh_side() -> void:
+	UITheme.clear(info_box)
+	var sel := grid.selected_cid
+	var c := cs.creature(sel)
+	if not c.is_empty():
+		info_box.add_child(_creature_card(c))
+	actions.actor_id = actor_id if cs.current_id() == actor_id else (actor_id if actor_id != "" else "")
+	actions.rebuild()
+	if mode == "spell":
+		_spell_mode_controls()
+
+
+func _creature_card(c: Dictionary) -> Control:
+	var v := VBoxContainer.new()
+	var name_l := UITheme.label(str(c.get("name", "")), 20, UISkin.token_color(c).lightened(0.3))
+	v.add_child(name_l)
+	var line := ""
+	if c.has("hp"):
+		line = "HP %d/%d" % [int(c["hp"]), int(c.get("hp_max", 0))]
+		if int(c.get("temp_hp", 0)) > 0:
+			line += " (+%d)" % int(c["temp_hp"])
+	elif c.has("hp_status"):
+		line = "Stav: %s" % UISkin.HP_STATUS_NAMES.get(str(c["hp_status"]), "")
+	if c.has("ac"):
+		line += "   AC %d" % Creature.current_ac(c)
+	if c.has("speed") and c.has("hp"):
+		line += "   rychlost %d ft" % Creature.current_speed(c)
+	v.add_child(UITheme.label(line, 15))
+	if c.has("hp") and c.has("hp_max"):
+		var bar := ProgressBar.new()
+		bar.max_value = maxi(1, int(c["hp_max"]))
+		bar.value = int(c["hp"])
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = UISkin.hp_color(float(c["hp"]) / maxf(1.0, float(c["hp_max"])))
+		fill.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("fill", fill)
+		v.add_child(bar)
+	var conds: Array = []
+	for e in c.get("conditions", []):
+		var lab := Conditions.label(str(e.get("id", "")))
+		if str(e.get("id", "")) == "exhaustion":
+			lab += " %d" % int(e.get("level", 1))
+		conds.append(lab)
+	for e in c.get("effects", []):
+		if str(e.get("name", "")) != "":
+			conds.append(str(e["name"]))
+	if not c.get("concentration", {}).is_empty():
+		conds.append("koncentrace: %s" % str(c["concentration"].get("name", c["concentration"].get("spell_id", ""))))
+	if conds.size() > 0:
+		v.add_child(UITheme.label(", ".join(conds), 13, Color(1, 0.82, 0.5)))
+	if Creature.is_down(c) and c.get("kind", "") == "pc" and not Creature.is_dead(c):
+		var dth: Dictionary = c.get("death", {})
+		v.add_child(UITheme.label("Záchrany před smrtí: %d ✓  %d ✗%s" % [int(dth.get("s", 0)), int(dth.get("f", 0)), "  (stabilní)" if bool(dth.get("stable", false)) else ""], 14, UISkin.DANGER))
+	if cs.is_dm():
+		var tr_lines: Array = []
+		var tt_raw = c.get("traits_text", [])
+		if tt_raw is Array:
+			for t in tt_raw:
+				tr_lines.append(("%s: %s" % [str(t.get("name", "")), str(t.get("text", t.get("desc", "")))]) if t is Dictionary else str(t))
+		elif str(tt_raw) != "":
+			tr_lines.append(str(tt_raw))
+		if tr_lines.size() > 0:
+			var tt := UITheme.label("\n".join(tr_lines).left(600), 12, UISkin.TEXT_DIM)
+			tt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			v.add_child(tt)
+	if cs.is_dm():
+		var row := HFlowContainer.new()
+		row.add_child(UITheme.button("HP", func(): _dlg_hp(c["id"]), "Nastavit HP"))
+		row.add_child(UITheme.button("Stav", func(): _menu_conditions(c["id"]), "Přidat/odebrat stav"))
+		row.add_child(UITheme.button("Přesunout", func(): _set_mode("dm_move", {"cid": c["id"]}), "Klikni na cílové pole"))
+		row.add_child(UITheme.button("Odkrýt" if bool(c.get("hidden", false)) else "Skrýt", func():
+			send.emit("dm.reveal_token", {"creature_id": c["id"], "hidden": not bool(c.get("hidden", false))})))
+		if c.get("kind", "") == "pc":
+			row.add_child(UITheme.button("Inspirace", func(): send.emit("dm.grant_inspiration", {"creature_id": c["id"]})))
+		if Creature.has_effect(c, "readied"):
+			row.add_child(UITheme.button("Spustit Ready", func(): send.emit("dm.trigger_ready", {"creature_id": c["id"]})))
+		row.add_child(UITheme.button("Odebrat", func(): send.emit("dm.remove_combatant", {"creature_id": c["id"]})))
+		v.add_child(row)
+	return v
+
+
+func _refresh_overlays() -> void:
+	grid.move_cells = {}
+	grid.path = []
+	grid.path_warn = ""
+	grid.target_ids = []
+	grid.area = []
+	grid.range_ft = 0
+	grid.dm_mode_text = ""
+	var st := cs.combat_state()
+	var actor := st.creature(actor_id)
+	var my_turn := actor_id != "" and st.current_id() == actor_id and cs.prompt.is_empty()
+	match mode:
+		"":
+			if my_turn and int(actor.get("turn", {}).get("move_left", 0)) > 0 and Creature.is_active(actor):
+				grid.move_cells = MoveAction.reachable_cells(st, actor)
+				if pending_move.x >= 0:
+					_preview_path(pending_move)
+		"attack", "help":
+			grid.target_ids = mode_data.get("targets", [])
+			grid.selected_cid = actor_id
+			var atk := Creature.find_attack(actor, str(mode_data.get("attack_id", "")))
+			if not atk.is_empty():
+				grid.range_ft = int(atk.get("reach", 5)) if atk.get("kind", "") == "melee" else int(atk.get("range", [0, 0])[1])
+			else:
+				grid.range_ft = Creature.reach_ft(actor) if mode == "attack" else 5
+		"spell":
+			grid.target_ids = mode_data.get("targets", [])
+			grid.chosen_ids = mode_data.get("chosen", [])
+			grid.selected_cid = actor_id
+			var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
+			grid.range_ft = int(sp.get("range_ft", 0))
+		"dm_move":
+			grid.dm_mode_text = "DM: klikni na pole, kam přesunout %s (pravé tlačítko = zrušit)" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
+		"dm_place":
+			grid.dm_mode_text = "DM: klikni na pole pro %s (pravé tlačítko = zrušit)" % str(mode_data.get("name", ""))
+		"dm_door":
+			grid.dm_mode_text = "DM: klikni na dveře (otevřít/zavřít, Shift = zamknout)"
+	if mode != "spell":
+		grid.chosen_ids = []
+	grid.queue_redraw()
+
+
+func _set_mode(m: String, data: Dictionary) -> void:
+	mode = m
+	mode_data = data
+	pending_move = Vector2i(-1, -1)
+	_refresh_overlays()
+	if is_inside_tree():
+		_refresh_side()
+
+
+# --- Akce hráče --------------------------------------------------------------------------
+
+func _act(action: Dictionary) -> void:
+	send.emit(Protocol.ACTION_REQUEST, {"actor_id": actor_id, "action": action})
+	_set_mode("", {})
+
+
+func _do_action(action: Dictionary) -> void:
+	if action.get("type", "") == "end_turn" and not cs.can_control(cs.current_id()):
+		return
+	_act(action)
+
+
+func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dictionary) -> void:
+	var base := {"type": "attack", "attack_id": attack_id, "mode": amode, "variant": variant}
+	base.merge(extra, true)
+	var targets := actions.targets_for(cs.combat_state(), base)
+	if targets.is_empty():
+		show_toast("Žádný platný cíl.", true)
+		return
+	_set_mode("attack", {"action": base, "targets": targets, "attack_id": attack_id})
+	show_toast("Vyber cíl (pravé tlačítko = zrušit)")
+
+
+func _begin_spell(spell_id: String, slot: int, free: bool) -> void:
+	var sp: Dictionary = eng.content.spell(spell_id)
+	var base := {"type": "cast", "spell_id": spell_id, "slot_level": slot, "free": free}
+	var tmode := str(sp.get("target", {}).get("mode", "creature"))
+	if tmode == "self":
+		var a := base.duplicate()
+		a["targets"] = [actor_id]
+		_act(a)
+		return
+	if tmode == "area":
+		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "targets": []})
+		show_toast("Zamiř oblast kouzla a klikni (pravé tlačítko = zrušit)")
+		return
+	var targets := actions.targets_for(cs.combat_state(), base, "targets")
+	if targets.is_empty():
+		show_toast("Žádný platný cíl.", true)
+		return
+	var maxn := MagicAction.darts(sp, maxi(slot, int(sp.get("level", 0))))
+	var is_mm := maxn > 0
+	if not is_mm:
+		maxn = MagicAction.max_targets(sp, maxi(slot, int(sp.get("level", 0))))
+	_set_mode("spell", {"action": base, "spell_id": spell_id, "targets": targets, "chosen": [], "max": maxn, "mm": is_mm})
+	show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
+
+
+func _spell_mode_controls() -> void:
+	var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
+	var box := VBoxContainer.new()
+	box.add_child(UITheme.label("Sesílá se: %s" % str(sp.get("name", "")), 15, Color(0.8, 0.65, 1.0)))
+	if not bool(mode_data.get("area", false)):
+		var chosen: Array = mode_data.get("chosen", [])
+		box.add_child(UITheme.label("Vybráno: %d / %d" % [chosen.size(), int(mode_data.get("max", 1))], 14))
+		var row := HBoxContainer.new()
+		var cast_b := UITheme.button("Seslat", func(): _cast_now())
+		cast_b.disabled = chosen.is_empty()
+		row.add_child(cast_b)
+		row.add_child(UITheme.button("Zrušit", func(): _set_mode("", {})))
+		box.add_child(row)
+	else:
+		box.add_child(UITheme.button("Zrušit", func(): _set_mode("", {})))
+	side.add_child(box)
+	side.move_child(box, 2)
+
+
+func _cast_now() -> void:
+	var a: Dictionary = mode_data.get("action", {}).duplicate()
+	a["targets"] = mode_data.get("chosen", [])
+	_act(a)
+
+
+# --- Klikání na mapu ------------------------------------------------------------------------
+
+func _on_cell_hovered(cell: Vector2i) -> void:
+	if mode == "spell" and bool(mode_data.get("area", false)):
+		var st := cs.combat_state()
+		var actor := st.creature(actor_id)
+		var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
+		if not actor.is_empty():
+			grid.area = MagicAction.area_cells_for(st, actor, sp, [cell.x, cell.y])
+			grid.queue_redraw()
+	elif mode == "" and grid.move_cells.size() > 0:
+		_preview_path(pending_move if pending_move.x >= 0 else cell)
+
+
+func _preview_path(cell: Vector2i) -> void:
+	var st := cs.combat_state()
+	var actor := st.creature(actor_id)
+	grid.path = []
+	grid.path_warn = ""
+	if actor.is_empty() or not grid.move_cells.has(cell):
+		grid.queue_redraw()
+		return
+	var plan := MoveAction.plan_path(st, actor, {"to": [cell.x, cell.y]})
+	if plan.has("error"):
+		grid.queue_redraw()
+		return
+	var cells: Array = []
+	for p in plan.get("path", []):
+		cells.append(TacticalGrid.v2i(p))
+	grid.path = cells
+	grid.path_cost = int(plan.get("cost", 0))
+	# Varování: opustí dosah nepřítele?
+	var warn: Array = []
+	var from := Creature.pos(actor)
+	if not Creature.has_effect(actor, "disengage"):
+		for nxt in cells:
+			for r in MoveAction.oa_candidates(eng, st, actor, from, nxt, []):
+				if not warn.has(str(r.get("name", ""))):
+					warn.append(str(r.get("name", "")))
+			from = nxt
+	grid.path_warn = ("příležitostný útok: " + ", ".join(warn)) if warn.size() > 0 else ""
+	grid.queue_redraw()
+
+
+func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+	if button == MOUSE_BUTTON_RIGHT:
+		if mode != "" or pending_move.x >= 0:
+			_set_mode("", {})
+		return
+	var st := cs.combat_state()
+	var clicked := st.creature_at(cell)
+	match mode:
+		"attack":
+			if clicked != "" and mode_data.get("targets", []).has(clicked):
+				var a: Dictionary = mode_data["action"].duplicate()
+				a["target_id"] = clicked
+				_act(a)
+			elif clicked != "":
+				var a2: Dictionary = mode_data["action"].duplicate()
+				a2["target_id"] = clicked
+				var v := eng.validate(st, {"user_id": cs.user_id(), "is_dm": cs.is_dm()}, actor_id, a2)
+				show_toast(str(v.get("reason", "Neplatný cíl.")), true)
+			return
+		"help":
+			if clicked != "":
+				_act({"type": "help", "mode": "attack", "target_id": clicked})
+			return
+		"spell":
+			if bool(mode_data.get("area", false)):
+				var a3: Dictionary = mode_data["action"].duplicate()
+				a3["point"] = [cell.x, cell.y]
+				_act(a3)
+				return
+			if clicked != "" and mode_data.get("targets", []).has(clicked):
+				var chosen: Array = mode_data.get("chosen", [])
+				var is_mm := bool(mode_data.get("mm", false))
+				if not is_mm and chosen.has(clicked):
+					chosen.erase(clicked)
+				else:
+					chosen.append(clicked)
+				mode_data["chosen"] = chosen
+				if chosen.size() >= int(mode_data.get("max", 1)):
+					_cast_now()
+					return
+				_refresh_overlays()
+				_refresh_side()
+			elif clicked != "":
+				show_toast("Neplatný cíl kouzla.", true)
+			return
+		"dm_move":
+			send.emit("dm.move_token", {"creature_id": str(mode_data.get("cid", "")), "to": [cell.x, cell.y]})
+			_set_mode("", {})
+			return
+		"dm_place":
+			send.emit("dm.add_combatant", {"monster_id": str(mode_data.get("monster_id", "")), "cell": [cell.x, cell.y],
+				"hidden": bool(mode_data.get("hidden", false))})
+			_set_mode("", {})
+			return
+		"dm_door":
+			for did in st.data.get("grid", {}).get("doors", {}):
+				var dd: Dictionary = st.data["grid"]["doors"][did]
+				if TacticalGrid.v2i(dd.get("cell", [0, 0])) == cell:
+					var p := {"door_id": did, "open": not bool(dd.get("open", false))}
+					if Input.is_key_pressed(KEY_SHIFT):
+						p = {"door_id": did, "open": false, "locked": not bool(dd.get("locked", false))}
+					send.emit("dm.door", p)
+			return
+	# Výchozí režim: pohyb nebo výběr tvora
+	if grid.move_cells.has(cell) and clicked == "":
+		if pending_move == cell:
+			_act({"type": "move", "to": [cell.x, cell.y]})
+			return
+		pending_move = cell
+		_preview_path(cell)
+		show_toast("Klikni znovu pro potvrzení pohybu (%d ft)." % grid.path_cost)
+		return
+	if clicked != "":
+		_select(clicked)
+
+
+func _select(cid: String) -> void:
+	grid.selected_cid = cid
+	if cs.can_control(cid) and (cs.current_id() == cid or actor_id == ""):
+		actor_id = cid
+	_refresh_side()
+	_refresh_overlays()
+
+
+# --- Výzvy ---------------------------------------------------------------------------------
+
+func _update_prompt() -> void:
+	var p := cs.prompt
+	if p.is_empty():
+		reaction.visible = false
+		_last_prompt = ""
+		return
+	var pid := str(p.get("prompt_id", ""))
+	if pid == _last_prompt and reaction.visible:
+		return
+	_last_prompt = pid
+	reaction.show_prompt(p, func(cid): return EventFormat.name_of(cs, cid), cs.is_dm())
+	reaction.reset_size()
+	reaction.position = (size - reaction.size) / 2.0 + Vector2(0, 120)
+
+
+# --- DM lišta -------------------------------------------------------------------------------
+
+func _build_dm_bar() -> void:
+	UITheme.clear(dm_bar)
+	dm_bar.get_parent().visible = cs.is_dm()
+	if not cs.is_dm():
+		return
+	var add := func(text: String, cb: Callable, tip: String = ""):
+		var b := UITheme.button(text, cb, tip)
+		b.add_theme_font_size_override("font_size", 14)
+		dm_bar.add_child(b)
+	add.call("Skrytý hod", _dlg_hidden_roll, "Hod za plentou – hráči uvidí jen, že DM hází")
+	add.call("Přidat monstrum", _menu_add_monster, "Vybrat monstrum a kliknout na mapu")
+	add.call("Upravit hod", _dlg_edit_roll, "Změnit výsledek posledního hodu (akce se přehraje znovu)")
+	add.call("↶ Vrátit", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
+	add.call("Ukončit tah", func(): send.emit("dm.end_turn", {}), "Ukončit tah tvora na tahu")
+	add.call("Dveře", func(): _set_mode("dm_door", {}), "Klikni na dveře na mapě")
+	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
+	add.call("Nastavení", _menu_settings, "Hody monster, timeout reakcí, kostky hráčů")
+	var end := UITheme.button("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))
+	end.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
+	dm_bar.add_child(end)
+
+
+func _confirm(text: String, cb: Callable) -> void:
+	var d := ConfirmationDialog.new()
+	d.dialog_text = text
+	d.ok_button_text = "Ano"
+	d.cancel_button_text = "Ne"
+	d.confirmed.connect(cb)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered()
+
+
+func _dialog(title: String, content: Control, ok_text: String, on_ok: Callable) -> void:
+	var d := ConfirmationDialog.new()
+	d.title = title
+	d.ok_button_text = ok_text
+	d.cancel_button_text = "Zrušit"
+	d.add_child(content)
+	d.confirmed.connect(on_ok)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(420, 0))
+
+
+func _dlg_hp(cid: String) -> void:
+	var c := cs.creature(cid)
+	var sp := SpinBox.new()
+	sp.min_value = 0
+	sp.max_value = 999
+	sp.value = int(c.get("hp", 0))
+	var tsp := SpinBox.new()
+	tsp.min_value = 0
+	tsp.max_value = 999
+	tsp.value = int(c.get("temp_hp", 0))
+	var box := UITheme.vbox([UITheme.label("%s – HP (max %d)" % [str(c.get("name", "")), int(c.get("hp_max", 0))]), sp,
+		UITheme.label("Dočasné HP"), tsp])
+	_dialog("Upravit HP", box, "Uložit", func():
+		if int(sp.value) != int(c.get("hp", 0)):
+			send.emit("dm.set_hp", {"creature_id": cid, "hp": int(sp.value)})
+		if int(tsp.value) != int(c.get("temp_hp", 0)):
+			send.emit("dm.set_temp_hp", {"creature_id": cid, "temp_hp": int(tsp.value)}))
+
+
+func _menu_conditions(cid: String) -> void:
+	var c := cs.creature(cid)
+	var m := PopupMenu.new()
+	for i in Conditions.ALL.size():
+		var cond: String = Conditions.ALL[i]
+		var has := Conditions.has(c, cond)
+		m.add_check_item(Conditions.label(cond) + ("  (odebrat)" if has else ""), i)
+		m.set_item_checked(i, has)
+	m.id_pressed.connect(func(id):
+		var cond2: String = Conditions.ALL[id]
+		send.emit("dm.remove_condition" if Conditions.has(c, cond2) else "dm.add_condition", {"creature_id": cid, "condition": cond2})
+		m.queue_free())
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+
+
+func _menu_add_monster() -> void:
+	var m := PopupMenu.new()
+	var mons: Array = eng.content.all("monsters")
+	for i in mons.size():
+		m.add_item("%s (CR %s)" % [str(mons[i].get("name", "")), str(mons[i].get("cr", ""))], i)
+	m.add_separator()
+	m.add_check_item("přidat skrytě", 999)
+	var hidden := {"v": false}
+	m.hide_on_checkable_item_selection = false
+	m.id_pressed.connect(func(id):
+		if id == 999:
+			hidden["v"] = not hidden["v"]
+			m.set_item_checked(m.get_item_index(999), hidden["v"])
+			return
+		_set_mode("dm_place", {"monster_id": mons[id]["id"], "name": mons[id].get("name", ""), "hidden": hidden["v"]})
+		m.queue_free())
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+
+
+func _dlg_hidden_roll() -> void:
+	var e := UITheme.line_edit("např. 1d20+3")
+	e.text = "1d20"
+	var l := UITheme.line_edit("popis (jen pro DM)")
+	_dialog("Skrytý hod", UITheme.vbox([UITheme.label("Kostky:"), e, UITheme.label("Popis:"), l]), "Hodit", func():
+		send.emit("dm.hidden_roll", {"dice": e.text.strip_edges(), "label": l.text.strip_edges()}))
+
+
+func _dlg_edit_roll() -> void:
+	var last := {}
+	for i in range(cs.log.size() - 1, -1, -1):
+		var ev: Dictionary = cs.log[i]
+		if ev.get("type", "") == "roll" and ev.get("data", {}).has("results"):
+			last = ev
+			break
+	if last.is_empty():
+		show_toast("Žádný hod k úpravě.", true)
+		return
+	var d: Dictionary = last["data"]
+	var res: Array = d.get("results", [])
+	var spins: Array = []
+	var row := HBoxContainer.new()
+	for v in res:
+		var sp := SpinBox.new()
+		sp.min_value = 1
+		sp.max_value = 100
+		sp.value = int(v)
+		spins.append(sp)
+		row.add_child(sp)
+	var info := "%s: %s %s = %d" % [EventFormat.name_of(cs, str(d.get("roller_id", ""))), EventFormat.ROLL_KIND.get(str(d.get("kind", "")), ""), str(d.get("dice", "")), int(d.get("total", 0))]
+	_dialog("Upravit poslední hod", UITheme.vbox([UITheme.label(info), row, UITheme.label("Akce se vrátí a přehraje s novými hodnotami.", 12, UISkin.TEXT_DIM)]), "Uložit", func():
+		var nr: Array = []
+		for sp2 in spins:
+			nr.append(int(sp2.value))
+		send.emit("dm.edit_roll", {"roll_id": str(d.get("roll_id", "")), "results": nr}))
+
+
+func _menu_fog() -> void:
+	var m := PopupMenu.new()
+	var map: Dictionary = cs.campaign.get("maps", {}).get(str(cs.combat.get("map_id", "")), {})
+	m.add_item("Odkrýt celou mapu", 0)
+	m.add_item("Zakrýt celou mapu", 1)
+	var areas: Array = map.get("areas", [])
+	if areas.size() > 0:
+		m.add_separator()
+	for i in areas.size():
+		m.add_item("Odkrýt: %s" % str(areas[i].get("name", "")), 100 + i)
+	m.id_pressed.connect(func(id):
+		var mid := str(cs.combat.get("map_id", ""))
+		if id == 0:
+			send.emit("dm.reveal_area", {"map_id": mid, "all": true})
+		elif id == 1:
+			send.emit("dm.hide_area", {"map_id": mid, "all": true})
+		else:
+			send.emit("dm.reveal_area", {"map_id": mid, "area_id": str(areas[id - 100].get("id", ""))})
+		m.queue_free())
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+
+
+func _menu_settings() -> void:
+	var st: Dictionary = cs.combat.get("settings", {})
+	var m := PopupMenu.new()
+	m.add_check_item("Hody monster veřejně", 0)
+	m.set_item_checked(0, bool(st.get("monster_rolls_public", false)))
+	m.add_check_item("Monstra na 0 HP jen omráčit", 1)
+	m.set_item_checked(1, bool(st.get("knockout_monsters", false)))
+	m.add_separator()
+	for i in [15, 30, 60]:
+		m.add_radio_check_item("Timeout reakcí %d s" % i, 10 + i)
+		m.set_item_checked(m.get_item_index(10 + i), int(st.get("reaction_timeout", 30)) == i)
+	m.add_separator()
+	var users: Array = []
+	for uid in cs.campaign.get("members", {}):
+		if uid != cs.user_id():
+			users.append(uid)
+	for i in users.size():
+		m.add_item("Vynutit digitální kostky: %s" % cs.member_name(users[i]), 200 + i)
+	m.id_pressed.connect(func(id):
+		if id == 0:
+			send.emit("dm.set_setting", {"key": "monster_rolls_public", "value": not bool(st.get("monster_rolls_public", false))})
+		elif id == 1:
+			send.emit("dm.set_setting", {"key": "knockout_monsters", "value": not bool(st.get("knockout_monsters", false))})
+		elif id >= 200:
+			send.emit("dm.force_digital", {"user_id": users[id - 200]})
+		elif id > 10:
+			send.emit("dm.set_reaction_timeout", {"seconds": id - 10})
+		m.queue_free())
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+
+
+# --- Drobnosti -------------------------------------------------------------------------------
+
+func _cycle_speed() -> void:
+	if player.speed == 1.0:
+		player.speed = 2.0
+		speed_btn.text = "Animace 2×"
+	elif player.speed == 2.0:
+		player.speed = 0.0
+		speed_btn.text = "Animace vyp"
+	else:
+		player.speed = 1.0
+		speed_btn.text = "Animace 1×"
+
+
+func show_banner(t: String) -> void:
+	banner.text = t
+	banner.modulate.a = 1.0
+	_banner_t = 1.6
+	banner.reset_size()
+	banner.position = Vector2((size.x - banner.size.x) / 2.0, 70)
+
+
+func show_toast(t: String, err: bool = false) -> void:
+	toast.text = t
+	toast.add_theme_color_override("font_color", Color(1, 0.55, 0.5) if err else UISkin.TEXT)
+	toast.modulate.a = 1.0
+	_toast_t = 3.0
+	toast.reset_size()
+	toast.position = Vector2((size.x - toast.size.x) / 2.0, size.y - 120)
+
+
+func _process(delta: float) -> void:
+	if _banner_t > 0:
+		_banner_t -= delta
+		banner.modulate.a = clampf(_banner_t / 0.5, 0, 1)
+	if _toast_t > 0:
+		_toast_t -= delta
+		toast.modulate.a = clampf(_toast_t / 0.6, 0, 1)
+
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE:
+		_set_mode("", {})

@@ -111,6 +111,7 @@ func find_invite(code: String) -> String:
 
 func connect_client(conn_id: int, ip: String = "") -> void:
 	conns[conn_id] = {"user": {}, "campaign_id": "", "ip": ip}
+	send(conn_id, Protocol.HELLO, {"name": "Tabletop", "version": Protocol.APP_VERSION, "dev": dev})
 
 
 func disconnect_client(conn_id: int) -> void:

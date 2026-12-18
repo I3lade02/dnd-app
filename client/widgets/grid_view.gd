@@ -1,0 +1,436 @@
+# grid_view.gd – mapa souboje kreslená kódem: dlaždice, zdi, dveře, pasti (jen DM), mlha, overlaye (dosah pohybu,
+# cesta s cenou, cíle, oblasti kouzel), tokeny (kruh, iniciály, kroužek HP, stavy) a efekty (čísla zranění,
+# bliknutí, otřes). Kamera: posun pravým tlačítkem / WASD / šipky, zoom kolečkem.
+class_name GridView
+extends Control
+
+signal cell_clicked(cell: Vector2i, button: int)
+signal cell_hovered(cell: Vector2i)
+
+const CELL := UISkin.CELL
+
+var cs: ClientState
+var cam := Vector2(40, 40)
+var zoom := 0.9
+var hover := Vector2i(-1, -1)
+var selected_cid := ""
+# Overlaye (nastavuje obrazovka souboje)
+var move_cells: Dictionary = {}       # Vector2i -> cena ft
+var path: Array = []                  # [Vector2i]
+var path_cost := 0
+var path_warn := ""                   # text varování (příležitostný útok)
+var target_ids: Array = []            # platné cíle (zvýraznit)
+var chosen_ids: Array = []            # vybrané cíle
+var area: Array = []                  # [Vector2i]
+var range_ft := 0                     # dosah útoku/kouzla od vybraného tvora (kružnice)
+var dm_mode_text := ""
+# Animace
+var vis_pos: Dictionary = {}          # cid -> Vector2 (buňky, float)
+var animating: Dictionary = {}        # cid -> true
+var floaters: Array = []              # {pos, text, color, t, dur}
+var flashes: Dictionary = {}          # cid -> zbývající čas
+var shakes: Dictionary = {}           # cid -> zbývající čas
+var greyed: Dictionary = {}
+var cam_shake := 0.0
+var _dragging := false
+var _drag_from := Vector2.ZERO
+var _time := 0.0
+var _centered_map := ""
+
+
+func _ready() -> void:
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_CLICK
+	resized.connect(func():
+		if _centered_map == "" and cs != null and not cs.combat.is_empty():
+			sync_from_state())
+
+
+# --- Souřadnice ------------------------------------------------------------------------
+
+func world_to_screen(p: Vector2) -> Vector2:
+	var shake := Vector2.ZERO
+	if cam_shake > 0.0:
+		shake = Vector2(sin(_time * 70.0), cos(_time * 53.0)) * 6.0 * cam_shake
+	return p * zoom + cam + shake
+
+
+func screen_to_cell(sp: Vector2) -> Vector2i:
+	var w := (sp - cam) / zoom
+	return Vector2i(floori(w.x / CELL), floori(w.y / CELL))
+
+
+func cell_center(c: Vector2) -> Vector2:
+	return (c + Vector2(0.5, 0.5)) * CELL
+
+
+func grid_data() -> Dictionary:
+	return cs.combat.get("grid", {}) if cs != null else {}
+
+
+func map_data() -> Dictionary:
+	if cs == null:
+		return {}
+	return cs.campaign.get("maps", {}).get(str(cs.combat.get("map_id", "")), {})
+
+
+func center_on(cell: Vector2) -> void:
+	cam = size / 2.0 - (cell + Vector2(0.5, 0.5)) * CELL * zoom
+
+
+func center_map() -> void:
+	var g := grid_data()
+	var w := int(g.get("w", 10))
+	var h := int(g.get("h", 10))
+	if size.x <= 10:
+		return
+	zoom = clampf(minf(size.x / (w * CELL + 40.0), size.y / (h * CELL + 40.0)), 0.35, 1.3)
+	cam = (size - Vector2(w, h) * CELL * zoom) / 2.0
+
+
+# --- Stav tokenů ---------------------------------------------------------------------------
+
+func sync_from_state() -> void:
+	# Tokeny, které se zrovna neanimují, skočí na pozici ze stavu.
+	if cs == null:
+		return
+	var crs: Dictionary = cs.combat.get("creatures", {})
+	for cid in crs:
+		if not animating.has(cid):
+			var p: Array = crs[cid].get("pos", [0, 0])
+			vis_pos[cid] = Vector2(p[0], p[1])
+	for cid in vis_pos.keys():
+		if not crs.has(cid):
+			vis_pos.erase(cid)
+	var mid := str(cs.combat.get("map_id", ""))
+	if mid != _centered_map and size.x > 10:
+		_centered_map = mid
+		center_map()
+	queue_redraw()
+
+
+func float_text(cid: String, text: String, color: Color, big: bool = false) -> void:
+	var p: Vector2 = vis_pos.get(cid, Vector2.ZERO)
+	var c := cs.creature(cid)
+	var n := Creature.size_cells(c) if not c.is_empty() else 1
+	floaters.append({"pos": (p + Vector2(n / 2.0, 0.1)) * CELL, "text": text, "color": color, "t": 0.0, "dur": 1.3, "big": big})
+	queue_redraw()
+
+
+func flash(cid: String) -> void:
+	flashes[cid] = 0.25
+	shakes[cid] = 0.3
+	queue_redraw()
+
+
+# --- Vstup ---------------------------------------------------------------------------------
+
+func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_zoom_at(mb.position, 1.1)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_zoom_at(mb.position, 1.0 / 1.1)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.pressed:
+				_dragging = true
+				_drag_from = mb.position
+			else:
+				if _dragging and mb.position.distance_to(_drag_from) < 4 and mb.button_index == MOUSE_BUTTON_RIGHT:
+					cell_clicked.emit(screen_to_cell(mb.position), MOUSE_BUTTON_RIGHT)
+				_dragging = false
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			grab_focus()
+			cell_clicked.emit(screen_to_cell(mb.position), MOUSE_BUTTON_LEFT)
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if _dragging:
+			cam += mm.relative
+			queue_redraw()
+		var c := screen_to_cell(mm.position)
+		if c != hover:
+			hover = c
+			cell_hovered.emit(c)
+			queue_redraw()
+	elif ev is InputEventMagnifyGesture:
+		_zoom_at(get_local_mouse_position(), (ev as InputEventMagnifyGesture).factor)
+	elif ev is InputEventPanGesture:
+		cam -= (ev as InputEventPanGesture).delta * 12.0
+		queue_redraw()
+
+
+func _zoom_at(p: Vector2, f: float) -> void:
+	var old := zoom
+	zoom = clampf(zoom * f, 0.3, 2.5)
+	cam = p - (p - cam) * (zoom / old)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	var dirty := false
+	if has_focus() or get_global_rect().has_point(get_global_mouse_position()):
+		var v := Vector2.ZERO
+		var focus_owner := get_viewport().gui_get_focus_owner()
+		if not (focus_owner is LineEdit or focus_owner is TextEdit or focus_owner is SpinBox):
+			if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+				v.y += 1
+			if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+				v.y -= 1
+			if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+				v.x += 1
+			if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+				v.x -= 1
+		if v != Vector2.ZERO:
+			cam += v * 600.0 * delta
+			dirty = true
+	for f in floaters:
+		f["t"] += delta
+	floaters = floaters.filter(func(f): return f["t"] < f["dur"])
+	for k in flashes.keys():
+		flashes[k] -= delta
+		if flashes[k] <= 0:
+			flashes.erase(k)
+	for k in shakes.keys():
+		shakes[k] -= delta
+		if shakes[k] <= 0:
+			shakes.erase(k)
+	if cam_shake > 0.0:
+		cam_shake = maxf(0.0, cam_shake - delta * 2.5)
+		dirty = true
+	if dirty or floaters.size() > 0 or flashes.size() > 0 or shakes.size() > 0 or animating.size() > 0 or target_ids.size() > 0:
+		queue_redraw()
+
+
+# --- Kreslení ------------------------------------------------------------------------------
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), UISkin.BG)
+	if cs == null or cs.combat.is_empty():
+		return
+	var g := grid_data()
+	var w := int(g.get("w", 0))
+	var h := int(g.get("h", 0))
+	if w == 0:
+		return
+	var m := map_data()
+	var floor_l: Array = m.get("layers", {}).get("floor", [])
+	var walls: Array = g.get("walls", [])
+	var diff: Array = g.get("difficult", [])
+	var fog_mask: Array = g.get("fog_mask", [])
+	var cz := CELL * zoom
+	var font := ThemeDB.fallback_font
+	# Viditelný výřez
+	var c0 := screen_to_cell(Vector2.ZERO)
+	var c1 := screen_to_cell(size)
+	var x0 := clampi(c0.x - 1, 0, w)
+	var x1 := clampi(c1.x + 2, 0, w)
+	var y0 := clampi(c0.y - 1, 0, h)
+	var y1 := clampi(c1.y + 2, 0, h)
+	for y in range(y0, y1):
+		for x in range(x0, x1):
+			var i := y * w + x
+			var r := Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz))
+			var unknown := fog_mask.size() > i and int(fog_mask[i]) == 0
+			if unknown:
+				draw_rect(r, UISkin.FLOOR["unknown"])
+				continue
+			var tile := "stone"
+			if y < floor_l.size() and x < floor_l[y].size():
+				tile = str(floor_l[y][x])
+			if walls.size() > i and int(walls[i]) == 1 and tile != "unknown":
+				draw_rect(r, UISkin.WALL)
+				draw_rect(r.grow(-cz * 0.08), UISkin.WALL_EDGE.darkened(0.25), false, maxf(1.0, cz * 0.03))
+				continue
+			var col := UISkin.floor_color(tile)
+			if (x + y) % 2 == 0:
+				col = col.lightened(0.04)
+			draw_rect(r, col)
+			if tile == "water":
+				for k in 2:
+					var yy := r.position.y + r.size.y * (0.35 + k * 0.3) + sin(_time * 2.0 + x + k) * 2.0
+					draw_line(Vector2(r.position.x + cz * 0.15, yy), Vector2(r.position.x + cz * 0.85, yy), Color(0.6, 0.8, 1.0, 0.35), maxf(1.0, cz * 0.03))
+			elif tile == "rubble" or (diff.size() > i and int(diff[i]) == 1):
+				var step := cz / 4.0
+				for k in 4:
+					var a := r.position + Vector2(k * step, 0)
+					draw_line(a, a + Vector2(step, step * 1.0), Color(0.2, 0.13, 0.07, 0.55), maxf(1.0, cz * 0.03))
+				draw_circle(r.position + Vector2(cz * 0.3, cz * 0.65), cz * 0.07, Color(0.3, 0.24, 0.18))
+				draw_circle(r.position + Vector2(cz * 0.7, cz * 0.4), cz * 0.05, Color(0.3, 0.24, 0.18))
+	# Mřížka
+	for x in range(x0, x1 + 1):
+		draw_line(world_to_screen(Vector2(x * CELL, y0 * CELL)), world_to_screen(Vector2(x * CELL, y1 * CELL)), UISkin.GRID_LINE, 1.0)
+	for y in range(y0, y1 + 1):
+		draw_line(world_to_screen(Vector2(x0 * CELL, y * CELL)), world_to_screen(Vector2(x1 * CELL, y * CELL)), UISkin.GRID_LINE, 1.0)
+	# Dveře
+	for did in g.get("doors", {}):
+		var d: Dictionary = g["doors"][did]
+		var dc: Array = d.get("cell", [0, 0])
+		var r2 := Rect2(world_to_screen(Vector2(dc[0], dc[1]) * CELL), Vector2(cz, cz))
+		var opened := bool(d.get("open", false))
+		if opened:
+			draw_rect(r2.grow(-cz * 0.1), UISkin.DOOR, false, maxf(2.0, cz * 0.06))
+		else:
+			draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR)
+			draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR.darkened(0.4), false, 2.0)
+			if bool(d.get("locked", false)):
+				draw_circle(r2.get_center(), cz * 0.1, Color(0.85, 0.75, 0.3))
+		if bool(d.get("secret", false)) and cs.is_dm():
+			_dashed_rect(r2.grow(-cz * 0.05), Color(0.9, 0.9, 0.5, 0.9))
+	# Pasti a skryté objekty (jen DM – hráči je nedostanou)
+	if cs.is_dm():
+		for o in m.get("layers", {}).get("objects", []):
+			if str(o.get("kind", "")) == "trap":
+				var tc: Array = o.get("cell", [0, 0])
+				var r3 := Rect2(world_to_screen(Vector2(tc[0], tc[1]) * CELL), Vector2(cz, cz)).grow(-cz * 0.25)
+				draw_line(r3.position, r3.end, Color(1, 0.25, 0.2, 0.8), 3.0)
+				draw_line(Vector2(r3.position.x, r3.end.y), Vector2(r3.end.x, r3.position.y), Color(1, 0.25, 0.2, 0.8), 3.0)
+	# Overlaye
+	for c in move_cells:
+		draw_rect(Rect2(world_to_screen(Vector2(c) * CELL), Vector2(cz, cz)), UISkin.OVERLAY_MOVE)
+	for c in area:
+		draw_rect(Rect2(world_to_screen(Vector2(c) * CELL), Vector2(cz, cz)), UISkin.OVERLAY_AREA)
+	if range_ft > 0 and selected_cid != "" and vis_pos.has(selected_cid):
+		var sc := Creature.size_cells(cs.creature(selected_cid))
+		var center := world_to_screen((vis_pos[selected_cid] + Vector2(sc, sc) / 2.0) * CELL)
+		var rad := (range_ft / 5.0 + sc / 2.0) * cz
+		draw_arc(center, rad, 0, TAU, 96, UISkin.OVERLAY_RANGE, 2.0)
+	if path.size() > 0:
+		var pts := PackedVector2Array()
+		var sel_n := Creature.size_cells(cs.creature(selected_cid)) if selected_cid != "" else 1
+		if selected_cid != "" and vis_pos.has(selected_cid):
+			pts.append(world_to_screen((vis_pos[selected_cid] + Vector2(sel_n, sel_n) / 2.0) * CELL))
+		for p in path:
+			pts.append(world_to_screen((Vector2(p) + Vector2(sel_n, sel_n) / 2.0) * CELL))
+		if pts.size() >= 2:
+			draw_polyline(pts, UISkin.OVERLAY_PATH, maxf(2.0, cz * 0.06), true)
+		var last: Vector2 = pts[pts.size() - 1]
+		draw_circle(last, cz * 0.12, UISkin.OVERLAY_PATH)
+		var label := "%d ft" % path_cost
+		if path_warn != "":
+			label += "  ⚠ " + path_warn
+		_text(last + Vector2(cz * 0.2, -cz * 0.25), label, 15, Color.WHITE if path_warn == "" else Color(1, 0.6, 0.4), true)
+	# Hover
+	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:
+		draw_rect(Rect2(world_to_screen(Vector2(hover) * CELL), Vector2(cz, cz)), Color(1, 1, 1, 0.5), false, 1.5)
+	# Tokeny (mrtví pod živými)
+	var crs: Dictionary = cs.combat.get("creatures", {})
+	var ids: Array = crs.keys()
+	ids.sort_custom(func(a, b): return int(Creature.is_dead(crs[a])) > int(Creature.is_dead(crs[b])))
+	for cid in ids:
+		_draw_token(crs[cid], font, cz)
+	# Mlha pro DM (poloprůhledně) – hráči mají neznámé buňky už černé.
+	if cs.is_dm():
+		var fog: Dictionary = cs.campaign.get("fog", {}).get(str(cs.combat.get("map_id", "")), {})
+		if bool(fog.get("enabled", false)):
+			var rev := {}
+			for c2 in fog.get("revealed", []):
+				rev[Vector2i(int(c2[0]), int(c2[1]))] = true
+			for y in range(y0, y1):
+				for x in range(x0, x1):
+					if not rev.has(Vector2i(x, y)):
+						draw_rect(Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz)), Color(0, 0, 0, 0.45))
+	# Plovoucí texty
+	for f in floaters:
+		var k: float = f["t"] / f["dur"]
+		var pos := world_to_screen(f["pos"]) + Vector2(0, -40.0 * k * zoom - 10)
+		var col: Color = f["color"]
+		col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
+		_text(pos, f["text"], 30 if f["big"] else 22, col, true, true)
+	if dm_mode_text != "":
+		_text(Vector2(12, size.y - 16), dm_mode_text, 16, UISkin.ACCENT, true)
+
+
+func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
+	var cid := str(c.get("id", ""))
+	var n := Creature.size_cells(c)
+	var p: Vector2 = vis_pos.get(cid, Vector2(c.get("pos", [0, 0])[0], c.get("pos", [0, 0])[1]))
+	var center := world_to_screen((p + Vector2(n, n) / 2.0) * CELL)
+	if shakes.has(cid):
+		center += Vector2(sin(_time * 80.0) * 5.0, 0)
+	var dead := Creature.is_dead(c)
+	var rad := n * cz * 0.4 * (0.78 if dead else 1.0)
+	var col := UISkin.token_color(c)
+	if dead:
+		col = Color(0.35, 0.35, 0.37)
+	if flashes.has(cid):
+		col = col.lerp(Color.WHITE, clampf(flashes[cid] / 0.25, 0, 1))
+	var hidden := bool(c.get("hidden", false))
+	if hidden:
+		col.a = 0.45
+	if Conditions.has(c, "invisible"):
+		col.a = minf(col.a, 0.6)
+	# Stín
+	draw_circle(center + Vector2(2, 3), rad, Color(0, 0, 0, 0.35))
+	draw_circle(center, rad, col)
+	# Kroužek HP
+	if not dead:
+		var frac := -1.0
+		var ring_col := Color(0.4, 0.4, 0.4)
+		if c.has("hp") and c.has("hp_max"):
+			frac = clampf(float(c["hp"]) / maxf(1.0, float(c["hp_max"])), 0.0, 1.0)
+			ring_col = UISkin.hp_color(frac)
+		elif c.has("hp_status"):
+			ring_col = UISkin.HP_STATUS_COLORS.get(str(c["hp_status"]), ring_col)
+			frac = 1.0
+		draw_arc(center, rad + 3.0, 0, TAU, 48, Color(0, 0, 0, 0.6), 5.0)
+		if frac > 0.0:
+			draw_arc(center, rad + 3.0, -PI / 2, -PI / 2 + TAU * frac, 48, ring_col, 4.0)
+	# Aktivní / vybraný / cíl
+	if cid == cs.current_id():
+		draw_arc(center, rad + 8.0, 0, TAU, 48, UISkin.ACCENT, 3.0)
+	if cid == selected_cid:
+		draw_arc(center, rad + 12.0, 0, TAU, 48, Color(1, 1, 1, 0.85), 2.0)
+	if target_ids.has(cid):
+		var pulse := 0.6 + 0.4 * sin(_time * 6.0)
+		var hostile := Creature.is_hostile(cs.creature(selected_cid), c) if selected_cid != "" else true
+		var tcol := Color(1, 0.3, 0.25, pulse) if hostile else Color(1, 0.85, 0.35, pulse)
+		draw_arc(center, rad + 8.0, 0, TAU, 48, tcol, 3.0)
+	if chosen_ids.has(cid):
+		draw_arc(center, rad + 13.0, 0, TAU, 48, Color(1, 0.5, 0.2), 3.0)
+		var cnt := chosen_ids.count(cid)
+		if cnt > 1:
+			_text(center + Vector2(rad, -rad), "×%d" % cnt, 16, Color(1, 0.7, 0.3), true)
+	if hidden:
+		_text(center + Vector2(-rad, -rad - 4), "skrytý", 12, Color(0.9, 0.9, 0.6), true)
+	# Iniciály
+	var fs := int(clampf(rad * 0.75, 9, 40))
+	var txt := UISkin.initials(str(c.get("name", "?")))
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	draw_string(font, center + Vector2(-tw.x / 2.0, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if not dead else 0.5))
+	if dead:
+		draw_line(center + Vector2(-rad * 0.6, -rad * 0.6), center + Vector2(rad * 0.6, rad * 0.6), Color(0.1, 0.1, 0.1, 0.7), 3.0)
+		draw_line(center + Vector2(-rad * 0.6, rad * 0.6), center + Vector2(rad * 0.6, -rad * 0.6), Color(0.1, 0.1, 0.1, 0.7), 3.0)
+		return
+	# Stavy pod tokenem
+	var conds: Array = c.get("conditions", [])
+	var icons: Array = []
+	for e in conds:
+		icons.append(str(Conditions.INFO.get(str(e.get("id", "")), {}).get("icon", "?")))
+	if not c.get("concentration", {}).is_empty():
+		icons.append("C")
+	if icons.size() > 0:
+		var s := " ".join(icons)
+		var fs2 := int(clampf(cz * 0.2, 9, 16))
+		var sw := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2)
+		var bp := center + Vector2(-sw.x / 2.0 - 3, rad + 4)
+		draw_rect(Rect2(bp, Vector2(sw.x + 6, fs2 + 4)), Color(0, 0, 0, 0.7))
+		draw_string(font, bp + Vector2(3, fs2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(1, 0.85, 0.5))
+
+
+func _text(pos: Vector2, text: String, fs: int, col: Color, outline: bool = false, centered: bool = false) -> void:
+	var font := ThemeDB.fallback_font
+	var p := pos
+	if centered:
+		p.x -= font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0
+	if outline:
+		draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, col.a * 0.85))
+	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _dashed_rect(r: Rect2, col: Color) -> void:
+	var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+	for i in 4:
+		draw_dashed_line(pts[i], pts[i + 1], col, 2.0, 6.0)

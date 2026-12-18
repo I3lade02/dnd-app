@@ -44,6 +44,8 @@ const ROLL_PROMPT := "roll.prompt"
 const ABILITY_ROLLS := "char.ability_rolls"
 const CHAT := "chat"
 const PONG := "pong"
+const HELLO := "hello"                 # {name, version, dev} – posílá server hned po připojení
+const APP_VERSION := "0.1.0"
 
 
 static func make(t: String, p: Dictionary = {}, id: String = "") -> String:

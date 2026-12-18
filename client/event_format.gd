@@ -1,0 +1,210 @@
+# event_format.gd – převod událostí na řádky logu (česky, BBCode barvy) a kategorie pro filtr logu.
+class_name EventFormat
+extends RefCounted
+
+const ABIL := {"str": "Sil", "dex": "Obr", "con": "Odl", "int": "Int", "wis": "Mdr", "cha": "Cha"}
+const DMG_CS := {"slashing": "sečné", "piercing": "bodné", "bludgeoning": "drtivé", "fire": "ohnivé", "cold": "mrazivé",
+	"lightning": "bleskové", "thunder": "hromové", "radiant": "zářivé", "necrotic": "nekrotické", "poison": "jedové",
+	"acid": "kyselinové", "force": "silové", "psychic": "psychické"}
+const ROLL_KIND := {"attack": "útok", "damage": "zranění", "save": "záchrana", "check": "ověření", "initiative": "iniciativa",
+	"death_save": "záchrana před smrtí", "heal": "léčení", "other": "hod"}
+
+
+static func category(ev: Dictionary) -> String:
+	match str(ev.get("type", "")):
+		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL:
+			return "rolls"
+		"damage_applied", "healed", "died", "dropped_to_zero", "temp_hp_set", "death_save_recorded", "stabilized", "revived":
+			return "damage"
+		"dm_override", "undo", "hidden_changed", Campaign.ACTION_REQUESTED, "setting_changed":
+			return "dm"
+		Campaign.CHAT_MESSAGE:
+			return "chat"
+	return "other"
+
+
+static func name_of(cs: ClientState, cid: String) -> String:
+	var c := cs.creature(cid)
+	if c.is_empty():
+		return "?" if cid != "" else ""
+	return str(c.get("name", cid))
+
+
+static func _b(t: String, col: Color) -> String:
+	return "[color=#%s]%s[/color]" % [col.to_html(false), t]
+
+
+static func format(ev: Dictionary, cs: ClientState) -> String:
+	var d: Dictionary = ev.get("data", {})
+	var t: String = ev.get("type", "")
+	match t:
+		"combat_started":
+			return _b("⚔ Souboj začíná!", UISkin.ACCENT)
+		"combat_ended":
+			var xp := int(d.get("xp_total", 0))
+			return _b("Souboj skončil." + (" XP za poražené: %d" % xp if xp > 0 and cs.is_dm() else ""), UISkin.ACCENT)
+		"round_started":
+			return _b("—— Kolo %d ——" % int(d.get("round", 1)), UISkin.ACCENT)
+		"turn_started":
+			return _b("▶ Na tahu: %s" % name_of(cs, str(d.get("creature_id", ""))), UISkin.ACCENT2)
+		"moved":
+			return "%s se přesouvá (%d ft)" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("cost_ft", 0))]
+		"forced_movement":
+			return "%s je odhozen/a" % name_of(cs, str(d.get("creature_id", "")))
+		"attack_declared":
+			return "%s útočí na %s (%s)" % [_b(name_of(cs, str(d.get("attacker_id", ""))), UISkin.TEXT),
+				name_of(cs, str(d.get("target_id", ""))), str(d.get("name", ""))]
+		"roll":
+			return format_roll(d, cs)
+		"attack_resolved":
+			if bool(d.get("crit", false)):
+				return _b("  KRITICKÝ ZÁSAH!", UISkin.ACCENT)
+			if bool(d.get("hit", false)):
+				return _b("  Zásah!", UISkin.OK)
+			return _b("  Vedle.", UISkin.TEXT_DIM) + (" (Shield)" if bool(d.get("shielded", false)) else "")
+		"damage_applied":
+			var tn := name_of(cs, str(d.get("target_id", "")))
+			var dt := str(d.get("damage_type", ""))
+			var s := "  %s: %d %s" % [tn, int(d.get("amount", 0)), DMG_CS.get(dt, dt)]
+			if d.has("hp_after"):
+				s += " (HP %d/%d)" % [int(d["hp_after"]), int(d.get("hp_max", 0))]
+			elif d.has("hp_status"):
+				s += " (%s)" % UISkin.HP_STATUS_NAMES.get(str(d["hp_status"]), "")
+			return _b(s, UISkin.DANGER)
+		"healed":
+			var hs := "  %s se léčí o %d" % [name_of(cs, str(d.get("target_id", ""))), int(d.get("amount", 0))]
+			if d.has("hp_after"):
+				hs += " (HP %d)" % int(d["hp_after"])
+			return _b(hs, UISkin.OK)
+		"temp_hp_set":
+			return "  %s má %d dočasných HP" % [name_of(cs, str(d.get("target_id", ""))), int(d.get("temp", 0))]
+		"dropped_to_zero":
+			return _b("  %s padá v bezvědomí!" % name_of(cs, str(d.get("creature_id", ""))), UISkin.DANGER)
+		"died":
+			return _b("  ☠ %s umírá." % name_of(cs, str(d.get("creature_id", ""))), UISkin.DANGER)
+		"revived":
+			return _b("  %s se probírá!" % name_of(cs, str(d.get("creature_id", ""))), UISkin.OK)
+		"stabilized":
+			return _b("  %s je stabilizovaný." % name_of(cs, str(d.get("creature_id", ""))), UISkin.OK)
+		"death_save_recorded":
+			return "  %s: záchrany před smrtí %d✓ %d✗" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("successes", 0)), int(d.get("failures", 0))]
+		"condition_added":
+			return "  %s: %s" % [name_of(cs, str(d.get("target_id", ""))), Conditions.label(str(d.get("condition", "")))]
+		"condition_removed":
+			return _b("  %s už není %s" % [name_of(cs, str(d.get("target_id", ""))), Conditions.label(str(d.get("condition", ""))).to_lower()], UISkin.TEXT_DIM)
+		"spell_cast":
+			var lvl := int(d.get("slot_level", 0))
+			return "%s sesílá %s%s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), Color(0.75, 0.6, 1.0)),
+				(" (slot %d)" % lvl) if lvl > 0 and not bool(d.get("free", false)) else ""]
+		"save_resolved":
+			var ok := bool(d.get("success", false))
+			var txt := "  %s – záchrana %s" % [name_of(cs, str(d.get("creature_id", ""))), ABIL.get(str(d.get("ability", "")), "")]
+			if d.has("total"):
+				txt += " %d" % int(d["total"])
+			if d.has("dc"):
+				txt += " vs DC %d" % int(d["dc"])
+			return txt + (_b(" → úspěch", UISkin.OK) if ok else _b(" → neúspěch", UISkin.DANGER))
+		"check_resolved":
+			var sk := str(d.get("skill", ""))
+			var line := "  %s – %s: %d" % [name_of(cs, str(d.get("creature_id", ""))), Ability.SKILL_NAMES.get(sk, sk), int(d.get("total", 0))]
+			if d.get("success") != null:
+				line += _b(" → úspěch", UISkin.OK) if bool(d["success"]) else _b(" → neúspěch", UISkin.DANGER)
+			return line
+		"action_taken":
+			return "%s: %s%s" % [name_of(cs, str(d.get("creature_id", ""))), str(d.get("name", "")), " (bonusová akce)" if bool(d.get("as_bonus", false)) else ""]
+		"concentration_started":
+			return _b("  %s se soustředí na %s" % [name_of(cs, str(d.get("creature_id", ""))), str(d.get("name", d.get("spell_id", "")))], UISkin.TEXT_DIM)
+		"concentration_ended":
+			return _b("  %s ztrácí koncentraci" % name_of(cs, str(d.get("creature_id", ""))), UISkin.TEXT_DIM)
+		"reaction_prompted":
+			return _b("  … čeká se na reakci (%s)" % _prompt_kind(str(d.get("kind", ""))), UISkin.TEXT_DIM)
+		"reaction_answered":
+			var ch := str(d.get("choice", ""))
+			return _b("  reakce: %s" % ("ano" if ch == "yes" else ("hod zadán" if ch == "roll" else "ne")), UISkin.TEXT_DIM)
+		"dm_override":
+			var what := str(d.get("what", ""))
+			var who := name_of(cs, str(d.get("target_id", "")))
+			if d.has("after") and what == "hp":
+				return _b("DM: %s HP → %d" % [who, int(d["after"])], UISkin.ACCENT)
+			return _b("DM upravil: %s (%s)" % [who, what], UISkin.ACCENT)
+		"undo":
+			return _b("↶ DM vrátil poslední akci", UISkin.ACCENT)
+		"hidden_changed":
+			return _b("%s %s" % [name_of(cs, str(d.get("creature_id", ""))), "je skrytý" if bool(d.get("hidden", false)) else "se objevuje!"], UISkin.ACCENT)
+		"door_changed":
+			return "Dveře se %s." % ("otevírají" if bool(d.get("open", false)) else "zavírají")
+		"note":
+			return _b(str(d.get("text", "")), UISkin.TEXT_DIM)
+		"combatant_added":
+			return "Do boje vstupuje %s" % str(d.get("creature", {}).get("name", "?"))
+		"combatant_removed":
+			return "%s opouští boj" % name_of(cs, str(d.get("creature_id", "")))
+		"initiative_reordered":
+			if bool(d.get("by_dm", false)):
+				return _b("DM změnil pořadí iniciativy", UISkin.ACCENT)
+			var names: Array = []
+			for cid in d.get("order", []):
+				var cc := cs.creature(str(cid))
+				if not cc.is_empty():
+					names.append(str(cc.get("name", cid)))
+			return _b("Pořadí: " + ", ".join(names), UISkin.TEXT_DIM)
+		Campaign.CHAT_MESSAGE:
+			var to := str(d.get("to", ""))
+			return "%s%s: %s" % [_b(str(d.get("from_name", "?")), UISkin.ACCENT2), " (šeptem)" if to != "" else "", str(d.get("text", ""))]
+		Campaign.HIDDEN_ROLL:
+			if d.has("total"):
+				return _b("🎲 DM za plentou: %s %s = %d" % [str(d.get("label", "")), str(d.get("dice", "")), int(d["total"])], UISkin.ACCENT)
+			return _b("🎲 DM hází za plentou…", UISkin.TEXT_DIM)
+		Campaign.CHARACTER_SAVED:
+			return _b("Postava %s uložena" % str(d.get("character", {}).get("name", "")), UISkin.TEXT_DIM)
+		Campaign.CHARACTER_APPROVED:
+			return _b("DM %s postavu" % ("schválil" if bool(d.get("approved", true)) else "vrátil k úpravě"), UISkin.ACCENT)
+		Campaign.CHARACTER_CLAIMED:
+			return _b("Postava %s %s" % [str(cs.campaign.get("characters", {}).get(str(d.get("char_id", "")), {}).get("name", "")),
+				"má nového hráče" if str(d.get("user_id", "")) != "" else "je volná"], UISkin.TEXT_DIM)
+		Campaign.XP_AWARDED:
+			return _b("Postavy získávají %d XP" % int(d.get("amount", 0)), UISkin.ACCENT)
+		Campaign.REST_TAKEN:
+			return _b("Družina si dává %s odpočinek" % ("dlouhý" if str(d.get("kind", "")) == "long_rest" else "krátký"), UISkin.ACCENT)
+		Campaign.MEMBER_JOINED:
+			return _b("%s se přidává ke kampani" % str(d.get("username", "")), UISkin.ACCENT2)
+	return ""
+
+
+static func format_roll(d: Dictionary, cs: ClientState) -> String:
+	if bool(d.get("hidden", false)) and not d.has("total"):
+		return _b("  🎲 DM hází za plentou", UISkin.TEXT_DIM)
+	var kind := str(d.get("kind", "other"))
+	var res: Array = d.get("results", [])
+	var mod := int(d.get("modifier", 0))
+	var who := name_of(cs, str(d.get("roller_id", ""))) if str(d.get("roller_id", "")) != "" else ""
+	var s := "  🎲 %s%s %s %s" % [(who + ": ") if who != "" else "", ROLL_KIND.get(kind, kind), str(d.get("dice", "")), str(res)]
+	if kind in ["attack", "save", "check", "initiative", "death_save"]:
+		var adv := str(d.get("adv", "none"))
+		if adv == "adv":
+			s += " (výhoda)"
+		elif adv == "dis":
+			s += " (nevýhoda)"
+	if mod != 0:
+		s += " %s%d" % ["+" if mod > 0 else "", mod]
+	if int(d.get("bless", 0)) > 0:
+		s += " +%d Bless" % int(d["bless"])
+	s += " = %d" % int(d.get("total", 0))
+	if d.has("ac") and kind == "attack":
+		s += " proti AC %d" % int(d["ac"])
+	if bool(d.get("physical", false)):
+		s += " (fyzická kostka)"
+	if bool(d.get("hidden", false)):
+		s += " [skrytý]"
+	return _b(s, UISkin.TEXT_DIM.lightened(0.15))
+
+
+static func _prompt_kind(k: String) -> String:
+	match k:
+		"opportunity_attack":
+			return "příležitostný útok"
+		"shield":
+			return "Shield"
+		"physical_roll":
+			return "fyzický hod"
+	return k

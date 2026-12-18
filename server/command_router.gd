@@ -188,6 +188,7 @@ func _answer(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 		ans["digital"] = true
 	if p.has("option"):
 		ans["option"] = p["option"]
+		ans["attack_id"] = str(p["option"])
 	answer_pending(camp, ans)
 	_ok(conn_id, rid)
 
@@ -303,7 +304,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			if have != o2:
 				_err(conn_id, "bad_order", "Pořadí musí obsahovat všechny účastníky.", rid)
 				return
-			evs.append(camp.emit(EventTypes.INITIATIVE_REORDERED, {"order": order}, "all", g))
+			evs.append(camp.emit(EventTypes.INITIATIVE_REORDERED, {"order": order, "by_dm": true}, "all", g))
 		"add_combatant":
 			var res2 := add_combatant(camp, p, g)
 			if not res2["ok"]:
