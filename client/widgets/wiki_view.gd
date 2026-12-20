@@ -99,7 +99,7 @@ func _list(all: Dictionary) -> Control:
 		if group.is_empty():
 			continue
 		group.sort_custom(func(a, b): return str(a.get("title", "")) < str(b.get("title", "")))
-		list.add_child(UITheme.label(str(KIND_NAMES.get(kind, kind)).to_upper(), 12, UISkin.ACCENT))
+		list.add_child(UITheme.subhead(str(KIND_NAMES.get(kind, kind))))
 		for o2 in group:
 			var b := Button.new()
 			var secret := cs.is_dm() and not bool(o2.get("players_know", false))
@@ -120,7 +120,7 @@ func _list(all: Dictionary) -> Control:
 	hs.sort_custom(func(a, b): return int(a.get("ts", 0)) > int(b.get("ts", 0)))
 	if hs.size() > 0 or cs.is_dm():
 		list.add_child(HSeparator.new())
-		list.add_child(UITheme.label("HANDOUTY", 12, UISkin.ACCENT))
+		list.add_child(UITheme.section_title("Handouty"))
 	for h in hs:
 		var hb := Button.new()
 		hb.text = (str(h.get("title", "")) if str(h.get("title", "")) != "" else "(bez názvu)") + \
@@ -157,13 +157,15 @@ func _link_row(title: String, ids: Array, all: Dictionary) -> Control:
 		var o: Dictionary = all.get(str(l), {})
 		if o.is_empty():
 			continue
-		var b := UITheme.button("» " + str(o.get("title", l)), func(): select(str(l)), str(KIND_NAMES.get(str(o.get("kind", "")), "")))
+		var b := UITheme.chip(str(o.get("title", l)), false, Callable(), str(KIND_NAMES.get(str(o.get("kind", "")), "")))
+		b.toggle_mode = false
+		b.pressed.connect(func(): select(str(l)))
 		flow.add_child(b)
 	return flow
 
 
 func _reader(detail: VBoxContainer, o: Dictionary, all: Dictionary) -> void:
-	detail.add_child(UITheme.label(str(KIND_NAMES.get(str(o.get("kind", "note")), "")).to_upper(), 12, UISkin.ACCENT))
+	detail.add_child(UITheme.badge(str(KIND_NAMES.get(str(o.get("kind", "note")), "")), UISkin.ACCENT))
 	detail.add_child(UITheme.title(str(o.get("title", "")), 24))
 	if o.get("tags", []).size() > 0:
 		detail.add_child(UITheme.label("Štítky: " + ", ".join(o["tags"]), 13, UISkin.TEXT_DIM))
@@ -240,7 +242,10 @@ func _editor(detail: VBoxContainer, o0: Dictionary, all: Dictionary) -> void:
 		var lo: Dictionary = all.get(str(l), {})
 		if lo.is_empty():
 			continue
-		lflow.add_child(UITheme.button("» " + str(lo.get("title", l)), func(): select(str(l))))
+		var lb := UITheme.chip(str(lo.get("title", l)))
+		lb.toggle_mode = false
+		lb.pressed.connect(func(): select(str(l)))
+		lflow.add_child(lb)
 		lflow.add_child(UITheme.button("×", func():
 			o["links"].erase(l)
 			refresh(true), "Odebrat odkaz"))
@@ -263,14 +268,13 @@ func _editor(detail: VBoxContainer, o0: Dictionary, all: Dictionary) -> void:
 	if bl.size() > 0:
 		detail.add_child(_link_row("Odkazuje sem:", bl, all))
 	var row := HBoxContainer.new()
-	var save := UITheme.button("Uložit", func():
+	var save := UITheme.primary("Uložit", func():
 		if str(o.get("title", "")).strip_edges() == "":
 			return
 		sel = oid
 		var out := o.duplicate(true)
 		_draft = {}
 		send.emit("dm.save_wiki", {"obj": out}))
-	save.add_theme_color_override("font_color", UISkin.ACCENT)
 	row.add_child(save)
 	if all.has(oid):
 		row.add_child(UITheme.button("Zahodit změny", func(): select(oid)))

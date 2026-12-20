@@ -33,7 +33,7 @@ func _build() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	var top := HBoxContainer.new()
-	top.add_child(UITheme.button("«", func(): back.emit(), "Zpět na seznam kampaní"))
+	top.add_child(UITheme.ghost("‹ Kampaně", func(): back.emit(), "Zpět na seznam kampaní"))
 	title_l = UITheme.title("", 26)
 	title_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_l.custom_minimum_size.x = 200
@@ -49,7 +49,7 @@ func _build() -> void:
 	scroll.add_child(init_bar)
 	top.add_child(scroll)
 	top.add_child(UITheme.playback_controls())
-	root.add_child(UITheme.panel(top, 6))
+	root.add_child(UITheme.bar(top, "Bar"))
 	grid = GridView.new()
 	grid.cs = cs
 	grid.as_player = true

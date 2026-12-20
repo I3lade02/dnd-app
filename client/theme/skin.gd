@@ -5,15 +5,20 @@ extends RefCounted
 
 const CELL := 64
 
-const BG := Color(0.086, 0.094, 0.114)
-const PANEL := Color(0.13, 0.14, 0.17)
-const PANEL_LIGHT := Color(0.18, 0.19, 0.23)
-const ACCENT := Color(0.89, 0.67, 0.27)        # zlatá
-const ACCENT2 := Color(0.36, 0.62, 0.92)       # modrá
-const TEXT := Color(0.93, 0.91, 0.86)
-const TEXT_DIM := Color(0.66, 0.65, 0.62)
-const DANGER := Color(0.86, 0.3, 0.27)
-const OK := Color(0.42, 0.78, 0.45)
+# Paleta „Stůl“: tmavé dřevo stolu, kůže panelů, pergamen textu. Jantar jen pro to, co je „teď“ nebo vybrané.
+const BG := Color("1a1613")            # deska stolu – pozadí aplikace
+const PANEL := Color("231e1a")         # kůže – panely, postranní lišta
+const PANEL_LIGHT := Color("2e2722")   # vyvýšené prvky, výběr, tlačítka
+const SUNKEN := Color("15110f")        # vstupní pole
+const LINE := Color("3a322b")          # tenké linky a okraje
+const ACCENT := Color("f0b24a")        # jantar – na tahu, výběr, fokus
+const ACCENT2 := Color("79a8d8")       # modrá – hráči, informace
+const TEXT := Color("efe6d6")          # pergamen
+const TEXT_DIM := Color("a69b8c")
+const PARCHMENT := Color("eadcc2")     # výplň hlavního tlačítka
+const INK := Color("1f1915")           # text na pergamenu
+const DANGER := Color("e06352")
+const OK := Color("86bc7e")
 
 const FLOOR := {
 	"stone": Color(0.43, 0.41, 0.38), "dirt": Color(0.45, 0.37, 0.27), "tiles": Color(0.5, 0.47, 0.42),

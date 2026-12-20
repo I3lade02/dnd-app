@@ -14,7 +14,7 @@ var log_panel: LogPanel
 var player: EventPlayer
 var dice: DicePopup
 var side: VBoxContainer
-var top: HBoxContainer
+var top: HFlowContainer
 var toast: Label
 var _toast_t := 0.0
 var selected := ""            # vybraný token
@@ -39,23 +39,52 @@ func setup(state: ClientState) -> void:
 	_on_changed()
 
 
+var _mid: BoxContainer
+var _left_panel: PanelContainer
+var _log_box: PanelContainer
+var _show_chat := false
+
+
+func _layout() -> void:
+	# Úzká obrazovka (telefon): mapa nahoře, nástroje pod ní; hody a chat přepíná tlačítko „Chat“ v horní liště.
+	if _mid == null:
+		return
+	var compact := size.x < 1000.0
+	_mid.vertical = compact
+	if compact:
+		_mid.move_child(grid, 0)
+		_left_panel.custom_minimum_size = Vector2(0, size.y * 0.4)
+		_left_panel.visible = not _show_chat
+		_log_box.visible = _show_chat
+		_log_box.custom_minimum_size = Vector2(0, size.y * 0.4)
+		log_panel.custom_minimum_size = Vector2(0, 0)
+	else:
+		_mid.move_child(grid, 1)
+		_left_panel.custom_minimum_size = Vector2(320, 0)
+		_left_panel.visible = true
+		_log_box.visible = true
+		_log_box.custom_minimum_size = Vector2(0, 0)
+		log_panel.custom_minimum_size = Vector2(320, 0)
+
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 4)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
-	top = HBoxContainer.new()
-	root.add_child(UITheme.panel(top))
-	var mid := HBoxContainer.new()
+	top = HFlowContainer.new()
+	root.add_child(UITheme.bar(top, "Bar"))
+	var mid := BoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_theme_constant_override("separation", 4)
+	mid.add_theme_constant_override("separation", 0)
 	root.add_child(mid)
 	var left_scroll := ScrollContainer.new()
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var left_panel := UITheme.panel(left_scroll)
+	var left_panel := UITheme.bar(left_scroll, "Sidebar")
 	left_panel.custom_minimum_size = Vector2(320, 0)
 	mid.add_child(left_panel)
+	_mid = mid
+	_left_panel = left_panel
 	side = VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
@@ -72,7 +101,10 @@ func _build() -> void:
 	log_panel.cs = cs
 	log_panel.custom_minimum_size = Vector2(320, 0)
 	log_panel.chat_send.connect(func(t): send.emit(Protocol.CHAT_SEND, {"text": t}))
-	mid.add_child(UITheme.panel(log_panel))
+	_log_box = UITheme.bar(log_panel, "Drawer")
+	mid.add_child(_log_box)
+	resized.connect(_layout)
+	_layout.call_deferred()
 	dice = DicePopup.new()
 	add_child(dice)
 	dice.visible = false
@@ -140,11 +172,18 @@ func _map() -> Dictionary:
 
 func _refresh_top() -> void:
 	UITheme.clear(top)
-	top.add_child(UITheme.button("« Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (průzkum běží dál)"))
+	top.add_child(UITheme.ghost("‹ Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (průzkum běží dál)"))
 	var title := UITheme.title("Průzkum: " + str(_map().get("name", "")), 22)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.custom_minimum_size = Vector2(200, 0)
 	top.add_child(UITheme.expand(title))
-	top.add_child(UITheme.playback_controls())
+	var narrow := is_inside_tree() and get_viewport_rect().size.x < 1000.0
+	if not narrow:
+		top.add_child(UITheme.playback_controls())
+	if narrow:
+		top.add_child(UITheme.chip("Chat", _show_chat, func(v):
+			_show_chat = v
+			_layout(), "Zobrazit hody a chat"))
 	var locked := bool(cs.campaign.get("settings", {}).get("lock_player_movement", false))
 	if cs.is_dm():
 		var lk := CheckBox.new()
@@ -153,7 +192,7 @@ func _refresh_top() -> void:
 		lk.toggled.connect(func(v): send.emit("dm.set_setting", {"key": "lock_player_movement", "value": v}))
 		top.add_child(lk)
 		top.add_child(UITheme.button("Spustit souboj…", _dlg_combat, "Encounter na této mapě – postavy zůstanou, kde stojí"))
-		top.add_child(UITheme.button("Ukončit průzkum", func(): send.emit("dm.explore_end", {})))
+		top.add_child(UITheme.danger("Ukončit průzkum", func(): send.emit("dm.explore_end", {})))
 	elif locked:
 		top.add_child(UITheme.label("DM zamkl pohyb", 15, UISkin.DANGER))
 

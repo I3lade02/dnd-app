@@ -31,7 +31,7 @@ func refresh() -> void:
 	var posts: Array = board.values()
 	posts.sort_custom(func(a, b): return int(a.get("ts", 0)) > int(b.get("ts", 0)))
 	# Pověsti
-	add_child(UITheme.label("POVĚSTI", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Pověsti"))
 	var rumors := posts.filter(func(p): return str(p.get("kind", "")) == "rumor")
 	if rumors.is_empty():
 		add_child(UITheme.label("Na nástěnce zatím nic není.", 14, UISkin.TEXT_DIM))
@@ -41,7 +41,7 @@ func refresh() -> void:
 		add_child(_new_post_box("rumor"))
 	# Návrhy výprav
 	add_child(UITheme.spacer(6))
-	add_child(UITheme.label("NÁVRHY VÝPRAV", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Návrhy výprav"))
 	var props := posts.filter(func(p): return str(p.get("kind", "")) == "proposal")
 	props.sort_custom(func(a, b): return (str(a.get("status", "open")) == "open") and str(b.get("status", "open")) != "open")
 	if props.is_empty():
@@ -51,7 +51,7 @@ func refresh() -> void:
 	add_child(_new_post_box("proposal"))
 	# Downtime
 	add_child(UITheme.spacer(6))
-	add_child(UITheme.label("DOWNTIME (MEZI SEZENÍMI)", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Downtime (mezi sezeními)"))
 	_downtime()
 
 

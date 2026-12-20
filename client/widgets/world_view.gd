@@ -66,7 +66,7 @@ func refresh() -> void:
 
 func _refresh_side() -> void:
 	UITheme.clear(side)
-	side.add_child(UITheme.label("MAPA SVĚTA", 13, UISkin.ACCENT))
+	side.add_child(UITheme.subhead("Mapa světa"))
 	if w.is_empty():
 		if cs.is_dm():
 			side.add_child(UITheme.label("Kampaň zatím nemá mapu světa.", 14, UISkin.TEXT_DIM))
@@ -85,7 +85,7 @@ func _refresh_side() -> void:
 			_pin_info(pin)
 	# Seznam lokací
 	side.add_child(HSeparator.new())
-	side.add_child(UITheme.label("LOKACE", 13, UISkin.ACCENT))
+	side.add_child(UITheme.subhead("Lokace"))
 	var pins: Array = w.get("pins", {}).values()
 	pins.sort_custom(func(a, b): return str(a.get("name", "")) < str(b.get("name", "")))
 	for p in pins:
@@ -161,7 +161,7 @@ func _dm_tools() -> void:
 		dirty = false
 		_refresh_side())
 	if dirty:
-		save.add_theme_color_override("font_color", UISkin.ACCENT)
+		save.theme_type_variation = "Primary"
 	row.add_child(save)
 	if dirty:
 		row.add_child(UITheme.button("Zahodit změny", func():
@@ -193,7 +193,7 @@ func _regen_dialog() -> void:
 
 func _pin_editor(pin: Dictionary) -> void:
 	var pid := str(pin.get("id", ""))
-	side.add_child(UITheme.label("PIN", 13, UISkin.ACCENT))
+	side.add_child(UITheme.subhead("Značka"))
 	var ne := UITheme.line_edit("název")
 	ne.text = str(pin.get("name", ""))
 	ne.text_changed.connect(func(t):

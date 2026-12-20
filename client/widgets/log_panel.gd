@@ -8,19 +8,17 @@ var cs: ClientState
 var filter := "all"
 var text: RichTextLabel
 var _chat: LineEdit
-var _filters: HBoxContainer
+var _filters: HFlowContainer
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 4)
-	_filters = HBoxContainer.new()
+	add_theme_constant_override("separation", 10)
+	_filters = HFlowContainer.new()
+	_filters.add_theme_constant_override("h_separation", 6)
 	add_child(_filters)
 	for f in [["all", "Vše"], ["rolls", "Hody"], ["damage", "Zranění"], ["dm", "DM"], ["chat", "Chat"]]:
-		var b := Button.new()
-		b.text = f[1]
-		b.toggle_mode = true
-		b.button_pressed = f[0] == "all"
-		b.add_theme_font_size_override("font_size", 12)
+		var b := UITheme.chip(f[1], f[0] == "all")
+		b.add_theme_font_size_override("font_size", UITheme.SIZE_CAPTION)
 		b.pressed.connect(_set_filter.bind(f[0]))
 		_filters.add_child(b)
 	text = RichTextLabel.new()
@@ -28,10 +26,11 @@ func _init() -> void:
 	text.scroll_following = true
 	text.selection_enabled = true
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text.add_theme_font_size_override("normal_font_size", 13)
+	text.add_theme_font_size_override("normal_font_size", UITheme.SIZE_SMALL)
+	text.add_theme_font_size_override("bold_font_size", UITheme.SIZE_SMALL)
 	add_child(text)
 	_chat = LineEdit.new()
-	_chat.placeholder_text = "Napiš zprávu… (Enter)"
+	_chat.placeholder_text = "Napiš zprávu a stiskni Enter"
 	_chat.text_submitted.connect(func(t):
 		if t.strip_edges() != "":
 			chat_send.emit(t.strip_edges())

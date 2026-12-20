@@ -61,7 +61,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	var sp := db.species_def(str(ch.get("species", "")))
 	var bgd := db.background(str(ch.get("background", "")))
 	var subn := str(CharacterBuilder.derive(ch, db).get("subclass_name", "")) if ch.has("base_abilities") or ch.has("abilities") else ""
-	v.add_child(UITheme.label("%s · %s%s · původ %s · úroveň %d" % [str(sp.get("name", "")), str(cls.get("name", "")),
+	v.add_child(UITheme.label("%s %s%s, původ %s, úroveň %d" % [str(sp.get("name", "")), str(cls.get("name", "")),
 		(" (" + subn + ")") if subn != "" else "", str(bgd.get("name", "")), int(ch.get("level", 1))], 16, UISkin.TEXT_DIM))
 	if str(ch.get("description", "")) != "":
 		var dl := UITheme.label(str(ch["description"]), 14)
@@ -83,8 +83,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	if editable and lvl < CharacterBuilder.MAX_LEVEL:
 		var nxt := Ability.xp_for_level(lvl + 1)
 		if CharacterBuilder.can_level_up(ch):
-			var lu := UITheme.button("» Postoupit na úroveň %d" % (lvl + 1), func(): level_up.emit(str(ch.get("id", ""))))
-			lu.add_theme_color_override("font_color", UISkin.OK)
+			var lu := UITheme.primary("Postoupit na úroveň %d" % (lvl + 1), func(): level_up.emit(str(ch.get("id", ""))))
 			v.add_child(UITheme.hbox([lu, UITheme.label("Máš dost zkušeností!", 14, UISkin.OK)]))
 		else:
 			v.add_child(UITheme.label("Další úroveň při %d XP (chybí %d)." % [nxt, nxt - int(ch.get("xp", 0))], 13, UISkin.TEXT_DIM))
@@ -101,7 +100,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		g.add_child(UITheme.panel(box, 6))
 	v.add_child(g)
 	# Dovednosti
-	v.add_child(UITheme.label("DOVEDNOSTI", 13, UISkin.ACCENT))
+	v.add_child(UITheme.subhead("Dovednosti"))
 	var g2 := GridContainer.new()
 	g2.columns = 3
 	var keys: Array = Ability.SKILLS.keys()
@@ -113,7 +112,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 			UISkin.TEXT if prof else UISkin.TEXT_DIM))
 	v.add_child(g2)
 	# Útoky
-	v.add_child(UITheme.label("ÚTOKY", 13, UISkin.ACCENT))
+	v.add_child(UITheme.subhead("Útoky"))
 	for a in d["attacks"]:
 		var dmg: Array = []
 		for p in a.get("damage", []):
@@ -123,7 +122,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 			("  mastery: " + str(a.get("mastery", ""))) if str(a.get("mastery", "")) != "" else ""], 14))
 	# Kouzla
 	if not d["spellcasting"].is_empty():
-		v.add_child(UITheme.label("KOUZLA – DC %d, útok %s" % [int(d["spellcasting"]["dc"]), Ability.fmt_mod(int(d["spellcasting"]["attack"]))], 13, UISkin.ACCENT))
+		v.add_child(UITheme.subhead("Kouzla – DC %d, útok %s" % [int(d["spellcasting"]["dc"]), Ability.fmt_mod(int(d["spellcasting"]["attack"]))]))
 		var sl: Array = []
 		for k in d["slots"]:
 			sl.append("%s. kruh %d/%d" % [k, int(d["slots"][k]["current"]), int(d["slots"][k]["max"])])
@@ -158,7 +157,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 				box.add_child(pb)
 			rf.add_child(UITheme.panel(box, 4))
 		v.add_child(rf)
-	v.add_child(UITheme.label("SCHOPNOSTI", 13, UISkin.ACCENT))
+	v.add_child(UITheme.subhead("Schopnosti"))
 	for hf in d.get("hb_features", []):
 		var hl := UITheme.label("%s (homebrew) – %s" % [str(hf.get("name", "")), str(hf.get("text", ""))], 13, UISkin.TEXT_DIM)
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -170,7 +169,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(fl)
 	# Inventář
-	v.add_child(UITheme.label("INVENTÁŘ", 13, UISkin.ACCENT))
+	v.add_child(UITheme.subhead("Inventář"))
 	var inv: Array = []
 	for it in ch.get("inventory", []):
 		inv.append("%s%s%s" % [db.item_name(str(it.get("item", ""))), (" ×%d" % int(it.get("qty", 1))) if int(it.get("qty", 1)) > 1 else "",
@@ -179,7 +178,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(il)
 	# Poznámky
-	v.add_child(UITheme.label("POZNÁMKY", 13, UISkin.ACCENT))
+	v.add_child(UITheme.subhead("Poznámky"))
 	var notes := TextEdit.new()
 	notes.text = str(ch.get("notes", ""))
 	notes.custom_minimum_size = Vector2(0, 100)

@@ -15,7 +15,7 @@ Aplikace pro vypravěče (DM) a hráče: kampaně, mapy, postavy a tahový soubo
 
 V horní liště souboje, průzkumu i režimu stolu přepneš **Animace** mezi 1×, 2× a vypnuto.
 **Zvuk** ovládáš zvlášť. Při prvním spuštění dema se třemi okny má zvuk zapnutý jen DM.
-Pro hru v jednom okně vyber na úvodní obrazovce **Hrát lokálně bez serveru**.
+Pro hru v jednom okně vyber na úvodní obrazovce **Hrát na tomto počítači**.
 
 Podrobnosti: [PROGRESS.md](PROGRESS.md) (stav), [DECISIONS.md](DECISIONS.md) (rozhodnutí),
 [DEPLOY.md](DEPLOY.md) (nasazení), [LICENSE-SRD.md](LICENSE-SRD.md) (licence obsahu).

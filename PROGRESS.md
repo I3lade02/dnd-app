@@ -21,7 +21,7 @@ Poslední aktualizace: 2026-12-18
   overlaye (dosah pohybu, cesta s cenou a varováním před příležitostným útokem, dosah útoku, cíle, náhled oblasti
   kouzla), kostka d20 s animací (zlatá 20, červená 1), přehrávač událostí (pohyb po polích, bliknutí, čísla
   zranění, „Vedle!“, otřes kamery při kritickém zásahu, rychlost 1×/2×/vyp), panel akcí s lokální validací,
-  dialog reakcí s odpočtem a zadání fyzické kostky, log s filtrem a chat. Hot-seat: „Hrát lokálně bez serveru“.
+  dialog reakcí s odpočtem a zadání fyzické kostky, log s filtrem a chat. Hot-seat: „Hrát na tomto počítači“ (dříve „Hrát lokálně bez serveru“).
 - **M4 – Síť**: headless server (WebSocket), účty (hash hesla se solí, tokeny 30 dní, rate limit), kampaně a zvací
   kódy, append-only log událostí se snapshoty, filtr viditelnosti, reconnect s dohráním událostí, integrační test se
   třemi WebSocket boty.
@@ -97,12 +97,23 @@ Poslední aktualizace: 2026-12-18
   postavy (kliknutím změna) a při tvorbě postavy. Rychlé NPC i homebrew monstrum si portrét vyberou.
   Testy `test_portraits.gd`.
 
+- **Nové UI „Stůl“ (po M12).** Celá aplikace dostala jednotný vzhled: teplé tmavé dřevo, kožené panely,
+  pergamenové hlavní tlačítko a jantarová barva jen pro výběr a „teď“. Kampaň má **boční navigaci**
+  ve skupinách (Hra / Příběh / Mezi sezeními / Kampaň) místo řady záložek. Probíhající souboj nebo průzkum
+  ukazuje panel s tlačítkem „Vrátit se“. Log a chat jsou v pravém panelu, který jde skrýt. Každá stránka má nadpis,
+  jednu větu, co se na ní dělá, a jedno hlavní tlačítko. Prázdné sekce říkají, co udělat. Postavy jsou karty
+  s velkým portrétem, životy a popisem. Přihlášení má vějíř portrétů, který se rozloží při otevření (jediná
+  úvodní animace, s vypnutými animacemi stojí). Nadpisy už nejsou velkými písmeny. Na úzké obrazovce
+  (telefon na výšku) se boční navigace změní na výběr sekce nahoře. Souboj, průzkum a tvorba postavy dají mapu
+  nebo formulář nahoru a ovládání pod něj, chat se přepíná tlačítkem. Prohlídka všech obrazovek:
+  `tools/ui_tour.gd` (snímky přihlášení, seznamu, každé sekce kampaně, tvorby, karty, editorů, průzkumu a souboje).
+
 ## Jak ověřeno
 
-- `scripts/test.sh` – 196 testů, všechny procházejí (i po přidání textur mapy). Síťové testy zahrnují souboj tří klientů a obnovení
+- `scripts/test.sh` – 199 testů, všechny procházejí (i po novém UI). Síťové testy zahrnují souboj tří klientů a obnovení
   spojení stolu přihlášeného přes účet DM. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
   kostky, rychlost, zvuky, vrácení akce a doplnění logu po výpadku.
-- Godot 4.7.2 načetl všech 110 skriptů kontrolovaných přes `tools/check_scripts.gd`.
+- Godot 4.7.2 načetl všech 120 skriptů kontrolovaných přes `tools/check_scripts.gd`.
   `tools/validate_content.gd` hlásí 0 chyb. Lokální exporty M12 pro web, macOS a linuxový server arm64 prošly.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla, reakce, zásahy DM. Snímky `05_roll_adv` a `05_roll_dis` mají předem dané výsledky 20 a 1.
@@ -119,6 +130,8 @@ Poslední aktualizace: 2026-12-18
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/ui_tiles.gd` – snímek ukázkové mapy se všemi povrchy, zdmi a dveřmi (kontrola textur, i s `--zoom=1.9`).
   `tools/make_tiles.gd` připraví textury ze surových obrázků (postup v `client/theme/tiles/PROMPTS.md`).
+- `tools/ui_tour.gd` – prohlídka nového UI: `--resolution 1600x900` (desktop) i `--resolution 430x900` (telefon);
+  všechny obrazovky bez chyb skriptů. Webový export s novým UI v headless Chrome jako DM (sekce Postavy) bez chyb.
 - `tools/web_check.py` – webový export M12 v headless Chrome. Hráč se přihlásil k místnímu serveru
   a otevřel rozběhnutý souboj. Na snímku je mlha i ovládání animací a zvuku. Konzole bez chyb skriptů.
 
@@ -147,7 +160,7 @@ Poslední aktualizace: 2026-12-18
   → <http://localhost:8060> (v síti `http://<IP Macu>:8060`). Proti `--dev` serveru jde rychlé přihlášení
   `http://localhost:8060/?dev=hrac1`.
 - **Režim stolu (TV):** `scripts/run_local.sh --table` nebo v prohlížeči `http://localhost:8060/?dev=dm&view=table`.
-- **Jedno okno bez serveru:** spusť klienta (`"$GODOT" --path .`) → „Hrát lokálně bez serveru“ (DM ovládá vše).
+- **Jedno okno bez serveru:** spusť klienta (`"$GODOT" --path .`) → „Hrát na tomto počítači“ (DM ovládá vše).
 - **Ovládání mapy:** pravé tlačítko táhnout / WASD / šipky = posun, kolečko = zoom; klik na pole = náhled cesty,
   druhý klik = pohyb; Esc nebo pravý klik = zrušit výběr cíle.
 - Nasazení: [DEPLOY.md](DEPLOY.md).

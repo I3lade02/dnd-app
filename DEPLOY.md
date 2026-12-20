@@ -17,7 +17,7 @@ scripts/run_local.sh --fresh    # totéž, ale se smazanými vývojovými daty (
 ```
 
 Bez serveru (jedno okno, DM ovládá všechny): spusť klienta a na přihlašovací obrazovce zvol
-**„Hrát lokálně bez serveru“**, případně `"$GODOT" --path . -- --local`.
+**„Hrát na tomto počítači“**, případně `"$GODOT" --path . -- --local`.
 
 ---
 

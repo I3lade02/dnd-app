@@ -51,6 +51,7 @@ var _dragging := false
 var _drag_from := Vector2.ZERO
 var _time := 0.0
 var _centered_map := ""
+var user_moved := false          # hráč posunul nebo přiblížil mapu – automaticky už necentrovat
 var _grime: ImageTexture = null       # nepravidelné ztmavení přes mapu (rozbíjí opakování textur)
 var _grime_key := ""
 
@@ -62,7 +63,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # textury povrchů se při oddálení nemihotají
 	resized.connect(func():
 		if _centered_map == "" and not view().is_empty():
-			sync_from_state())
+			sync_from_state()
+		elif _centered_map != "" and not user_moved:
+			center_map())      # změna rozvržení (telefon, panel chatu): mapa zůstane vycentrovaná, dokud s ní hráč nehnul
 
 
 # --- Souřadnice ------------------------------------------------------------------------
@@ -277,6 +280,7 @@ func _gui_input(ev: InputEvent) -> void:
 		var mm := ev as InputEventMouseMotion
 		if _dragging:
 			cam += mm.relative
+			user_moved = true
 			queue_redraw()
 		var c := screen_to_cell(mm.position)
 		if c != hover:
@@ -287,12 +291,14 @@ func _gui_input(ev: InputEvent) -> void:
 		_zoom_at(get_local_mouse_position(), (ev as InputEventMagnifyGesture).factor)
 	elif ev is InputEventPanGesture:
 		cam -= (ev as InputEventPanGesture).delta * 12.0
+		user_moved = true
 		queue_redraw()
 
 
 func _zoom_at(p: Vector2, f: float) -> void:
 	var old := zoom
 	zoom = clampf(zoom * f, 0.3, 2.5)
+	user_moved = true
 	cam = p - (p - cam) * (zoom / old)
 	queue_redraw()
 
@@ -314,6 +320,7 @@ func _process(delta: float) -> void:
 				v.x -= 1
 		if v != Vector2.ZERO:
 			cam += v * 600.0 * delta
+			user_moved = true
 			dirty = true
 	# Překreslit i poslední snímek po vypršení efektu, posun kamery má reálný čas.
 	if fx_active():

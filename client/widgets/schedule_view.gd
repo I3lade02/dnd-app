@@ -40,7 +40,7 @@ func refresh() -> void:
 	var me := cs.user_id()
 	var dm := str(cs.campaign.get("dm", ""))
 	var need := int(sch.get("min_players", 2))
-	add_child(UITheme.label("PLÁNOVAČ SEZENÍ", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Plánovač sezení"))
 	# Potvrzené termíny
 	var planned: Array = sch.get("planned", {}).values()
 	planned.sort_custom(func(a, b): return str(a.get("date", "")) < str(b.get("date", "")))
@@ -97,7 +97,7 @@ func refresh() -> void:
 	add_child(grid)
 	# Seznam vhodných termínů
 	var gd: Array = WestMarches.good_dates(cs.campaign).filter(func(x): return str(x["date"]) >= today)
-	add_child(UITheme.label("VHODNÉ TERMÍNY", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Vhodné termíny"))
 	if gd.is_empty():
 		add_child(UITheme.label("Zatím žádný den, kdy může DM a aspoň %d hráči." % need, 14, UISkin.TEXT_DIM))
 	for g2 in gd:

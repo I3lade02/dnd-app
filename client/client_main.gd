@@ -122,6 +122,9 @@ func _update_scale() -> void:
 	# Měřítko UI podle velikosti okna (základ 1600×900); funguje i na Retina, kde má okno víc pixelů.
 	var s := Vector2(DisplayServer.window_get_size())
 	var f := clampf(minf(s.x / 1600.0, s.y / 900.0), 0.6, 2.5)
+	if s.x < s.y * 0.8:
+		# Na výšku (telefon): měřítko podle šířky, aby text zůstal čitelný; obrazovky přepnou na úzké rozvržení.
+		f = clampf(s.x / 480.0, 0.6, 3.0)
 	if absf(get_tree().root.content_scale_factor - f) > 0.01:
 		get_tree().root.content_scale_factor = f
 

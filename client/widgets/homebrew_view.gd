@@ -86,7 +86,7 @@ func refresh() -> void:
 
 func _refresh_list() -> void:
 	UITheme.clear(left)
-	left.add_child(UITheme.label("HOMEBREW", 13, UISkin.ACCENT))
+	left.add_child(UITheme.subhead("Vlastní obsah"))
 	var kf := HFlowContainer.new()
 	for k in Homebrew.KINDS:
 		var n: int = cs.campaign.get("homebrew", {}).get(k, {}).size()
@@ -311,10 +311,7 @@ func _update_status() -> void:
 	_err_label.text = "\n".join(errs)
 	_save_btn.disabled = errs.size() > 0
 	_save_btn.text = "Uložit *" if dirty else "Uloženo"
-	if dirty and errs.is_empty():
-		_save_btn.add_theme_color_override("font_color", UISkin.ACCENT)
-	else:
-		_save_btn.remove_theme_color_override("font_color")
+	_save_btn.theme_type_variation = "Primary" if dirty and errs.is_empty() else ""
 
 
 func _apply_json() -> bool:
@@ -510,7 +507,7 @@ func _area(parent: Control, label: String, path: String, ph: String = "", h: int
 
 
 func _section(title: String) -> VBoxContainer:
-	right.add_child(UITheme.label(title, 13, UISkin.ACCENT))
+	right.add_child(UITheme.subhead(title))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	right.add_child(UITheme.panel(v, 8))

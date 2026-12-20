@@ -33,7 +33,7 @@ func refresh() -> void:
 	var sessions: Dictionary = cs.campaign.get("sessions", {})
 	var active := str(cs.campaign.get("active_session", ""))
 	var chars: Dictionary = cs.campaign.get("characters", {})
-	add_child(UITheme.label("DENÍK VÝPRAV", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Deník výprav"))
 	var today := Time.get_date_string_from_system()
 	var planned: Array = cs.campaign.get("schedule", {}).get("planned", {}).values().filter(func(pl): return str(pl.get("date", "")) >= today)
 	planned.sort_custom(func(a, b): return str(a.get("date", "")) < str(b.get("date", "")))
@@ -66,7 +66,7 @@ func _known() -> void:
 	var wiki: Dictionary = cs.campaign.get("wiki", {})
 	var known: Array = wiki.values().filter(func(w): return not cs.is_dm() or bool(w.get("players_know", false)))
 	add_child(UITheme.spacer(6))
-	add_child(UITheme.label("CO DRUŽINA VÍ", 13, UISkin.ACCENT))
+	add_child(UITheme.section_title("Co družina ví"))
 	if known.is_empty():
 		add_child(UITheme.label("Zatím nic – DM odkrývá záznamy wiki během hry.", 14, UISkin.TEXT_DIM))
 		return
@@ -141,13 +141,13 @@ func _start_box(chars: Dictionary) -> Control:
 		cb.toggled.connect(func(on): sel[chid] = on)
 		flow.add_child(cb)
 	v.add_child(flow)
-	var b := UITheme.button("» Zahájit sezení", func():
+	var b := UITheme.primary("Zahájit sezení", func():
 		var ids: Array = []
 		for k in sel:
 			if bool(sel[k]):
 				ids.append(k)
 		send.emit("dm.session_start", {"goal": goal.text.strip_edges(), "character_ids": ids}))
-	b.add_theme_color_override("font_color", UISkin.ACCENT)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(b)
 	return UITheme.panel(v, 10)
 

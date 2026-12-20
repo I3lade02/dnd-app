@@ -75,11 +75,11 @@ func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 4)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	var top := HFlowContainer.new()
 	top.add_theme_constant_override("h_separation", 6)
-	top.add_child(UITheme.button("« Zpět", _on_close))
+	top.add_child(UITheme.ghost("‹ Zpět", _on_close))
 	top.add_child(UITheme.title("Encounter builder", 20))
 	name_e = UITheme.line_edit("název encounteru")
 	name_e.text = str(en.get("name", ""))
@@ -109,9 +109,9 @@ func _build() -> void:
 		save_encounter.emit(en.duplicate(true))
 		dirty = false
 		_status("Ukládám…"))
-	save_b.add_theme_color_override("font_color", UISkin.ACCENT)
+	save_b.theme_type_variation = "Primary"
 	top.add_child(save_b)
-	root.add_child(UITheme.panel(top, 6))
+	root.add_child(UITheme.bar(top, "Bar"))
 	var mid := HBoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(mid)
@@ -121,7 +121,7 @@ func _build() -> void:
 	var lsc := ScrollContainer.new()
 	lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lsc.add_child(left)
-	var lp := UITheme.panel(lsc)
+	var lp := UITheme.bar(lsc, "Sidebar")
 	lp.custom_minimum_size = Vector2(290, 0)
 	mid.add_child(lp)
 	grid = GridView.new()
@@ -140,7 +140,7 @@ func _build() -> void:
 	var rsc := ScrollContainer.new()
 	rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rsc.add_child(right)
-	var rp := UITheme.panel(rsc)
+	var rp := UITheme.bar(rsc, "Drawer")
 	rp.custom_minimum_size = Vector2(320, 0)
 	mid.add_child(rp)
 	notes_e = TextEdit.new()
@@ -152,7 +152,7 @@ func _build() -> void:
 		en["notes"] = notes_e.text
 		dirty = true)
 	status_l = UITheme.label("Vyber monstrum vlevo a klikni na mapu. Táhni = přesun, pravé tlačítko = odebrat.", 14, UISkin.TEXT_DIM)
-	root.add_child(UITheme.panel(status_l, 4))
+	root.add_child(UITheme.bar(status_l, "BarBottom"))
 
 
 func _status(t: String) -> void:
@@ -184,7 +184,7 @@ func monster_list() -> Array:
 
 func _refresh_left() -> void:
 	UITheme.clear(left)
-	left.add_child(UITheme.label("MONSTRA", 13, UISkin.ACCENT))
+	left.add_child(UITheme.subhead("Monstra"))
 	if filter_e == null:
 		filter_e = UITheme.line_edit("hledat (název, typ)")
 		filter_e.text_changed.connect(func(_t): _refresh_list())
@@ -222,7 +222,7 @@ func _refresh_list() -> void:
 	for m in monster_list():
 		var mid := str(m["id"])
 		var b := Button.new()
-		b.text = "%s   CR %s · %d XP%s" % [str(m.get("name", mid)), str(m.get("cr", "")), int(m.get("xp", 0)), "  · homebrew" if bool(m.get("homebrew", false)) else ""]
+		b.text = "%s   CR %s, %d XP%s" % [str(m.get("name", mid)), str(m.get("cr", "")), int(m.get("xp", 0)), ", homebrew" if bool(m.get("homebrew", false)) else ""]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = "%s %s, AC %d, HP %d\n%s" % [str(m.get("size", "")), str(m.get("type", "")), int(m.get("ac", 0)),
 			int(m.get("hp", {}).get("avg", 0)), ", ".join(m.get("actions", []).map(func(a): return str(a.get("name", ""))))]
@@ -270,18 +270,18 @@ func _refresh_right() -> void:
 	# Obtížnost
 	var d := difficulty()
 	var b: Dictionary = d["budget"]
-	right.add_child(UITheme.label("OBTÍŽNOST", 13, UISkin.ACCENT))
+	right.add_child(UITheme.subhead("Obtížnost"))
 	right.add_child(UITheme.label(str(d["label"]), 24, DIFF_COLORS.get(d["category"], UISkin.TEXT)))
 	right.add_child(UITheme.label("XP monster: %d" % int(d["xp"]), 15))
 	var bar := _budget_bar(int(d["xp"]), b)
 	right.add_child(bar)
-	right.add_child(UITheme.label("Rozpočet: Low %d · Moderate %d · High %d" % [int(b.get("low", 0)), int(b.get("moderate", 0)), int(b.get("high", 0))], 12, UISkin.TEXT_DIM))
+	right.add_child(UITheme.label("Rozpočet: Low %d, Moderate %d, High %d" % [int(b.get("low", 0)), int(b.get("moderate", 0)), int(b.get("high", 0))], 12, UISkin.TEXT_DIM))
 	var lv := party_levels()
 	right.add_child(UITheme.label("Družina: %d postav (úrovně %s)" % [lv.size(), ", ".join(lv.map(func(x): return str(x)))], 13, UISkin.TEXT_DIM))
 	if lv.size() > 0 and int(d["xp"]) > 0:
 		right.add_child(UITheme.label("XP na postavu po vítězství: %d" % EncounterMath.xp_share(int(d["xp"]), lv.size()), 13, UISkin.TEXT_DIM))
 	# Družina
-	right.add_child(UITheme.label("POSTAVY", 13, UISkin.ACCENT))
+	right.add_child(UITheme.subhead("Postavy"))
 	var chars: Dictionary = cs.campaign.get("characters", {})
 	var flow := HFlowContainer.new()
 	for chid in chars:
@@ -326,7 +326,7 @@ func _refresh_right() -> void:
 		_refresh_right())
 	right.add_child(pb)
 	# Monstra v encounteru
-	right.add_child(UITheme.label("V ENCOUNTERU (%d)" % en["monsters"].size(), 13, UISkin.ACCENT))
+	right.add_child(UITheme.subhead("V encounteru (%d)" % en["monsters"].size()))
 	for i in en["monsters"].size():
 		var mon: Dictionary = en["monsters"][i]
 		var row := HBoxContainer.new()
@@ -370,7 +370,7 @@ func _refresh_right() -> void:
 			_rebuild_grid()
 			_refresh_right())
 		right.add_child(hc)
-	right.add_child(UITheme.label("POZNÁMKY", 13, UISkin.ACCENT))
+	right.add_child(UITheme.subhead("Poznámky"))
 	right.add_child(notes_e)
 
 

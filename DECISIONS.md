@@ -283,3 +283,30 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
 - **Žeton.** Portrét v kolečku přes barevný kroužek strany, výřez na obličej (`UISkin.PORTRAIT_TOKEN_UV`);
   mrtvý tvor šedě, zásah bíle problikne; u očíslovaných monster (Goblin 1, 2…) malé číslo v rohu.
 
+## UI „Stůl“ (po M12)
+
+- **2026-12-20 – Nový vzhled.** Na přání uživatele („udělej z toho super moderní appku, přehlednou a jednoduchou“).
+  Námět je herní stůl, ne obecná tmavá aplikace: pozadí tmavý ořech `#1a1613`, panely jako kůže `#231e1a`,
+  text pergamen `#efe6d6`. Hlavní tlačítko je **pergamen s inkoustem** (`#eadcc2` / `#1f1915`). Jantar `#f0b24a`
+  znamená jen „vybráno / na tahu / fokus“, aby neztratil význam. Nebezpečné akce (ukončit souboj, průzkum)
+  mají červený obrys. Paleta v `UISkin`, styly v `UITheme.build()`.
+- **Písmo.** Cizí fonty jsou zakázané (kap. 0), takže zůstává vestavěný Open Sans SemiBold. Hierarchii dělá
+  `FontVariation`: nadpisy zesílené (embolden 0,55), text o kousek slabší (−0,18). Velikosti 13/14/16/19/24/32/52.
+  Velká písmena u nadpisů a popisků jsem zrušil (věta s velkým prvním písmenem), oddělovače „·“ v textech
+  nahradily čárky.
+- **Navigace.** Deset záložek kampaně se seskupilo do boční lišty: Hra (Postavy, Souboje, Mapy), Příběh (Svět,
+  Wiki, Deník), Mezi sezeními (Nástěnka, Termíny), Kampaň (Homebrew, Členové a nastavení). Hráč Homebrew
+  nevidí. `TabContainer` zůstal (bez záhlaví), takže `tabs.current_tab` v testech a nástrojích funguje dál.
+  Nastavení hodů (fyzické kostky, příležitostné útoky) je dole v liště.
+- **Stránka.** Nadpis, jedna věta, co se tu dělá, a nejvýš jedno hlavní tlačítko vpravo (`UITheme.page_header`).
+  Obsah má max. šířku 980 px (`MaxWidth`), aby řádky nebyly přes celý monitor. Prázdná sekce má výzvu
+  (`UITheme.empty_state`). Barevné prvky: `badge` (role, obtížnost), `chip` (filtry logu, kdo bojuje).
+- **Ikony.** Zaškrtávátka, přepínače a šipka výběru jsou SVG kreslené v kódu (`DPITexture.create_from_string`),
+  aby byly ostré při každém měřítku.
+- **Animace.** Jediná úvodní: vějíř portrétů na přihlášení (`CastFan`), řídí se `Juice.anim_speed`, při vypnutých
+  animacích se ukáže hned. Jinak se hýbou jen věci, které odpovídají na akci hráče (kostky, mapa).
+- **Úzká obrazovka.** Pod 1000 px šířky (telefon na výšku) se boční lišta mění na výběr sekce v horní liště
+  a log na tlačítko „Chat“. Souboj, průzkum a tvorba postavy jdou pod sebe (mapa nahoře). Na výšku se měřítko
+  počítá z šířky (`w / 480`), aby text zůstal čitelný. Mapa se při změně rozvržení znovu vycentruje, dokud s ní
+  hráč sám nepohnul (`GridView.user_moved`).
+- **Úvodní text.** „Hrát lokálně bez serveru“ se jmenuje „Hrát na tomto počítači“ s vysvětlením pod nadpisem.

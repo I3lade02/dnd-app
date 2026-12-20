@@ -46,11 +46,43 @@ func setup(state: ClientState) -> void:
 	_on_changed()
 
 
+var _mid: BoxContainer
+var _left_panel: PanelContainer
+var _log_box: PanelContainer
+var _chat_toggle: Button
+var _playback: Control
+var _show_chat := false
+
+
+func _layout() -> void:
+	# Úzká obrazovka (telefon): mapa nahoře, ovládání pod ní, hody a chat místo ovládání po stisku „Chat“.
+	if _mid == null:
+		return
+	var compact := size.x < 1000.0
+	_mid.vertical = compact
+	_chat_toggle.visible = compact
+	_playback.visible = not compact
+	if compact:
+		_mid.move_child(grid, 0)
+		_left_panel.custom_minimum_size = Vector2(0, size.y * 0.42)
+		_left_panel.size_flags_vertical = Control.SIZE_FILL
+		_left_panel.visible = not _show_chat
+		_log_box.visible = _show_chat
+		_log_box.custom_minimum_size = Vector2(0, size.y * 0.42)
+		log_panel.custom_minimum_size = Vector2(0, 0)
+	else:
+		_mid.move_child(grid, 1)
+		_left_panel.custom_minimum_size = Vector2(350, 0)
+		_left_panel.visible = true
+		_log_box.visible = true
+		_log_box.custom_minimum_size = Vector2(0, 0)
+		log_panel.custom_minimum_size = Vector2(330, 0)
+
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 4)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	# Horní lišta
 	var top := HBoxContainer.new()
@@ -62,21 +94,24 @@ func _build() -> void:
 	var scroll_init := ScrollContainer.new()
 	scroll_init.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_init.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll_init.custom_minimum_size = Vector2(0, 42)
+	scroll_init.custom_minimum_size = Vector2(0, 46)
 	scroll_init.add_child(init_bar)
 	top.add_child(scroll_init)
-	top.add_child(UITheme.playback_controls())
-	top.add_child(UITheme.button("Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (souboj běží dál)"))
-	root.add_child(UITheme.panel(top))
+	_playback = UITheme.playback_controls()
+	top.add_child(_playback)
+	top.add_child(UITheme.ghost("‹ Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (souboj běží dál)"))
+	root.add_child(UITheme.bar(top, "Bar"))
 	# Střed
-	var mid := HBoxContainer.new()
+	var mid := BoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mid.add_theme_constant_override("separation", 4)
+	mid.add_theme_constant_override("separation", 0)
 	root.add_child(mid)
 	var left_scroll := ScrollContainer.new()
 	left_scroll.custom_minimum_size = Vector2(330, 0)
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var left_panel := UITheme.panel(left_scroll)
+	var left_panel := UITheme.bar(left_scroll, "Sidebar")
+	_mid = mid
+	_left_panel = left_panel
 	left_panel.custom_minimum_size = Vector2(350, 0)
 	mid.add_child(left_panel)
 	side = VBoxContainer.new()
@@ -104,12 +139,19 @@ func _build() -> void:
 	log_panel.cs = cs
 	log_panel.custom_minimum_size = Vector2(330, 0)
 	log_panel.chat_send.connect(func(t): send.emit(Protocol.CHAT_SEND, {"text": t}))
-	mid.add_child(UITheme.panel(log_panel))
+	_log_box = UITheme.bar(log_panel, "Drawer")
+	mid.add_child(_log_box)
+	_chat_toggle = UITheme.chip("Chat", false, func(v):
+		_show_chat = v
+		_layout(), "Zobrazit hody a chat")
+	top.add_child(_chat_toggle)
+	resized.connect(_layout)
+	_layout.call_deferred()
 	# Spodní lišta DM
 	dm_bar = HFlowContainer.new()
 	dm_bar.add_theme_constant_override("h_separation", 4)
 	dm_bar.add_theme_constant_override("v_separation", 4)
-	root.add_child(UITheme.panel(dm_bar))
+	root.add_child(UITheme.bar(dm_bar, "BarBottom"))
 	# Překryvné prvky
 	dice = DicePopup.new()
 	add_child(dice)
@@ -579,13 +621,12 @@ func _build_dm_bar() -> void:
 		"Hráč hodí na dovednost / záchranu proti skrytému DC")
 	add.call("Přidat monstrum", _menu_add_monster, "Vybrat monstrum a kliknout na mapu")
 	add.call("Upravit hod", _dlg_edit_roll, "Změnit výsledek posledního hodu (akce se přehraje znovu)")
-	add.call("« Vrátit", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
+	add.call("Vrátit akci", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
 	add.call("Ukončit tah", func(): send.emit("dm.end_turn", {}), "Ukončit tah tvora na tahu")
 	add.call("Dveře", func(): _set_mode("dm_door", {}), "Klikni na dveře na mapě")
 	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
 	add.call("Nastavení", _menu_settings, "Hody monster, timeout reakcí, kostky hráčů")
-	var end := UITheme.button("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))
-	end.add_theme_color_override("font_color", Color(1, 0.6, 0.5))
+	var end := UITheme.danger("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))
 	dm_bar.add_child(end)
 
 

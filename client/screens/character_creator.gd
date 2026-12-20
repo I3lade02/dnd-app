@@ -49,26 +49,39 @@ func _on_state() -> void:
 			_rebuild()
 
 
+var _root_box: BoxContainer
+var _right_sc: ScrollContainer
+
+
+func _layout() -> void:
+	# Úzká obrazovka: souhrn a tlačítko pro odeslání pod formulářem místo vedle něj.
+	var compact := size.x < 1000.0
+	_root_box.vertical = compact
+	_right_sc.custom_minimum_size = Vector2(0, size.y * 0.3) if compact else Vector2(430, 0)
+
+
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var root := HBoxContainer.new()
+	var root := BoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 8)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
+	_root_box = root
 	var left_sc := ScrollContainer.new()
 	left_sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_sc.size_flags_stretch_ratio = 1.6
 	left_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(UITheme.panel(left_sc, 14))
+	root.add_child(UITheme.margin(left_sc, 28, 20))
 	left_sc.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left_sc.get_parent().size_flags_stretch_ratio = 1.6
+	left_sc.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 8)
 	left_sc.add_child(left)
 	var head := HBoxContainer.new()
-	head.add_child(UITheme.button("« Zpět", func(): cancel.emit()))
-	head.add_child(UITheme.title("Nová postava", 26))
+	head.add_child(UITheme.ghost("‹ Zpět", func(): cancel.emit()))
+	head.add_child(UITheme.title("Nová postava", UITheme.SIZE_H1))
 	left.add_child(head)
 	# Trvalá pole (nepřestavují se, aby se neztrácel fokus při psaní)
 	_name = UITheme.line_edit("jméno postavy")
@@ -103,8 +116,11 @@ func _build() -> void:
 	left.add_child(_opts)
 	var right_sc := ScrollContainer.new()
 	right_sc.custom_minimum_size = Vector2(430, 0)
+	_right_sc = right_sc
+	resized.connect(_layout)
+	_layout.call_deferred()
 	right_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(UITheme.panel(right_sc, 14))
+	root.add_child(UITheme.bar(right_sc, "Drawer"))
 	_summary = VBoxContainer.new()
 	_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_sc.add_child(_summary)
@@ -424,7 +440,7 @@ func _swap_ability(ab: String, new_val: int) -> void:
 
 func _section(t: String) -> void:
 	_opts.add_child(UITheme.spacer(4))
-	_opts.add_child(UITheme.label(t.to_upper(), 14, UISkin.ACCENT))
+	_opts.add_child(UITheme.section_title(t))
 
 
 func _dim(t: String) -> Label:
@@ -532,7 +548,7 @@ func _rebuild_summary() -> void:
 		for e in errs:
 			_summary.add_child(_dim("• " + str(e)))
 	_summary.add_child(UITheme.spacer(8))
-	var send_b := UITheme.button("Vytvořit postavu" if cs.is_dm() else "Odeslat DM ke schválení", func(): submit.emit(ch.duplicate(true)))
+	var send_b := UITheme.primary("Vytvořit postavu" if cs.is_dm() else "Odeslat DM ke schválení", func(): submit.emit(ch.duplicate(true)))
 	send_b.disabled = not errs.is_empty()
 	send_b.custom_minimum_size = Vector2(0, 42)
 	_summary.add_child(send_b)

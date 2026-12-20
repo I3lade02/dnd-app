@@ -28,7 +28,7 @@ func _valid(st: CombatState, action: Dictionary) -> String:
 
 
 func _section(title: String) -> void:
-	var l := UITheme.label(title, 13, UISkin.ACCENT)
+	var l := UITheme.subhead(title)
 	add_child(l)
 
 
@@ -117,7 +117,7 @@ func rebuild() -> void:
 		add_child(UITheme.label("Teď není na tahu.", 13, UISkin.TEXT_DIM))
 		return
 	# Útoky
-	_section("ÚTOKY")
+	_section("Útoky")
 	var g := _grid()
 	for a in c.get("attacks", []):
 		var act := {"type": "attack", "attack_id": a["id"]}
@@ -143,7 +143,7 @@ func rebuild() -> void:
 	# Kouzla
 	var spells: Array = c.get("spells", [])
 	if spells.size() > 0:
-		_section("KOUZLA")
+		_section("Kouzla")
 		var slots: Dictionary = c.get("slots", {})
 		if not slots.is_empty():
 			var sl := ""
@@ -195,7 +195,7 @@ func rebuild() -> void:
 						r3 = first_reason(st, act3, "targets")
 				g2.add_child(_btn(nm + " (zdarma)", r3, func(): begin_spell.emit(sid, lvl, true), "Volné seslání (Magic Initiate)"))
 	# Akce
-	_section("AKCE")
+	_section("Akce")
 	var g3 := _grid()
 	for t in ["dash", "disengage", "dodge", "hide", "search", "study", "influence", "utilize"]:
 		var act4 := {"type": t}
@@ -226,12 +226,12 @@ func rebuild() -> void:
 			var a7 := {"type": t3, "as_bonus": true}
 			bonus.append(_btn("%s (bonus)" % StandardActions.ACTION_NAMES[t3], _valid(st, a7), func(): do_action.emit(a7)))
 	if bonus.size() > 0:
-		_section("BONUSOVÉ AKCE")
+		_section("Bonusové akce")
 		var g4 := _grid()
 		for b in bonus:
 			g4.add_child(b)
 	add_child(UITheme.spacer(6))
-	var end := UITheme.button("Konec tahu", func(): do_action.emit({"type": "end_turn"}))
+	var end := UITheme.primary("Konec tahu", func(): do_action.emit({"type": "end_turn"}))
 	end.add_theme_font_size_override("font_size", 17)
 	end.custom_minimum_size = Vector2(0, 40)
 	add_child(end)

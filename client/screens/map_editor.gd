@@ -86,11 +86,11 @@ func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 4)
+	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	var top := HFlowContainer.new()
 	top.add_theme_constant_override("h_separation", 6)
-	top.add_child(UITheme.button("« Zpět", _on_close))
+	top.add_child(UITheme.ghost("‹ Zpět", _on_close))
 	top.add_child(UITheme.title("Editor map", 20))
 	name_e = UITheme.line_edit("název mapy")
 	name_e.text = str(m.get("name", ""))
@@ -124,15 +124,15 @@ func _build() -> void:
 		save_map.emit(_export())
 		dirty = false
 		_status("Ukládám…"))
-	save_b.add_theme_color_override("font_color", UISkin.ACCENT)
+	save_b.theme_type_variation = "Primary"
 	top.add_child(save_b)
-	root.add_child(UITheme.panel(top, 6))
+	root.add_child(UITheme.bar(top, "Bar"))
 	var mid := HBoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(mid)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var lp := UITheme.panel(sc)
+	var lp := UITheme.bar(sc, "Sidebar")
 	lp.custom_minimum_size = Vector2(300, 0)
 	mid.add_child(lp)
 	side = VBoxContainer.new()
@@ -150,7 +150,7 @@ func _build() -> void:
 	grid.cell_hovered.connect(_on_hover)
 	mid.add_child(grid)
 	status_l = UITheme.label("", 14, UISkin.TEXT_DIM)
-	root.add_child(UITheme.panel(status_l, 4))
+	root.add_child(UITheme.bar(status_l, "BarBottom"))
 
 
 func _spin(a: int, b: int, v: int) -> SpinBox:
@@ -167,7 +167,7 @@ func _status(t: String) -> void:
 
 func _refresh_side() -> void:
 	UITheme.clear(side)
-	side.add_child(UITheme.label("NÁSTROJ", 13, UISkin.ACCENT))
+	side.add_child(UITheme.subhead("Nástroj"))
 	var tf := HFlowContainer.new()
 	for t in TOOLS:
 		var b := UITheme.button(t[1], func():
