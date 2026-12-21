@@ -116,32 +116,42 @@ Poslední aktualizace: 2026-12-18
   (`rules/map_migration.gd`) všude, kde se mapa načítá, demo mapa v datech ve v2, validátor map v2, filtr pro
   hráče (tajné dveře = zeď, bez nebezpečí, mlha jako bitové masky). Nové testy `test_walls_movement`,
   `test_walls_los_cover`, `test_area_walls`, `test_map_migration` (srovnání se starou mřížkou na demo mapě).
-  Klient zatím čte mapu postaru – kreslení přijde v MAP-3, editor v MAP-4.
 - **MAP-2 hotovo.** Assety (obrázky map) na serveru podle sha256 (`server/asset_store.gd`), nahrávání po
   kouscích jen pro DM, stahování po kouscích s průběhem a pokračováním po výpadku, práva (DM vždy, hráč jen
   aktivní nebo viděné mapy), klientská cache `user://assets` s kontrolou sha256 (`client/asset_cache.gd`),
-  lokální hra čte přímo z úložiště serveru. Test `test_assets` (5 testů včetně loopback DM → hráč).
+  lokální hra čte přímo z úložiště serveru. Test `test_assets` pokrývá také přenos mezi DM a hráčem.
   Úklid nepoužívaných assetů (GC) zatím není: smazaná mapa nechá obrázek na disku serveru.
 - **MAP-3 hotovo.** Klient kreslí mapy v2: obrázek zarovnaný k mřížce (jen pod mřížkou), prázdná mapa barvou,
   terén, mřížka s přepínačem, zdi pro DM barevně (přepínač „Zdi“), na prázdné mapě pro všechny, ikony dveří
   s kliknutím (DM nabídka, hráč přepne), mlha jako textura s měkkými okraji (hráč i DM, „Pohled hráčů“).
   Průzkum, souboj, akční panel, náhled encounteru i přehled map čtou formát v2. Dlaždice a jejich nástroje
   jsou pryč. Snímky: `tools/ui_maps.gd` → `build/preview/maps-v2/`.
-- **MAP-5 hotovo.** Dynamický výhled (`rules/vision.gd`): polygon viditelnosti z tokenů družiny, společný
-  výhled (nastavení kampaně „Každý vidí jen očima svých postav“), prozkoumaná políčka událostí `fog_revealed`,
-  cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: ~10 ms, z cache 0,23 ms.
 - **MAP-4 hotovo.** Nový editor map: podklad (obrázek, Universal VTT, prázdná mapa, výměna obrázku), zarovnání
   mřížky (tah přes N × M, šipky, počet políček), zdi (lomená čára, místnost, úpravy bodů, rozdělení, druh),
   dveře na zeď jedním klikem, terén štětcem 1 / 3×3 / 5×5, oblasti, pasti, spawny, výhled s testovacím okem,
   zpět / znovu, export a import .zip. Import UVTT a zmenšení obrázku do WebP (`client/map_import.gd`).
-- **Zbývá:** MAP-6 demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
+- **MAP-5 hotovo.** Dynamický výhled (`rules/vision.gd`): polygon viditelnosti z tokenů družiny, společný
+  výhled (nastavení kampaně „Každý vidí jen očima svých postav“), prozkoumaná políčka událostí `fog_revealed`,
+  cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: ~10 ms, z cache 0,23 ms.
+- **MAP-6 hotovo.** Import Universal VTT (`.dd2vtt`, `.uvtt`, `.df2vtt`), nový podklad jeskyně z Meshy,
+  37 úseček zdí, dveře do strážnice, pět oblastí s textem a upravená Hlídka goblinů. Návod je v README,
+  záloha obrázků v DEPLOY. Nové demo vznikne v prázdném datovém adresáři, uložené kampaně se nepřepisují.
+- **MAP-7** je volitelné rozšíření o podklad mapy světa.
+
+### Omezení map
+
+- Hráč stahuje celý obrázek. Mlha zakrývá neznámou část na obrazovce, v cache je celý podklad dostupný.
+  Poznámky DM, skryté pasti a neviditelné tvory filtruje server. Maskování obrázku na serveru zbývá do budoucna.
+- Výhled zatím nepočítá světlo, tmu ani vidění ve tmě. Import UVTT vynechá `lights` a `environment`.
+- Nepoužívané obrázky zůstávají na serveru. Automatické čištění zatím chybí.
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 199 testů, všechny procházejí (i po novém UI). Síťové testy zahrnují souboj tří klientů a obnovení
-  spojení stolu přihlášeného přes účet DM. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
+- `scripts/test.sh` – 243 testů, všechny procházejí. Síťové testy zahrnují souboj tří klientů a obnovení
+  spojení stolu přihlášeného přes účet DM. Ověřen je i přenos obrázku ve více zprávách přes WebSocket,
+  průzkum s mlhou a přechod do souboje se zachováním pozice. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
   kostky, rychlost, zvuky, vrácení akce a doplnění logu po výpadku.
-- Godot 4.7.2 načetl všech 120 skriptů kontrolovaných přes `tools/check_scripts.gd`.
+- Godot 4.7.2 načetl všech 137 skriptů kontrolovaných přes `tools/check_scripts.gd`.
   `tools/validate_content.gd` hlásí 0 chyb. Lokální exporty M12 pro web, macOS a linuxový server arm64 prošly.
 - `tools/ui_shots.gd` – UI test s oknem (lokální režim): kampaň, tvorba postavy, karta, souboj, pohyb, útoky,
   kouzla, reakce, zásahy DM. Snímky `05_roll_adv` a `05_roll_dis` mají předem dané výsledky 20 a 1.
@@ -160,8 +170,9 @@ Poslední aktualizace: 2026-12-18
   i bez nich, pohled hráče s mlhou, editor, import) do `build/preview/maps-v2/`.
 - `tools/ui_tour.gd` – prohlídka nového UI: `--resolution 1600x900` (desktop) i `--resolution 430x900` (telefon);
   všechny obrazovky bez chyb skriptů. Webový export s novým UI v headless Chrome jako DM (sekce Postavy) bez chyb.
-- `tools/web_check.py` – webový export M12 v headless Chrome. Hráč se přihlásil k místnímu serveru
-  a otevřel rozběhnutý souboj. Na snímku je mlha i ovládání animací a zvuku. Konzole bez chyb skriptů.
+- `tools/web_check.py` – export map v2 v headless Chrome. Hráč otevřel souboj s mlhou a po obnovení
+  stránky znovu viděl stejnou jeskyni bez dalšího stažení. Konzole bez chyb skriptů. Volba `--check-map-cache`
+  za počtem sekund ověří přenos při prvním načtení i opakované připojení bez něj.
 
 ## Možná další rozšíření po M12
 

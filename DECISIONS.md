@@ -448,3 +448,22 @@ Práce probíhá ve větvi `maps-v2`.
   `portals` → dveře (`closed` → zavřené / otevřené). Body přes okraj se přitáhnou na okraj, úsečky celé mimo
   se zahodí. `lights` a `environment` se přeskočí (editor to napíše; světlo zatím pravidla neřeší).
   Velký soubor: JSON i base64 dekóduje engine; 2000 zdí < 1 s (test).
+- **MAP-6 – ověření formátů (21. 12. 2026).** Pole mřížky, lomené čáry, objekty a dveře odpovídají
+  [popisu UVTT od Arkenforge](https://arkenforge.com/universal-vtt-files/). Posun podle `map_origin`
+  a koncové body `portals[].bounds` odpovídají i [popisu převodu souřadnic](https://gravewright.com/docs/en/universal-vtt.html).
+  Testy používají vlastní syntetická data. Nastavení bufferů a měření fronty vychází z
+  [rozhraní WebSocketPeer](https://docs.godotengine.org/en/4.6/classes/class_websocketpeer.html).
+  V Godotu 4.7.2 ověřuje `test_network_map_image_explore_and_fight` skutečný přenos PNG po více částech,
+  uložení do cache, pohyb s mlhou a přechod do souboje.
+- **MAP-6 – Goblinní doupě (21. 12. 2026).** Automatické dělení podle barvy chybně uzavíralo chodbu
+  a strážnici. V `tools/make_demo_map.gd` jsou ručně obkreslené body v pixelech originálu, vně polygonu
+  jsou nepřístupná políčka. Mřížka 24 × 16 po 50 px s posunem (0, 48) vynechá prázdné okraje a sedí na
+  dlažbě strážnice. Test kontroluje dostupnost všech průchozích polí po otevření dveří.
+  Podklad je WebP v `data/demo/map_cave1_bg.bin`, aby ho Godot zabalil jako původní bajty.
+  Nová demo kampaň ho uloží přes AssetStore. Restart ponechá uživatelské úpravy. Prompt je v
+  [client/theme/maps/PROMPTS.md](client/theme/maps/PROMPTS.md). Do exportů nepatří náhledy z `build/`
+  a do gitu ani druhý přepis konverzace `session-two.txt`.
+- **MAP-6 – cache na webu.** Nový profil headless Chrome s hráčem v souboji po prvním načtení
+  zaznamenal jedno `asset.get` a jedno `asset.done`. Po obnovení se stejnou adresou přišel nový
+  `campaign.snapshot`, na snímku zůstala jeskyně a další `asset.get` neodešlo. Webový `user://assets`
+  v IndexedDB tedy přežil reload. Volba `--check-map-cache` v `tools/web_check.py` hlídá oba průchody.

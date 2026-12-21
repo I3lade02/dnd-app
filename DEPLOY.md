@@ -115,8 +115,18 @@ kubectl -n dnd cp -c server "$POD":/data ./dnd-backup-$(date +%F)     # záloha
 kubectl -n dnd cp -c server ./dnd-backup-2026-12-18/. "$POD":/data    # obnova (pak restart podu)
 kubectl -n dnd rollout restart deploy/dnd
 ```
-Data jsou čitelné JSON/JSONL soubory (`users.json`, `tokens.json` – jen hashe, `campaigns/<id>/events.jsonl`…).
-Zálohu ukládej mimo git.
+Záloha celého `/data` přes `kubectl cp` zahrnuje účty, kampaně, logy událostí i **obrázky map**
+v `/data/assets/` a jejich `index.json`. Obnovuj je společně, v kampaních jsou jen odkazy na obrázky.
+Zálohu ukládej mimo git. Přenos obrázků probíhá po částech přes stávající WebSocket, nginx se nemění.
+
+Výchozí PVC `dnd-data` má 1 GiB. Při limitu 25 MiB na obrázek to obvykle stačí na desítky map.
+Počítej i s logy a obrázky starších verzí map. Pro větší knihovnu můžeš před prvním nasazením
+v `deploy/k8s/pvc.yaml` změnit `storage: 1Gi` na `storage: 5Gi`. U existujícího PVC nejdřív zazálohuj
+data a zkontroluj `kubectl get storageclass local-path -o yaml`. Pokud třída i její ovladač podporují
+[rozšíření svazku](https://kubernetes.io/docs/concepts/storage/persistent-volumes/#expanding-persistent-volumes-claims)
+(`allowVolumeExpansion: true`), uprav stejný řádek a použij
+`kubectl apply -f deploy/k8s/pvc.yaml`. Jinak naplánuj přesun na nový větší svazek a obnovu ze zálohy.
+Původní svazek ponech, dokud neověříš data i načtení obrázků.
 
 ### 2.8 Návrat zpět (rollback)
 

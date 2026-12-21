@@ -33,10 +33,30 @@ func test_demo_map_grid() -> void:
 	var g := TacticalGrid.from_data(MapData.grid_data(m))
 	assert_eq(g.w, 24)
 	assert_eq(g.h, 16)
-	assert_true(g.is_difficult(Vector2i(8, 3)), "suť")
+	assert_true(g.is_difficult(Vector2i(8, 5)), "suť")
 	assert_eq(str(g.door("door1").get("state", "")), "closed")
 	assert_false(g.is_blocked(Vector2i(1, 7)), "vstup")
 	# Z chodby se dá dojít k dveřím.
 	var r := g.reachable(Vector2i(1, 7), 500, 1, {}, false)
-	assert_true(r.has(Vector2i(16, 4)))
-	assert_false(r.has(Vector2i(18, 4)), "zavřené dveře")
+	assert_true(r.has(Vector2i(19, 7)))
+	assert_false(r.has(Vector2i(20, 7)), "zavřené dveře")
+	assert_false(g.has_los(Vector2i(19, 7), Vector2i(21, 7)))
+	g.set_wall_state("door1", "open")
+	assert_true(g.has_los(Vector2i(19, 7), Vector2i(21, 7)))
+	var opened := g.reachable(Vector2i(1, 7), 500, 1, {}, false)
+	for y in g.h:
+		for x in g.w:
+			var cell := Vector2i(x, y)
+			assert_eq(opened.has(cell), not g.is_blocked(cell), "dostupnost %s po otevření" % cell)
+	for spawn in m["spawns"]:
+		assert_true(r.has(TacticalGrid.v2i(spawn["cell"])), "spawn ve vstupní chodbě")
+	for area in m["areas"]:
+		assert_false(area["cells"].is_empty())
+		for cell in area["cells"]:
+			assert_true(opened.has(TacticalGrid.v2i(cell)), "nepřístupné pole v oblasti " + area["name"])
+	assert_true(g.is_water(Vector2i(12, 12)))
+	for encounter in JsonUtil.load_file("res://data/demo/encounters.json", []):
+		for item in encounter["monsters"]:
+			assert_true(r.has(TacticalGrid.v2i(item["cell"])), "hlídka na dosažitelném poli")
+		for cell in encounter["party_cells"]:
+			assert_true(r.has(TacticalGrid.v2i(cell)), "družina na dosažitelném poli")

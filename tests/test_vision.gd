@@ -200,10 +200,10 @@ func test_server_explore_dynamic_fog() -> void:
 	_msg(core, 1, "dm.explore_start", {"map_id": "map_cave1", "char_ids": ["ch_pip"]})
 	var ex: Array = camp.state["fog"].get("map_cave1", {}).get("explored", [])
 	assert_true(ex.size() > 10, "družina po startu prozkoumala, co vidí (%d políček)" % ex.size())
-	assert_false(ex.has([20, 4]), "za zavřenými dveřmi nic")
+	assert_false(ex.has([21, 7]), "za zavřenými dveřmi nic")
 	assert_eq(_events_of(2, Campaign.FOG_REVEALED).size(), 1, "hráč dostal fog_revealed")
 	# NPC v mlze hráč nedostane, NPC na očích ano
-	_msg(core, 1, "dm.explore_token", {"name": "Goblin", "cell": [20, 4], "side": "enemy"})
+	_msg(core, 1, "dm.explore_token", {"name": "Goblin", "cell": [21, 7], "side": "enemy"})
 	_msg(core, 1, "dm.explore_token", {"name": "Netopýr", "cell": [3, 7], "side": "enemy"})
 	var setev := _events_of(2, Exploration.TOKEN_SET)
 	assert_eq(setev.size(), 1, "jen viditelné NPC")
@@ -217,8 +217,8 @@ func test_server_explore_dynamic_fog() -> void:
 	# DM otevře dveře → družina uvidí dál a goblina
 	var before: int = camp.state["fog"]["map_cave1"]["explored"].size()
 	_msg(core, 1, "dm.door", {"door_id": "door1", "map_id": "map_cave1", "state": "open"})
-	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [16, 4]})
-	assert_eq(camp.state["explore"]["tokens"]["pc_ch_pip"]["pos"], [16, 4])
+	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [19, 7]})
+	assert_eq(camp.state["explore"]["tokens"]["pc_ch_pip"]["pos"], [19, 7])
 	var after: int = camp.state["fog"]["map_cave1"]["explored"].size()
 	assert_true(after > before, "pohyb odkryl další políčka (%d → %d)" % [before, after])
 	var names2 := []

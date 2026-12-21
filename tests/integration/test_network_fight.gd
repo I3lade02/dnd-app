@@ -285,3 +285,49 @@ func _answer_prompts() -> void:
 				target = bots[n]
 		await _req(target, Protocol.REACTION_ANSWER, {"prompt_id": pr["prompt_id"], "choice": "no"})
 		await _pump(3)
+
+
+func test_network_map_image_explore_and_fight() -> void:
+	await _start_server()
+	var dm := _bot("dm")
+	var pl := _bot("hrac1")
+	for b in [dm, pl]:
+		assert_eq((await _req(b, Protocol.AUTH_DEV, {"username": b["name"]}))["t"], Protocol.AUTH_OK)
+		assert_eq((await _req(b, Protocol.CAMPAIGN_OPEN, {"campaign_id": "demo"}))["t"], Protocol.CAMPAIGN_SNAPSHOT)
+	assert_eq((await _req(pl, Protocol.CHAR_CLAIM, {"char_id": "ch_pip"}))["t"], Protocol.OK)
+	# PNG z původního WebP má jiný hash a více částí. Musí skutečně projít oběma směry přes WebSocket.
+	var img := MapImport.load_image(FileAccess.get_file_as_bytes("res://data/demo/map_cave1_bg.bin"))
+	var png := img.save_png_to_buffer()
+	assert_true(png.size() > AssetStore.CHUNK_BYTES, "obrázek je rozdělen do více zpráv")
+	var id := AssetStore.sha256_hex(png)
+	var dmc := AssetCache.new(_core().data_dir.path_join("dm_cache"))
+	dmc.conn = dm["net"]
+	var result := {}
+	dmc.upload("demo", png, func(ok, msg, _info): result["id"] = msg if ok else "")
+	assert_true(await _wait(func(): return result.has("id")))
+	assert_eq(result.get("id"), id)
+	var m: Dictionary = dm["st"].campaign["maps"]["map_cave1"].duplicate(true)
+	m["background"] = {"asset_id": id}
+	assert_eq((await _req(dm, "dm.save_map", {"map": m}))["t"], Protocol.OK)
+	assert_eq((await _req(dm, "dm.explore_start", {"map_id": m["id"]}))["t"], Protocol.OK)
+	var state: ClientState = pl["st"]
+	assert_true(await _wait(func(): return state.explore.get("map_id") == "map_cave1"))
+	assert_eq(state.campaign["maps"][m["id"]]["background"]["asset_id"], id)
+	var plc := AssetCache.new(_core().data_dir.path_join("player_cache"))
+	plc.conn = pl["net"]
+	var receive := func(t, p, _id): plc.on_message(t, p)
+	plc.conn.message.connect(receive)
+	plc.request(id)
+	assert_true(await _wait(func(): return plc.has_local(id)))
+	assert_true(plc.image_bytes(id) == png)
+	plc.conn.message.disconnect(receive)
+	var before: String = state.explore["grid"]["fog"]["explored"]
+	assert_eq((await _req(pl, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [9, 7]}))["t"], Protocol.OK)
+	assert_true(await _wait(func(): return state.explore["grid"]["fog"]["explored"] != before))
+	assert_eq((await _req(dm, "dm.start_combat", {"encounter_id": "enc_goblins", "reveal_hidden": false}))["t"], Protocol.OK)
+	assert_true(await _wait(func(): return state.in_combat()))
+	assert_eq(state.creature("pc_ch_pip")["pos"], [9, 7])
+	assert_false(state.creature("m1").is_empty())
+	assert_true(state.creature("m4").is_empty(), "skrytý goblin")
+	assert_true(errors.is_empty(), str(errors))
+	await _shutdown()

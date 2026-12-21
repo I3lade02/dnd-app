@@ -7,8 +7,8 @@
    {
     "monster_id": "goblin_warrior",
     "cell": [
-     12,
-     3
+     10,
+     7
     ],
     "name": "Goblin 1",
     "hidden": false
@@ -16,8 +16,8 @@
    {
     "monster_id": "goblin_warrior",
     "cell": [
-     15,
-     5
+     12,
+     4
     ],
     "name": "Goblin 2",
     "hidden": false
@@ -25,7 +25,7 @@
    {
     "monster_id": "goblin_warrior",
     "cell": [
-     16,
+     17,
      8
     ],
     "name": "Goblin 3",
@@ -35,7 +35,7 @@
     "monster_id": "goblin_warrior",
     "cell": [
      15,
-     11
+     10
     ],
     "name": "Goblin 4",
     "hidden": true
@@ -43,8 +43,8 @@
    {
     "monster_id": "wolf",
     "cell": [
-     14,
-     7
+     8,
+     8
     ],
     "name": "Vlk",
     "hidden": false
@@ -76,6 +76,6 @@
     8
    ]
   ],
-  "notes": "Utečou, když padne polovina. Goblin 4 se skrývá za sutí a připojí se ve 2. kole."
+  "notes": "Vlk hlídá ústí chodby. Goblin 1 stojí před táborem, Goblin 2 u ohniště a Goblin 3 u strážnice. Goblin 4 se skrývá v suti u jezírka, odhal ho ve 2. kole. Když padne polovina hlídky, zbytek prchá ke dveřím."
  }
 ]

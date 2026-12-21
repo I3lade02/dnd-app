@@ -273,3 +273,20 @@ func test_client_cache_loopback() -> void:
 	assert_true(plc2.is_downloading(id))
 	dm.close()
 	pl.close()
+
+
+func test_demo_background_is_seeded_once() -> void:
+	var core := _setup()
+	var camp := core.get_campaign("demo")
+	var bg: Dictionary = camp.state["maps"]["map_cave1"]["background"]
+	var id := str(bg["asset_id"])
+	assert_eq(core.assets.read_bytes(id), FileAccess.get_file_as_bytes("res://data/demo/map_cave1_bg.bin"))
+	assert_false(core.asset_allowed(core.user_of(2)["id"], id))
+	_msg(core, 1, "dm.explore_start", {"map_id": "map_cave1"})
+	assert_true(core.asset_allowed(core.user_of(2)["id"], id))
+	_msg(core, 1, "dm.door", {"door_id": "door1", "open": true})
+	var restarted := ServerCore.new(core.data_dir, true)
+	var restored: Dictionary = restarted.get_campaign("demo").state["maps"]["map_cave1"]
+	assert_eq(restored["background"]["asset_id"], id)
+	assert_true(restarted.assets.has(id))
+	assert_eq(MapData.find_wall(restored["walls"], "door1")["state"], "open", "restart nepřepsal rozehranou hru")

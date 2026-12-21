@@ -73,7 +73,7 @@ func test_image_map_end_to_end() -> void:
 	assert_eq(int(sm["background"]["width_px"]), int(fin["width"]))
 	var enc := {"id": "enc_int", "name": "Za dveřmi", "map_id": "map_cave1", "party_cells": [[3, 7], [3, 8]],
 		"monsters": [{"monster_id": "goblin_warrior", "cell": [12, 8], "name": "Goblin venku", "hidden": false},
-			{"monster_id": "goblin_warrior", "cell": [20, 2], "name": "Goblin za dveřmi", "hidden": false}]}
+			{"monster_id": "goblin_warrior", "cell": [21, 8], "name": "Goblin za dveřmi", "hidden": false}]}
 	var es := {}
 	dm.request("dm.save_encounter", {"encounter": enc}, func(t, p): es["t"] = t; es["p"] = p)
 	_pump([dm], [], 2)
@@ -97,7 +97,7 @@ func test_image_map_end_to_end() -> void:
 	assert_eq(plc.texture(aid).get_width(), int(fin["width"]))
 	var explored: Array = camp.state["fog"]["map_cave1"]["explored"]
 	assert_true(explored.size() > 20, "družina prozkoumala, co vidí")
-	assert_false(explored.has([20, 2]), "za zavřenými dveřmi nic")
+	assert_false(explored.has([21, 8]), "za zavřenými dveřmi nic")
 	# Hráčovy zdi: jen ty u prozkoumaných políček.
 	assert_true((pmap["walls"] as Array).size() < (sm["walls"] as Array).size())
 	# 4) Souboj: goblin venku je vidět, goblin za zavřenými dveřmi ne (DM vidí oba).

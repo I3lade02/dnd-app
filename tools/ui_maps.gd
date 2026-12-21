@@ -1,11 +1,11 @@
-# ui_maps.gd – snímky map v2 (zadání map, kap. 0 bod 4 a 8.3): průzkum a souboj na prázdné (převedené) mapě
+# ui_maps.gd – snímky map v2 (zadání map, kap. 0 bod 4 a 8.3): průzkum a souboj na prázdné mapě
 # i na mapě s obrázkem, pohled DM (se zdmi i bez nich) a pohled hráče s mlhou, editor map (DM) a import.
-# Obrázek mapy kreslí kód podle geometrie demo jeskyně (mřížka posunutá o okraj, ověří zarovnání podkladu).
+# Snímky i syntetický soubor Universal VTT používají skutečný obrázek demo jeskyně.
 # Spuštění: "$GODOT" --path . --resolution 1600x900 --script res://tools/ui_maps.gd -- --out=build/preview/maps-v2
 extends SceneTree
 
-const CELL_PX := 72
-const MARGIN := Vector2i(30, 22)
+const CELL_PX := 50
+const MARGIN := Vector2i(0, 48)
 
 var out_dir := "user://ui_maps"
 var cm            # ClientMain DM (lokální server v aplikaci)
@@ -29,7 +29,12 @@ func _initialize() -> void:
 	root.add_child(cm)
 	await _wait(1.0)
 	var cs: ClientState = cm.cs
-	# 1) Prázdná mapa (převedená demo jeskyně) – průzkum DM
+	# 1) Průzkum bez obrázku, jen s geometrií jeskyně.
+	var demo: Dictionary = cs.campaign["maps"]["map_cave1"].duplicate(true)
+	var m := demo.duplicate(true)
+	m["background"] = null
+	cm.send("dm.save_map", {"map": m})
+	await _wait(0.4)
 	cm.send("dm.explore_start", {"map_id": "map_cave1"})
 	await _wait(1.0)
 	var ex := cm.screen as ExploreScreen
@@ -42,24 +47,8 @@ func _initialize() -> void:
 	ex.grid.queue_redraw()
 	await _shot("explore_blank_dm_walls")
 	ex.grid.show_walls = false
-	# 2) Obrázek mapy: DM nahraje podklad a uloží demo jeskyni s ním (geometrie se nemění)
-	var png := paint_cave(cs.campaign["maps"]["map_cave1"])
-	var res := {}
-	AssetCache.get_shared().upload("demo", png, func(ok, idm, info):
-		res["ok"] = ok
-		res["id"] = idm
-		res["info"] = info)
-	for _i in 200:
-		await process_frame
-		if res.has("ok"):
-			break
-	print("upload: ", res.get("ok"), " ", str(res.get("id", "")).left(16))
-	var m: Dictionary = cs.campaign["maps"]["map_cave1"].duplicate(true)
-	m["background"] = {"asset_id": str(res.get("id", ""))}
-	m["grid"]["cell_px"] = CELL_PX
-	m["grid"]["offset_px"] = [MARGIN.x, MARGIN.y]
-	m["grid"]["opacity"] = 0.18
-	cm.send("dm.save_map", {"map": m})
+	# 2) Obnovit podklad tak, jak ho na serveru připravuje DevSeed.
+	cm.send("dm.save_map", {"map": demo})
 	await _wait(0.8)
 	await _shot("explore_image_dm")
 	ex = cm.screen as ExploreScreen
@@ -106,8 +95,7 @@ func _initialize() -> void:
 	_show(cm)
 	cm.send("dm.end_combat", {})
 	await _wait(1.5)
-	# 5) Souboj na prázdné mapě (bez obrázku) – vrátit podklad pryč
-	m["background"] = null
+	# 5) Souboj na prázdné mapě.
 	cm.send("dm.save_map", {"map": m})
 	await _wait(0.5)
 	cm.send("dm.start_combat", {"encounter_id": "enc_goblins", "character_ids": ["ch_thorin", "ch_pip", "ch_mara", "ch_elarin"], "reveal_hidden": false})
@@ -143,8 +131,8 @@ func _editor_shots(cs: ClientState) -> void:
 	await _shot("editor_blank_walls")
 	ed._poly.clear()
 	# Nahrání obrázku (bez mřížky v obrázku) – před zarovnáním, tah přes 3 × 3 políčka, po zarovnání
-	var png := paint_cave(cs.campaign["maps"]["map_cave1"])
-	ed.load_image_bytes(png, false)
+	var bytes := FileAccess.get_file_as_bytes("res://data/demo/map_cave1_bg.bin")
+	ed.load_image_bytes(bytes, false)
 	await _wait(0.4)
 	await _shot("editor_import_raw")
 	ed._align_from = Vector2(MARGIN) + Vector2(CELL_PX, CELL_PX) * 4
@@ -178,7 +166,7 @@ func _editor_shots(cs: ClientState) -> void:
 	ed.brush_kind = "hazard"
 	ed.brush_size = 3
 	ed._begin_regions()
-	ed.paint_terrain(Vector2i(14, 12))
+	ed.paint_terrain(Vector2i(11, 5))
 	ed._reg = {}
 	ed._changed()
 	ed._refresh_side()
@@ -190,7 +178,7 @@ func _editor_shots(cs: ClientState) -> void:
 	await _wait(0.6)
 	print("saved background: ", cs.campaign["maps"]["map_cave1"].get("background"))
 	# Import Universal VTT (syntetický soubor z geometrie jeskyně)
-	var uv := make_uvtt(cs.campaign["maps"]["map_cave1"], png)
+	var uv := make_uvtt(cs.campaign["maps"]["map_cave1"], bytes)
 	ed.import_file("jeskyne.dd2vtt", uv.to_utf8_buffer())
 	await _wait(0.6)
 	await _shot("editor_import_uvtt")
@@ -235,7 +223,7 @@ func _editor_shots(cs: ClientState) -> void:
 	print("maps: ", cs.campaign["maps"].size())
 
 
-static func make_uvtt(m: Dictionary, png: PackedByteArray) -> String:
+static func make_uvtt(m: Dictionary, bytes: PackedByteArray) -> String:
 	# Universal VTT z mapy v2: zdi → line_of_sight, dveře → portals, obrázek base64 (pro snímek importu).
 	var los: Array = []
 	var portals: Array = []
@@ -255,7 +243,7 @@ static func make_uvtt(m: Dictionary, png: PackedByteArray) -> String:
 	return JSON.stringify({"format": 0.3, "resolution": {"map_origin": {"x": -MARGIN.x / float(CELL_PX), "y": -MARGIN.y / float(CELL_PX)},
 		"map_size": {"x": cols + 2.0 * MARGIN.x / CELL_PX, "y": rows + 2.0 * MARGIN.y / CELL_PX}, "pixels_per_grid": CELL_PX},
 		"line_of_sight": los, "objects_line_of_sight": [], "portals": portals, "environment": {"baked_lighting": true, "ambient_light": "ffffffff"},
-		"lights": [{"position": {"x": 5, "y": 5}, "range": 4}], "image": Marshalls.raw_to_base64(png)})
+		"lights": [{"position": {"x": 5, "y": 5}, "range": 4}], "image": Marshalls.raw_to_base64(bytes)})
 
 
 func _show(which) -> void:
@@ -267,52 +255,6 @@ func _show(which) -> void:
 				ch.visible = c == which
 
 
-# --- Obrázek mapy kreslený kódem (podle geometrie mapy v2) ---------------------------
-
-static func paint_cave(m: Dictionary) -> PackedByteArray:
-	# Kamenná podlaha se šumem, skála v nepřístupných polích, voda, suť, tmavé obrysy zdí, dveře. Mřížka v obrázku
-	# není (zarovnání dělá aplikace) – okraj MARGIN kolem mapy ověří posun offset_px.
-	var cols := MapData.cols(m)
-	var rows := MapData.rows(m)
-	var w := cols * CELL_PX + MARGIN.x * 2
-	var h := rows * CELL_PX + MARGIN.y * 2
-	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
-	var noise := FastNoiseLite.new()
-	noise.seed = 7
-	noise.frequency = 0.02
-	noise.fractal_octaves = 4
-	var reg: Dictionary = m.get("regions", {})
-	var blocked := MapData.region_set(reg, "blocked")
-	var water := MapData.region_set(reg, "water")
-	var rough := MapData.region_set(reg, "difficult")
-	for y in h:
-		for x in w:
-			var cx := floori(float(x - MARGIN.x) / CELL_PX)
-			var cy := floori(float(y - MARGIN.y) / CELL_PX)
-			var c := Vector2i(cx, cy)
-			var n := noise.get_noise_2d(x, y) * 0.5 + 0.5
-			var col: Color
-			if cx < 0 or cy < 0 or cx >= cols or cy >= rows or blocked.has(c):
-				col = Color(0.16, 0.15, 0.14).lerp(Color(0.27, 0.25, 0.22), n)
-			elif water.has(c):
-				col = Color(0.12, 0.27, 0.36).lerp(Color(0.2, 0.42, 0.52), n)
-			elif rough.has(c):
-				col = Color(0.36, 0.3, 0.24).lerp(Color(0.5, 0.43, 0.34), n)
-				if (x * 7 + y * 13) % 29 == 0:
-					col = col.darkened(0.45)
-			else:
-				col = Color(0.42, 0.39, 0.34).lerp(Color(0.58, 0.54, 0.47), n)
-			img.set_pixel(x, y, col)
-	for wd in m.get("walls", []):
-		var a := MapData.pt(wd["a"]) * CELL_PX + Vector2(MARGIN)
-		var b := MapData.pt(wd["b"]) * CELL_PX + Vector2(MARGIN)
-		var door := MapData.is_door(wd)
-		var t := 5 if door else 7
-		var r := Rect2i(Vector2i(mini(a.x, b.x) - t, mini(a.y, b.y) - t), Vector2i(absi(int(b.x - a.x)) + 2 * t, absi(int(b.y - a.y)) + 2 * t))
-		img.fill_rect(r, Color(0.45, 0.3, 0.15) if door else Color(0.07, 0.06, 0.05))
-	return img.save_png_to_buffer()
-
-
 func _wait(sec: float) -> void:
 	await create_timer(sec).timeout
 
@@ -322,6 +264,7 @@ func _shot(name: String) -> void:
 		return
 	await process_frame
 	await process_frame
+	RenderingServer.force_draw(false)
 	var img := root.get_texture().get_image()
 	img.save_png(out_dir.path_join(name + ".png"))
 	print("snímek ", name)

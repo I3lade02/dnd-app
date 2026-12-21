@@ -14,7 +14,7 @@ static func seed(core) -> void:
 	if core.index.has("demo"):
 		return
 	var camp: Campaign = core.create_campaign("Demo kampaň", users["dm"], "demo")
-	load_demo_content(camp)
+	load_demo_content(camp, core.assets, core.now_ms())
 	for name in ["hrac1", "hrac2", "hrac3"]:
 		camp.emit(Campaign.MEMBER_JOINED, {"user_id": users[name]["id"], "username": name, "role": "player"})
 	core.update_meta(camp)
@@ -22,13 +22,20 @@ static func seed(core) -> void:
 	core.log_line("DEV: vytvořena demo kampaň a uživatelé dm, hrac1, hrac2, hrac3 (bez hesel)")
 
 
-static func load_demo_content(camp: Campaign) -> void:
+static func load_demo_content(camp: Campaign, assets: AssetStore, now_ms: int) -> void:
 	# Mapa, encounter, wiki a předpřipravené postavy (schválené, bez vlastníka – hráči si je vyberou).
 	var info: Dictionary = JsonUtil.load_file(DEMO_DIR + "campaign.json", {})
 	camp.emit(Campaign.CAMPAIGN_INFO, {"name": str(info.get("name", camp.state.get("name", ""))),
 		"description": str(info.get("description", ""))}, "all")
 	var m: Dictionary = MapData.normalize(JsonUtil.load_file(DEMO_DIR + "map_cave1.json", {}))
 	if not m.is_empty():
+		if m.get("background") is Dictionary:
+			var bg: Dictionary = m["background"]
+			var bytes := FileAccess.get_file_as_bytes(DEMO_DIR + "map_cave1_bg.bin")
+			var saved := assets.store(bytes, str(bg["mime"]), "demo", camp.id, now_ms)
+			if saved.get("asset_id", "") != bg["asset_id"]:
+				push_warning("Nelze načíst obrázek demo jeskyně. Použiji mapu bez podkladu.")
+				m["background"] = null
 		camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm")
 		camp.emit(Campaign.FOG_CHANGED, {"map_id": m["id"], "enabled": bool(m.get("vision", {}).get("enabled", false)),
 			"revealed": m.get("vision", {}).get("revealed", [])}, "dm")

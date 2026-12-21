@@ -67,19 +67,19 @@ func test_player_moves_only_through_revealed_cells() -> void:
 	var camp := core.get_campaign("demo")
 	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [10, 8]})
 	assert_eq(camp.state["explore"]["tokens"]["pc_ch_pip"]["pos"], [10, 8])
-	# Za dveřmi (18,4) je mlha a dveře jsou zavřené
-	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [19, 3]})
+	# Za dveřmi (20,7) je mlha a dveře jsou zavřené
+	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [21, 8]})
 	assert_eq(_last(2).get("t", ""), Protocol.ERROR)
 	assert_eq(camp.state["explore"]["tokens"]["pc_ch_pip"]["pos"], [10, 8])
 	# Cizí token hráč neovládá
 	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_thorin", "to": [5, 8]})
 	assert_eq(_last(2)["p"]["code"], "cannot_move")
 	# DM smí kamkoli průchozí (i do mlhy), ale ne přes zavřené dveře
-	_msg(core, 1, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_thorin", "to": [19, 3]})
+	_msg(core, 1, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_thorin", "to": [21, 8]})
 	assert_eq(_last(1)["p"]["code"], "cannot_move")
 	_msg(core, 1, "dm.door", {"door_id": "door1", "open": true})
-	_msg(core, 1, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_thorin", "to": [19, 3]})
-	assert_eq(camp.state["explore"]["tokens"]["pc_ch_thorin"]["pos"], [19, 3])
+	_msg(core, 1, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_thorin", "to": [21, 8]})
+	assert_eq(camp.state["explore"]["tokens"]["pc_ch_thorin"]["pos"], [21, 8])
 
 
 func test_lock_movement_and_player_door() -> void:
@@ -91,7 +91,7 @@ func test_lock_movement_and_player_door() -> void:
 	_msg(core, 1, "dm.set_setting", {"key": "lock_player_movement", "value": false})
 	_msg(core, 2, Protocol.EXPLORE_DOOR, {"door_id": "door1", "open": true})
 	assert_eq(_last(2)["p"]["code"], "too_far")
-	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [16, 4]})
+	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [19, 7]})
 	_msg(core, 2, Protocol.EXPLORE_DOOR, {"door_id": "door1", "open": true})
 	assert_eq(_last(2)["t"], Protocol.OK)
 	var door := MapData.find_wall(camp.state["maps"]["map_cave1"]["walls"], "door1")
@@ -103,7 +103,7 @@ func test_hidden_npc_and_fogged_tokens_not_sent() -> void:
 	var camp := core.get_campaign("demo")
 	_msg(core, 1, "dm.explore_token", {"name": "Zvěd", "cell": [8, 8], "hidden": true})
 	_msg(core, 1, "dm.explore_token", {"name": "Kupec", "cell": [9, 8], "hidden": false})
-	_msg(core, 1, "dm.explore_token", {"name": "Stín", "cell": [20, 3], "hidden": false})
+	_msg(core, 1, "dm.explore_token", {"name": "Stín", "cell": [21, 7], "hidden": false})
 	var uid := str(core.auth.find_user("hrac1")["id"])
 	var v: Dictionary = core.view_for(camp, uid)
 	var names: Array = []

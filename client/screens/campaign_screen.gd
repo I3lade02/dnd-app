@@ -783,7 +783,7 @@ func _refresh_maps() -> void:
 			_maps.add_child(UITheme.empty_state("Teď se nic neprozkoumává."))
 		return
 	if maps.is_empty():
-		_maps.add_child(UITheme.empty_state("Kampaň zatím nemá žádnou mapu. Nakresli podlahu, zdi, dveře a místa, kde se objeví družina.",
+		_maps.add_child(UITheme.empty_state("Kampaň zatím nemá žádnou mapu. Nahraj obrázek nebo Universal VTT, případně začni s prázdnou mapou.",
 			"Nová mapa", func(): edit_map.emit("")))
 	for m in maps:
 		var mid := str(m.get("id", ""))

@@ -97,6 +97,15 @@ static func validate_demo(db: ContentDB, demo_dir: String = "res://data/demo/") 
 	var errs: Array = []
 	var m: Dictionary = MapData.normalize(JsonUtil.load_file(demo_dir + "map_cave1.json", {}))
 	errs.append_array(validate_map(m))
+	var bg = m.get("background")
+	if bg is Dictionary:
+		var bytes := FileAccess.get_file_as_bytes(demo_dir + "map_cave1_bg.bin")
+		if bytes.is_empty() or AssetStore.sha256_hex(bytes) != bg.get("asset_id"):
+			errs.append("demo: obrázek jeskyně chybí nebo nesouhlasí s mapou")
+		else:
+			var img := AssetStore.load_image(bytes, str(bg.get("mime", "")))
+			if img == null or img.get_width() != bg.get("width_px") or img.get_height() != bg.get("height_px"):
+				errs.append("demo: neplatný formát nebo rozměry obrázku jeskyně")
 	var g := TacticalGrid.from_data(TacticalGrid.data_from_map(m))
 	for enc in JsonUtil.load_file(demo_dir + "encounters.json", []):
 		errs.append_array(validate_encounter(db, enc, {m.get("id", ""): g}))

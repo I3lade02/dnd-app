@@ -21,6 +21,8 @@ func _setup() -> Dictionary:
 	camp.emit(Campaign.CHARACTER_CLAIMED, {"char_id": "ch_elarin", "user_id": uid_p2})
 	var r := core.router.start_combat(camp, {"encounter_id": "enc_goblins", "reveal_hidden": false})
 	assert_true(r["ok"], r.get("reason", ""))
+	# Přímé volání routeru obchází rozeslání událostí, při němž server zaznamená výhled družiny.
+	core.reveal_vision(camp)
 	return {"core": core, "camp": camp, "p1": uid_p1, "p2": uid_p2, "dm": str(core.auth.find_user("dm")["id"])}
 
 
@@ -72,14 +74,14 @@ func test_fog_cells_not_sent() -> void:
 	var s := _setup()
 	var v: Dictionary = s["core"].view_for(s["camp"], s["p1"])
 	var m: Dictionary = v["campaign"]["maps"]["map_cave1"]
-	assert_false(m["vision"]["explored"].has([20, 3]), "strážnice je v mlze")
+	assert_false(m["vision"]["explored"].has([21, 7]), "strážnice je v mlze")
 	assert_true(m["vision"]["explored"].has([1, 7]))
 	var g: Dictionary = v["combat"]["grid"]
-	assert_eq(CellMask.decode_bits(g["fog"]["explored"], 24, 16)[3 * 24 + 20], 0)
+	assert_eq(CellMask.decode_bits(g["fog"]["explored"], 24, 16)[7 * 24 + 21], 0)
 	var doors: Array = g["walls"].filter(func(wd): return wd["kind"] == "door")
 	assert_false(doors.is_empty(), "dveře na okraji odkryté části jsou vidět")
 	for wd in g["walls"]:
-		assert_true(wd["a"][0] < 19.5, "zdi za mlhou (strážnice) se neposílají")
+		assert_true(wd["a"][0] <= 20 and wd["b"][0] <= 20, "zdi za mlhou (strážnice) se neposílají")
 
 
 func test_hidden_token_not_sent() -> void:

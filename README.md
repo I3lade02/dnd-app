@@ -20,6 +20,28 @@ Pro hru v jednom okně vyber na úvodní obrazovce **Hrát na tomto počítači*
 Podrobnosti: [PROGRESS.md](PROGRESS.md) (stav), [DECISIONS.md](DECISIONS.md) (rozhodnutí),
 [DEPLOY.md](DEPLOY.md) (nasazení), [LICENSE-SRD.md](LICENSE-SRD.md) (licence obsahu).
 
+## Jak připravit mapu
+
+Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT…**.
+
+- **Universal VTT** je nejrychlejší cesta. V Dungeondraftu nebo Dungeon Alchemistu vyexportuj mapu
+  jako `.dd2vtt` nebo `.uvtt`. Otevři soubor v editoru, zkontroluj mřížku a klikni na **Použít obrázek**.
+  Zdi a dveře se přenesou ze souboru, světla se zatím vynechají.
+- **Obrázek** z Inkarnate, Meshy nebo vlastní mapu načti jako PNG, JPEG či WebP. V nástroji **Mřížka**
+  přetáhni obdélník přes 3 × 3 vytištěná políčka. U obrázku bez mřížky zadej počet sloupců a řádků
+  a klikni na **Rozpočítat**. Potvrď **Použít obrázek**, obkresli **Zdi** a kliknutím na zeď přidej **Dveře**.
+  S Altem můžeš kreslit i mimo průsečíky mřížky.
+
+Doplň **Spawny** pro družinu. V nástroji **Výhled** vyzkoušej testovací oko u zavřených dveří.
+Klikni na **Uložit** a v seznamu map na **Začít průzkum**. Pro přenos obrázku se zdmi použij
+**Export .zip** a **Import .zip**. Samotný JSON obrázek neobsahuje.
+
+U stažených map zkontroluj licenci. Mapy určené jen pro soukromé hraní nedávej do veřejného repozitáře.
+Do podkladu nepiš tajné poznámky. Hráč si může v mezipaměti otevřít celý obrázek i pod mlhou.
+
+**Ukázka** „Goblinní doupě“ se vytvoří s novou demo kampaní. Pokud už máš rozehráno, spusť
+`DEV_DATA_DIR="$HOME/dnd-app-data-maps-v2" scripts/run_local.sh` pro samostatné demo bez smazání uložené hry.
+
 ## Testy
 
 ```
