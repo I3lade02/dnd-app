@@ -21,3 +21,6 @@ users.json
 # Surové výstupy z Meshy (zpracované textury jsou v client/theme/tiles)
 meshy_output/
 tools/__pycache__/
+
+# Přepis session s Claude Code (velký, soukromý) – nikdy do repa
+claude-session.md

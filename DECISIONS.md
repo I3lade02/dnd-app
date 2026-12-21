@@ -310,3 +310,13 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
   počítá z šířky (`w / 480`), aby text zůstal čitelný. Mapa se při změně rozvržení znovu vycentruje, dokud s ní
   hráč sám nepohnul (`GridView.user_moved`).
 - **Úvodní text.** „Hrát lokálně bez serveru“ se jmenuje „Hrát na tomto počítači“ s vysvětlením pod nadpisem.
+
+## Mapy v2
+
+Zadání `~/Desktop/dnd-mapy.txt` (2026-12-21). Mapa je obrázek, mřížka slouží jen pravidlům, zdi jsou úsečky.
+Práce probíhá ve větvi `maps-v2`.
+
+- **MAP-0 – pojistka v `deploy/deploy.sh`.** Původní `grep -q -- "--dev"` chytal i komentář „NIKDY nepřidávej
+  --dev“, takže skript vždycky skončil STOP. Teď `grep -qE -- '^[^#]*--dev'`, tedy jen `--dev` mimo komentář.
+  Ověřeno na skutečném `deployment.yaml` (projde) i na testovacím řádku s `--dev` v `args` (zastaví).
+- **MAP-0 – `.gitignore`.** Přidán `claude-session.md` (přepis session, nesmí do veřejného repa).

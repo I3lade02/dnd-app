@@ -17,7 +17,7 @@ command -v kubectl >/dev/null || { echo "Chybí kubectl – viz DEPLOY.md (alter
 kubectl version --request-timeout=5s >/dev/null 2>&1 || { echo "kubectl se nepřipojí ke clusteru (Tailscale? kubeconfig?)."; exit 1; }
 
 # Ochrana: server na clusteru nikdy s --dev
-if grep -q -- "--dev" deploy/k8s/deployment.yaml; then
+if grep -qE -- '^[^#]*--dev' deploy/k8s/deployment.yaml; then
   echo "STOP: deployment.yaml obsahuje --dev. To se na cluster nesmí."; exit 1
 fi
 
