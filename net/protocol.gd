@@ -35,6 +35,11 @@ const ROLL_REQUEST_ANSWER := "roll.request_answer"
 const EXPLORE_MOVE := "explore.move"      # {token_id, to: [x, y]} – volný pohyb při průzkumu
 const EXPLORE_DOOR := "explore.door"      # {door_id, open} – hráč u dveří je otevře / zavře   # {req_id, result?} – odpověď hráče na žádost DM o hod
 const PING := "ping"
+# Assety (obrázky map, kap. 4 zadání map): nahrávání po kouscích (jen DM) a stahování (členové kampaně).
+const ASSET_UPLOAD_BEGIN := "asset.upload_begin"   # {campaign_id, mime, size, sha256, width_px, height_px} → ok {upload_id, chunk_bytes} | ok {asset_id, exists}
+const ASSET_UPLOAD_CHUNK := "asset.upload_chunk"   # {upload_id, index, data_b64} → ok {received}
+const ASSET_UPLOAD_END := "asset.upload_end"       # {upload_id} → ok {asset_id, info}
+const ASSET_GET := "asset.get"                     # {asset_id, from?} → asset.chunk … asset.done
 
 # Server → klient
 const AUTH_OK := "auth.ok"
@@ -49,6 +54,8 @@ const ROLL_PROMPT := "roll.prompt"
 const ABILITY_ROLLS := "char.ability_rolls"
 const CHAT := "chat"
 const PONG := "pong"
+const ASSET_CHUNK := "asset.chunk"                 # {asset_id, index, total, size, data_b64}
+const ASSET_DONE := "asset.done"                   # {asset_id, size, total, mime} (id = id požadavku asset.get)
 const HELLO := "hello"                 # {name, version, dev} – posílá server hned po připojení
 const APP_VERSION := "0.1.0"
 

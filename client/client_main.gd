@@ -162,6 +162,8 @@ func _connect(url: String) -> void:
 	nc.connected.connect(_on_connected)
 	nc.disconnected.connect(_on_disconnected)
 	conn = nc
+	AssetCache.get_shared().conn = nc
+	AssetCache.get_shared().local_store = null
 	_set_status("Připojuji k %s…" % url)
 	nc.connect_to(url)
 
@@ -180,6 +182,8 @@ func start_local() -> void:
 	lc.message.connect(_on_message)
 	lc.connected.connect(_on_connected)
 	conn = lc
+	AssetCache.get_shared().conn = lc
+	AssetCache.get_shared().local_store = local_core.assets
 	server_url = "lokálně"
 	if dev_user == "":
 		dev_user = "dm"
@@ -190,6 +194,7 @@ func start_local() -> void:
 func _process(delta: float) -> void:
 	if conn != null:
 		conn.poll()
+	AssetCache.get_shared().poll()
 	if local_core != null:
 		local_core.tick()
 	if _toast_t > 0.0:
@@ -226,6 +231,9 @@ func send(t: String, p: Dictionary = {}) -> void:
 # --- Zprávy ze serveru ----------------------------------------------------------------------
 
 func _on_message(t: String, p: Dictionary, _id: String) -> void:
+	if t == Protocol.ASSET_CHUNK:
+		AssetCache.get_shared().on_message(t, p)
+		return
 	match t:
 		Protocol.HELLO:
 			server_dev = bool(p.get("dev", false))
@@ -263,8 +271,11 @@ func _on_message(t: String, p: Dictionary, _id: String) -> void:
 				if d.has("success"):
 					msg += " – " + ("úspěch" if bool(d["success"]) else "neúspěch")
 				show_toast(msg)
-	if t == Protocol.CAMPAIGN_SNAPSHOT and not (screen_kind in ["campaign", "combat", "creator", "explore", "table"]):
-		_show_campaign_or_combat()
+	if t == Protocol.CAMPAIGN_SNAPSHOT:
+		# Po (znovu)otevření kampaně: přerušená stahování obrázků map pokračují od posledního kousku.
+		AssetCache.get_shared().resume()
+		if not (screen_kind in ["campaign", "combat", "creator", "explore", "table"]):
+			_show_campaign_or_combat()
 
 
 func _on_server_error(code: String, message: String) -> void:

@@ -62,6 +62,8 @@ func request(t: String, p: Dictionary = {}, cb: Callable = Callable()) -> String
 
 
 func poll() -> void:
+	if not core.downloads.is_empty():
+		core.pump_downloads()
 	while _inbox.size() > 0:
 		var msg := Protocol.parse(_inbox.pop_front())
 		if msg.is_empty():

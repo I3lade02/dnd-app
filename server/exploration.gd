@@ -23,6 +23,10 @@ static func apply(s: Dictionary, t: String, d: Dictionary) -> void:
 	match t:
 		STARTED:
 			s["explore"] = {"map_id": str(d.get("map_id", "")), "tokens": d.get("tokens", {}).duplicate(true)}
+			if str(d.get("map_id", "")) != "":
+				if not s.has("maps_seen"):
+					s["maps_seen"] = {}
+				s["maps_seen"][str(d["map_id"])] = true
 		ENDED:
 			s["explore"] = {"map_id": "", "tokens": {}}
 		TOKEN_MOVED:

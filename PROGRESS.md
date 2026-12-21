@@ -117,7 +117,12 @@ Poslední aktualizace: 2026-12-18
   hráče (tajné dveře = zeď, bez nebezpečí, mlha jako bitové masky). Nové testy `test_walls_movement`,
   `test_walls_los_cover`, `test_area_walls`, `test_map_migration` (srovnání se starou mřížkou na demo mapě).
   Klient zatím čte mapu postaru – kreslení přijde v MAP-3, editor v MAP-4.
-- **Zbývá:** MAP-2 assety, MAP-3 kreslení a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
+- **MAP-2 hotovo.** Assety (obrázky map) na serveru podle sha256 (`server/asset_store.gd`), nahrávání po
+  kouscích jen pro DM, stahování po kouscích s průběhem a pokračováním po výpadku, práva (DM vždy, hráč jen
+  aktivní nebo viděné mapy), klientská cache `user://assets` s kontrolou sha256 (`client/asset_cache.gd`),
+  lokální hra čte přímo z úložiště serveru. Test `test_assets` (5 testů včetně loopback DM → hráč).
+  Úklid nepoužívaných assetů (GC) zatím není: smazaná mapa nechá obrázek na disku serveru.
+- **Zbývá:** MAP-3 kreslení a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
   demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
 
 ## Jak ověřeno

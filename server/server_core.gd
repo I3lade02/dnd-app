@@ -19,7 +19,12 @@ var sender: Callable                 # func(conn_id: int, text: String)
 var router: CommandRouter
 var now_override: int = -1
 var log_enabled: bool = true
+var assets: AssetStore
+var downloads: Dictionary = {}       # conn_id -> [{asset_id, rid, index, total, size}] – stahování assetů po kouscích
+var can_send: Callable               # func(conn_id) -> bool: transport stíhá (volné místo v bufferu); prázdné = vždy
 var _crypto := Crypto.new()
+
+const DOWNLOAD_CHUNKS_PER_PUMP := 4  # kousků na spojení za snímek (4 × 256 KiB)
 
 
 func _init(dir: String, dev_mode: bool = false, send_fn: Callable = Callable()) -> void:
@@ -28,6 +33,7 @@ func _init(dir: String, dev_mode: bool = false, send_fn: Callable = Callable()) 
 	sender = send_fn
 	DirAccess.make_dir_recursive_absolute(data_dir.path_join("campaigns"))
 	auth = Auth.new(data_dir)
+	assets = AssetStore.new(data_dir)
 	router = CommandRouter.new(self)
 	_load_index()
 	if dev:
@@ -118,6 +124,7 @@ func connect_client(conn_id: int, ip: String = "") -> void:
 
 func disconnect_client(conn_id: int) -> void:
 	conns.erase(conn_id)
+	downloads.erase(conn_id)
 
 
 func send(conn_id: int, t: String, p: Dictionary = {}, id: String = "") -> void:
@@ -223,12 +230,107 @@ func handle(conn_id: int, msg: Dictionary) -> void:
 		Protocol.CAMPAIGN_CLOSE:
 			conns[conn_id]["campaign_id"] = ""
 			send(conn_id, Protocol.OK, {}, rid)
+		Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END, Protocol.ASSET_GET:
+			_handle_asset(conn_id, user, t, p, rid)
 		_:
 			var camp := get_campaign(str(conns[conn_id].get("campaign_id", "")))
 			if camp == null:
 				send_error(conn_id, "no_campaign", "Nejdřív otevři kampaň.", rid)
 				return
 			router.handle(conn_id, camp, user, t, p, rid)
+
+
+# --- Assety (obrázky map) --------------------------------------------------------------
+
+func _handle_asset(conn_id: int, user: Dictionary, t: String, p: Dictionary, rid: String) -> void:
+	var uid := str(user["id"])
+	var r: Dictionary
+	match t:
+		Protocol.ASSET_UPLOAD_BEGIN:
+			var camp := get_campaign(str(p.get("campaign_id", "")))
+			if camp == null or not camp.is_dm(uid):
+				send_error(conn_id, "dm_only", "Obrázky map nahrává jen DM kampaně.", rid)
+				return
+			r = assets.upload_begin(uid, camp.id, p, now_ms())
+		Protocol.ASSET_UPLOAD_CHUNK:
+			r = assets.upload_chunk(uid, p, now_ms())
+		Protocol.ASSET_UPLOAD_END:
+			r = assets.upload_end(uid, p, now_ms())
+			if r.get("ok", false):
+				log_line("asset %s nahrán (%d B)" % [str(r["asset_id"]).left(12), int(r["info"].get("size", 0))])
+		Protocol.ASSET_GET:
+			var aid := str(p.get("asset_id", ""))
+			if not assets.has(aid) or not asset_allowed(uid, aid):
+				send_error(conn_id, "no_asset", "Obrázek mapy není k dispozici.", rid)
+				return
+			queue_download(conn_id, aid, int(p.get("from", 0)), rid)
+			return
+	if not r.get("ok", false):
+		send_error(conn_id, str(r.get("code", "error")), str(r.get("message", "Chyba.")), rid)
+		return
+	r.erase("ok")
+	send(conn_id, Protocol.OK, r, rid)
+
+
+func asset_allowed(uid: String, asset_id: String) -> bool:
+	# DM kampaně, ke které asset patří, vždycky; hráč jen u map, které jsou aktivní nebo je družina už viděla.
+	for cid in assets.info(asset_id).get("campaign_ids", []):
+		var camp := get_campaign(str(cid))
+		if camp == null or not camp.is_member(uid):
+			continue
+		if camp.is_dm(uid):
+			return true
+		var cmid := str(camp.combat.data.get("map_id", "")) if camp.combat.is_active() else ""
+		for mid in AssetStore.map_ids_using(camp.state, asset_id):
+			if AssetStore.player_may_see_map(camp.state, mid, cmid):
+				return true
+	return false
+
+
+func queue_download(conn_id: int, asset_id: String, from: int, rid: String) -> void:
+	var size := int(assets.info(asset_id).get("size", 0))
+	var total := int(ceil(size / float(AssetStore.CHUNK_BYTES)))
+	var q: Array = downloads.get(conn_id, [])
+	q = q.filter(func(d): return d["asset_id"] != asset_id)
+	q.append({"asset_id": asset_id, "rid": rid, "index": clampi(from, 0, total), "total": total, "size": size})
+	downloads[conn_id] = q
+
+
+func pump_downloads() -> void:
+	# Volá transport každý snímek: pošle pár kousků na spojení, jen když transport stíhá (can_send).
+	for conn_id in downloads.keys():
+		if not conns.has(conn_id):
+			downloads.erase(conn_id)
+			continue
+		var q: Array = downloads[conn_id]
+		var sent := 0
+		var f: FileAccess = null
+		var open_id := ""
+		while not q.is_empty() and sent < DOWNLOAD_CHUNKS_PER_PUMP:
+			if can_send.is_valid() and not bool(can_send.call(conn_id)):
+				break
+			var d: Dictionary = q[0]
+			if int(d["index"]) >= int(d["total"]):
+				send(conn_id, Protocol.ASSET_DONE, {"asset_id": d["asset_id"], "size": d["size"], "total": d["total"],
+					"mime": str(assets.info(d["asset_id"]).get("mime", ""))}, str(d["rid"]))
+				q.pop_front()
+				continue
+			if open_id != d["asset_id"]:
+				f = FileAccess.open(assets.path(d["asset_id"]), FileAccess.READ)
+				open_id = d["asset_id"]
+			if f == null:
+				send_error(conn_id, "no_asset", "Obrázek mapy se nepodařilo načíst.", str(d["rid"]))
+				q.pop_front()
+				open_id = ""
+				continue
+			f.seek(int(d["index"]) * AssetStore.CHUNK_BYTES)
+			var part := f.get_buffer(AssetStore.CHUNK_BYTES)
+			send(conn_id, Protocol.ASSET_CHUNK, {"asset_id": d["asset_id"], "index": d["index"], "total": d["total"],
+				"size": d["size"], "data_b64": Marshalls.raw_to_base64(part)})
+			d["index"] = int(d["index"]) + 1
+			sent += 1
+		if q.is_empty():
+			downloads.erase(conn_id)
 
 
 func _auth_ok(conn_id: int, u: Dictionary, token: String, rid: String) -> void:

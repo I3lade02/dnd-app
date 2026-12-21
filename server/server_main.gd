@@ -23,6 +23,7 @@ func _ready() -> void:
 	if dev:
 		print("[server] POZOR: režim --dev (účty bez hesel). Nepoužívej v produkci!")
 	core = ServerCore.new(data_dir, dev, _send)
+	core.can_send = _can_send
 	var err := tcp.listen(port, str(args.get("bind", "*")))
 	if err != OK:
 		push_error("[server] nelze poslouchat na portu %d (chyba %d)" % [port, err])
@@ -39,6 +40,15 @@ func _send(conn_id: int, text: String) -> void:
 	var ws: WebSocketPeer = p["ws"]
 	if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		ws.send_text(text)
+
+
+func _can_send(conn_id: int) -> bool:
+	# Stahování assetů čeká, dokud odchozí buffer spojení neklesne pod čtvrtinu (BUFFER_BYTES = 8 MiB).
+	var p: Dictionary = peers.get(conn_id, {})
+	if p.is_empty():
+		return false
+	var ws: WebSocketPeer = p["ws"]
+	return ws.get_ready_state() == WebSocketPeer.STATE_OPEN and ws.get_current_outbound_buffered_amount() < BUFFER_BYTES / 4
 
 
 func _process(delta: float) -> void:
@@ -74,6 +84,7 @@ func _process(delta: float) -> void:
 		if peers[id]["open"]:
 			core.disconnect_client(id)
 		peers.erase(id)
+	core.pump_downloads()
 	_tick_acc += delta
 	if _tick_acc >= 0.25:
 		_tick_acc = 0.0

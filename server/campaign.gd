@@ -92,6 +92,11 @@ func _apply_inner(ev: Dictionary) -> void:
 		combat.invalidate_grid()
 		return
 	if t == EventTypes.COMBAT_STARTED or EventTypes.COMBAT_SCOPE.has(t) or t == EventTypes.COMBAT_ENDED:
+		if t == EventTypes.COMBAT_STARTED and str(ev.get("data", {}).get("map_id", "")) != "":
+			# Mapa souboje je od teď „viděná“ – hráči smí stáhnout její obrázek (AssetStore.player_may_see_map).
+			if not state.has("maps_seen"):
+				state["maps_seen"] = {}
+			state["maps_seen"][str(ev["data"]["map_id"])] = true
 		EventApplier.apply(combat, ev)
 		_track_combat(ev)
 		return

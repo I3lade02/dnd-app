@@ -358,3 +358,23 @@ Práce probíhá ve větvi `maps-v2`.
   Zdi dostane jen ty, které sousedí s prozkoumaným políčkem, s neutrálními id (`x1`…) kromě dveří (ty id
   potřebují k otevření). Tajné dveře, dokud nejsou otevřené, dostane jako obyčejnou zeď bez stavu a id;
   nebezpečí (`hazard`) a poznámky DM nedostane vůbec.
+- **MAP-2 – úložiště assetů (`server/asset_store.gd`).** `data_dir/assets/<sha256>.<ext>` + `index.json`.
+  Typ se pozná podle obsahu (PNG/JPEG/WebP hlavička), ne podle toho, co klient tvrdí. Server obrázek po nahrání
+  sám dekóduje a rozměry bere z něj (ověří, že je to skutečně obrázek, max 16384 px na stranu). Max 25 MB
+  (`AssetStore.MAX_BYTES`). Rozběhnuté nahrávání drží server v paměti, nejvýš 2 současně na uživatele,
+  po 10 minutách nečinnosti zmizí. Kousky musí jít po pořadí; zopakovaný kousek se potvrdí bez zápisu.
+- **MAP-2 – velikost kousku 256 KiB** (`AssetStore.CHUNK_BYTES`). V base64 je to ~350 KB na zprávu, tedy ~1/12
+  limitu `Protocol.MAX_MESSAGE_BYTES` (4 MiB) a ~1/24 bufferu WebSocketu (`BUFFER_BYTES` = 8 MiB). Server
+  posílá nejvýš 4 kousky na spojení za snímek a jen dokud odchozí buffer spojení nepřesáhne 2 MiB
+  (`ServerCore.can_send` ← `WebSocketPeer.get_current_outbound_buffered_amount()`). Klient při nahrávání čeká
+  nejvýš na 3 nepotvrzené kousky. Test `test_chunk_size_fits_limits` hlídá oba limity.
+- **MAP-2 – kdo smí stáhnout.** Asset patří kampaním (`campaign_ids`): přidá se při nahrání a při uložení
+  mapy, která ho používá. DM kampaně stáhne vždy. Hráč jen podklad mapy, která je teď aktivní (průzkum,
+  souboj) nebo ji už viděl. „Viděl“ = `state.maps_seen[mid]`, které se nastaví z událostí `explore_started`
+  a `combat_started`, takže se odvodí i při přehrání logu. U starých snapshotů stačí prozkoumané buňky.
+  Ostatní (cizí kampaň, neviděná mapa) dostane `no_asset`. `dm.save_map` s neexistujícím podkladem skončí
+  `no_asset`; rozměry a typ podkladu doplní server ze svého indexu.
+- **MAP-2 – klientská cache (`client/asset_cache.gd`).** `user://assets/<sha256>.<ext>`; při čtení z disku se
+  ověří sha256 (poškozený soubor se smaže a stáhne znovu). Stahování pokračuje po výpadku od posledního
+  celého kousku (`asset.get {from}`; `resume()` po novém `campaign.snapshot`). DM má nahraný obrázek hned
+  v cache. V lokální hře čte klient přímo z `AssetStore` serveru v aplikaci (`local_store`), bez druhé kopie.
