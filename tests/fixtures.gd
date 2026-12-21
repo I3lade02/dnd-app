@@ -27,6 +27,22 @@ static func grid(w: int = 12, h: int = 12, walls: Array = [], difficult: Array =
 	return {"w": w, "h": h, "walls": wl, "difficult": df, "doors": doors}
 
 
+static func grid2(w: int = 12, h: int = 12, walls: Array = [], regions: Dictionary = {}) -> Dictionary:
+	# Mřížka v2 (zdi jako úsečky): walls = [[ax, ay, bx, by, kind?, state?, id?], …], regions = {difficult: [[x, y]…]…}
+	var wl: Array = []
+	var i := 0
+	for s in walls:
+		i += 1
+		var wd := {"id": str(s[6]) if s.size() > 6 else "w%d" % i, "a": [float(s[0]), float(s[1])], "b": [float(s[2]), float(s[3])],
+			"kind": str(s[4]) if s.size() > 4 else "wall"}
+		if s.size() > 5:
+			wd["state"] = str(s[5])
+		wl.append(wd)
+	var reg := MapData.empty_regions()
+	reg.merge(regions, true)
+	return {"version": 2, "w": w, "h": h, "walls": wl, "regions": reg}
+
+
 static func monster(mid: String, cid: String, pos: Array) -> Dictionary:
 	var c := db().monster_to_creature(mid, cid)
 	c["pos"] = pos.duplicate()

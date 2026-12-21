@@ -59,7 +59,7 @@ func test_start_places_tokens_on_spawns() -> void:
 	assert_true([[1, 7], [1, 8], [2, 7], [2, 8]].has([int(p[0]), int(p[1])]), "na spawnu")
 	var v: Dictionary = _last_of(2, Protocol.STATE_PATCH)["p"]
 	assert_eq(v["explore"]["map_id"], "map_cave1")
-	assert_has(v["explore"]["grid"], "fog_mask", "hráč má mřížku s mlhou")
+	assert_has(v["explore"]["grid"], "fog", "hráč má mřížku s mlhou")
 
 
 func test_player_moves_only_through_revealed_cells() -> void:
@@ -94,7 +94,7 @@ func test_lock_movement_and_player_door() -> void:
 	_msg(core, 2, Protocol.EXPLORE_MOVE, {"token_id": "pc_ch_pip", "to": [16, 4]})
 	_msg(core, 2, Protocol.EXPLORE_DOOR, {"door_id": "door1", "open": true})
 	assert_eq(_last(2)["t"], Protocol.OK)
-	var door: Dictionary = camp.state["maps"]["map_cave1"]["layers"]["objects"][0]
+	var door := MapData.find_wall(camp.state["maps"]["map_cave1"]["walls"], "door1")
 	assert_eq(door["state"], "open")
 
 
@@ -144,7 +144,7 @@ func test_table_view_sees_like_player() -> void:
 	var snap: Dictionary = _last_of(4, Protocol.CAMPAIGN_SNAPSHOT)["p"]
 	assert_false(bool(snap["you"]["is_dm"]))
 	assert_eq(snap["explore"]["tokens"].size(), 2, "stůl nevidí skryté NPC")
-	assert_has(snap["explore"]["grid"], "fog_mask")
+	assert_has(snap["explore"]["grid"], "fog")
 	assert_true(camp.is_dm(str(core.auth.find_user("dm")["id"])))
 
 

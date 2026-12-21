@@ -320,3 +320,41 @@ Práce probíhá ve větvi `maps-v2`.
   --dev“, takže skript vždycky skončil STOP. Teď `grep -qE -- '^[^#]*--dev'`, tedy jen `--dev` mimo komentář.
   Ověřeno na skutečném `deployment.yaml` (projde) i na testovacím řádku s `--dev` v `args` (zastaví).
 - **MAP-0 – `.gitignore`.** Přidán `claude-session.md` (přepis session, nesmí do veřejného repa).
+- **MAP-1 – formát v2 (`rules/map_data.gd`).** Mapa nese `version: 2`, `grid.cols/rows`, zdi jako úsečky
+  v jednotkách políček (roh políčka (x,y) = bod (x,y)), `regions` (difficult/water/blocked/hazard) a `vision`.
+  Mřížka pro souboj (`MapData.grid_data`) = `{version, w, h, walls, regions}`. Druhy zdí a co blokují
+  (pohyb/výhled/krytí) jsou v `MapData.wall_flags` přesně podle tabulky v kap. 3 zadání.
+- **MAP-1 – geometrie (`rules/grid.gd`).** Krok (střed→střed) je zablokovaný, když čára úsečku překročí NEBO se
+  jí dotkne (i konce zdi a zdi končící v půlce hrany). Výhled a krytí: blokuje skutečné překřížení a společný
+  úsek delší než 0,001; dotyk ve vrcholu blokuje jen tehdy, když úsečky z vrcholu vedou na obě strany čáry
+  (škvíra mezi dvěma zdmi šikmo proti sobě je zavřená, vypouklý roh zdi výhled nebere). Tím je výhled
+  na převedených mapách stejný jako dřív. Dotyky na koncích samotné čáry se nepočítají.
+- **MAP-1 – krytí.** Rohy útočníka i cíle jsou posunuté o EPS = 0,005 dovnitř políčka (zadání kap. 5). Čára
+  podél zdi na hraně řady tak zeď nebere. Na převedené demo mapě je průchodnost a výhled totožný s v1 (všech 1486
+  kroků, všech 34 728 dvojic polí). Krytí se liší u 222/34 728 dvojic se zavřenými dveřmi a 1513/37 442
+  s otevřenými, vždy jen směrem nahoru: čáry, které ve v1 vedly přesně přes vrchol zdi šikmo jednopolíčkovou
+  mezerou, teď zeď o kousek protnou. Cíl šikmo za úzkým průchodem je tedy krytý víc než dřív, což odpovídá
+  skutečnosti. `test_map_migration` hlídá, že krytí nikdy neklesne a že se liší u méně než 5 % dvojic.
+- **MAP-1 – nepřístupná pole (`blocked`)** dostanou úsečky jen po hranách k průchozím sousedům (vnitřek bloku
+  žádné nepotřebuje) a nedá se na ně vstoupit ani postavit token.
+- **MAP-1 – dveře.** Na dosah jsou, když je střed políčka tokenu ≤ 1 políčko od úsečky dveří (hranice políčka se
+  dotkne dveří, včetně políčka šikmo u konce dveří). „Ve dveřích někdo stojí“ = střed políčka ≤ 0,45 od úsečky.
+  Stav dveří je v mapě (`walls[].state`). `door_changed` (souboj) i `door_toggled` (průzkum) nesou `state`;
+  staré události s `open/locked` se převedou (`EventApplier.door_state_of`). Staré `door_toggled` bez `map_id`
+  mapu nemění (dřív stav dveří v mapě nebyl).
+- **MAP-1 – pohyb zůstává Dijkstra** nad vlastním `can_step` (žádný AStarGrid2D). Kroky se cachují
+  v `PackedByteArray` w×h×8, úsečky jsou v prostorovém indexu po políčkách (řádkový supercover, okraj 1e-4).
+- **MAP-1 – převod v1 → v2 (`rules/map_migration.gd`).** Úsečky na hranách mezi zdí a průchozím políčkem
+  a na okraji mapy, sloučené do vodorovných a svislých běhů. Buňky zdí → `blocked`. Dveře vedou středem
+  políčka napříč průchodem (vodorovně, když je zeď vlevo i vpravo, jinak svisle) a nechávají si id, stav,
+  zámek a tajnost. Podlahy: rubble/mud/brush/ice → difficult, water → water, zbytek zmizí. Převod běží
+  v `MapData.normalize` (uložení mapy, přehrávání událostí, snapshot, import, demo data) a pro mřížku souboje
+  v `MapMigration.normalize_grid` (COMBAT_STARTED, načtení snapshotu). Je idempotentní.
+- **MAP-1 – stará mřížka zůstala jen v testech** (`tests/legacy/grid_v1.gd` + `map_cave1_v1.json`) jako
+  reference pro srovnávací test.
+- **MAP-1 – mlha pro hráče.** Stav mlhy za běhu je v `state.fog[map] {enabled, revealed, explored}`, režim
+  (`manual`/`dynamic`) v `map.vision`. Hráč dostane mřížku s `fog {active, mode, explored, visible}`, kde
+  `explored`/`visible` jsou bitové masky w×h v base64 (`rules/cell_mask.gd`; 60×60 = 600 B místo tisíců čísel).
+  Zdi dostane jen ty, které sousedí s prozkoumaným políčkem, s neutrálními id (`x1`…) kromě dveří (ty id
+  potřebují k otevření). Tajné dveře, dokud nejsou otevřené, dostane jako obyčejnou zeď bez stavu a id;
+  nebezpečí (`hazard`) a poznámky DM nedostane vůbec.

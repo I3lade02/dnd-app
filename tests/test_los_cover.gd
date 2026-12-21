@@ -21,7 +21,10 @@ func test_cover_levels() -> void:
 	var g0 := TacticalGrid.from_data(F.grid(12, 12))
 	assert_eq(g0.cover(Vector2i(0, 5), Vector2i(6, 5)), 0, "bez krytí")
 	var g1 := TacticalGrid.from_data(F.grid(12, 12, [[5, 5]]))
-	assert_eq(g1.cover(Vector2i(0, 5), Vector2i(6, 5)), 1, "jedna buňka zdi = poloviční krytí")
+	assert_eq(g1.cover(Vector2i(2, 0), Vector2i(6, 5)), 1, "sloup před cílem při pohledu šikmo = poloviční krytí")
+	assert_eq(g1.cover(Vector2i(0, 3), Vector2i(6, 5)), 2, "sloup před cílem z dálky = ¾ krytí")
+	# Rohy políček jsou posunuté o kousek dovnitř: sloup přesně v řadě mezi útočníkem a cílem zakryje všechny čáry.
+	assert_eq(g1.cover(Vector2i(0, 5), Vector2i(6, 5)), 3, "sloup přímo v řadě = úplné krytí")
 	var col: Array = []
 	for y in range(2, 9):
 		col.append([5, y])

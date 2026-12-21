@@ -95,15 +95,15 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			if not Conditions.has(actor, "grappled"):
 				return "Nejsi chycený."
 		"door":
-			var dd: Dictionary = state.data.get("grid", {}).get("doors", {}).get(str(action.get("door_id", "")), {})
+			var did := str(action.get("door_id", ""))
+			var dd: Dictionary = state.grid().door(did)
 			if dd.is_empty():
 				return "Neznámé dveře."
-			var cell := TacticalGrid.v2i(dd.get("cell", [0, 0]))
-			if TacticalGrid.rect_gap(Creature.pos(actor), Creature.size_cells(actor), cell, 1) > 1:
+			if not state.grid().door_near(Creature.footprint(actor), did):
 				return "Dveře musí být vedle tebe."
-			if bool(dd.get("locked", false)) and not bool(dd.get("open", false)):
+			if str(dd.get("state", "closed")) == "locked":
 				return "Dveře jsou zamčené."
-			if bool(dd.get("open", false)) and state.creature_at(cell) != "":
+			if str(dd.get("state", "closed")) == "open" and state.someone_in_doorway(did):
 				return "Ve dveřích někdo stojí."
 	return ""
 
@@ -245,6 +245,8 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 				"on_success": [{"op": "cond.remove", "target": cid, "condition": "grappled", "reason": "escaped"}]}])
 		"door":
 			var did: String = str(a.get("door_id", ""))
-			var dd: Dictionary = state.data["grid"]["doors"].get(did, {})
-			eng.emit(state, ctx, EventTypes.DOOR_CHANGED, {"door_id": did, "open": not bool(dd.get("open", false)), "by": cid})
+			var dd: Dictionary = state.grid().door(did)
+			var opening := str(dd.get("state", "closed")) != "open"
+			eng.emit(state, ctx, EventTypes.DOOR_CHANGED, {"door_id": did, "state": "open" if opening else "closed",
+				"open": opening, "by": cid})
 	return CONT

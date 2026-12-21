@@ -29,12 +29,12 @@ func test_content_counts() -> void:
 
 
 func test_demo_map_grid() -> void:
-	var m: Dictionary = JsonUtil.load_file("res://data/demo/map_cave1.json", {})
-	var g := TacticalGrid.from_data(TacticalGrid.data_from_map(m))
+	var m := MapData.normalize(JsonUtil.load_file("res://data/demo/map_cave1.json", {}))
+	var g := TacticalGrid.from_data(MapData.grid_data(m))
 	assert_eq(g.w, 24)
 	assert_eq(g.h, 16)
 	assert_true(g.is_difficult(Vector2i(8, 3)), "suť")
-	assert_true(g.is_closed_door(Vector2i(17, 4)))
+	assert_eq(str(g.door("door1").get("state", "")), "closed")
 	assert_false(g.is_blocked(Vector2i(1, 7)), "vstup")
 	# Z chodby se dá dojít k dveřím.
 	var r := g.reachable(Vector2i(1, 7), 500, 1, {}, false)

@@ -27,11 +27,11 @@ static func load_demo_content(camp: Campaign) -> void:
 	var info: Dictionary = JsonUtil.load_file(DEMO_DIR + "campaign.json", {})
 	camp.emit(Campaign.CAMPAIGN_INFO, {"name": str(info.get("name", camp.state.get("name", ""))),
 		"description": str(info.get("description", ""))}, "all")
-	var m: Dictionary = JsonUtil.load_file(DEMO_DIR + "map_cave1.json", {})
+	var m: Dictionary = MapData.normalize(JsonUtil.load_file(DEMO_DIR + "map_cave1.json", {}))
 	if not m.is_empty():
 		camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm")
-		camp.emit(Campaign.FOG_CHANGED, {"map_id": m["id"], "enabled": bool(m.get("fog", {}).get("enabled", false)),
-			"revealed": m.get("fog", {}).get("revealed", [])}, "dm")
+		camp.emit(Campaign.FOG_CHANGED, {"map_id": m["id"], "enabled": bool(m.get("vision", {}).get("enabled", false)),
+			"revealed": m.get("vision", {}).get("revealed", [])}, "dm")
 	for enc in JsonUtil.load_file(DEMO_DIR + "encounters.json", []):
 		camp.emit(Campaign.ENCOUNTER_SAVED, {"encounter": enc}, "dm")
 	for w in info.get("wiki", []):

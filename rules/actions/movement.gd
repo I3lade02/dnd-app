@@ -136,7 +136,7 @@ static func oa_candidates(eng, state: CombatState, mover: Dictionary, from: Vect
 		var reach := Creature.reach_ft(e) if melee.size() > 0 else 5
 		var before := state.gap_ft_at(mover, from, e)
 		var after := state.gap_ft_at(mover, to, e)
-		if before <= reach and after > reach and state.can_see(e, mover):
+		if before <= reach and after > reach and state.can_see(e, mover) and state.wall_cover_between(e, mover) < 3:
 			out.append(e)
 	return out
 

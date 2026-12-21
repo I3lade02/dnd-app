@@ -28,9 +28,10 @@ const ITEM_GIVEN := "item_given"
 const REST_TAKEN := "rest_taken"
 const PREFS_SET := "prefs_set"
 const CAMPAIGN_SETTING := "campaign_setting_changed"
-const FOG_CHANGED := "fog_changed"
+const FOG_CHANGED := "fog_changed"            # {map_id, enabled, revealed} – DM odkrývá štětcem / oblastmi
+const FOG_REVEALED := "fog_revealed"          # {map_id, cells, reason: "vision"} – co družina nově uviděla
 const MAP_SAVED := "map_saved"
-const DOOR_TOGGLED := "door_toggled"           # jen pro log (stav dveří je v mapě)
+const DOOR_TOGGLED := "door_toggled"           # {map_id, door_id, state, kind?, by} – stav dveří na mapě (staré: jen log)
 const ENCOUNTER_SAVED := "encounter_saved"
 const ENCOUNTER_DELETED := "encounter_deleted"   # {encounter_id}
 const WIKI_SAVED := "wiki_saved"
@@ -165,9 +166,30 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 		CAMPAIGN_SETTING:
 			s["settings"][d["key"]] = d["value"]
 		FOG_CHANGED:
-			s["fog"][d["map_id"]] = {"enabled": bool(d.get("enabled", true)), "revealed": d.get("revealed", []).duplicate(true)}
+			var f: Dictionary = s["fog"].get(d["map_id"], {})
+			f["enabled"] = bool(d.get("enabled", true))
+			f["revealed"] = d.get("revealed", []).duplicate(true)
+			s["fog"][d["map_id"]] = f
+		FOG_REVEALED:
+			var f2: Dictionary = s["fog"].get(str(d.get("map_id", "")), {})
+			if not s["fog"].has(str(d.get("map_id", ""))):
+				var mv: Dictionary = s["maps"].get(str(d.get("map_id", "")), {}).get("vision", {})
+				f2 = {"enabled": bool(mv.get("enabled", true)), "revealed": (mv.get("revealed", []) as Array).duplicate(true),
+					"explored": (mv.get("explored", []) as Array).duplicate(true)}
+			var ex: Array = f2.get("explored", [])
+			ex.append_array(d.get("cells", []))
+			f2["explored"] = ex
+			s["fog"][str(d.get("map_id", ""))] = f2
 		MAP_SAVED:
-			s["maps"][d["map"]["id"]] = d["map"].duplicate(true)
+			var nm := MapData.normalize(d["map"])
+			s["maps"][nm["id"]] = nm
+		DOOR_TOGGLED:
+			var dm: Dictionary = s["maps"].get(str(d.get("map_id", "")), {})
+			var wd := MapData.find_wall(dm.get("walls", []), str(d.get("door_id", "")))
+			if not wd.is_empty() and d.has("state"):
+				wd["state"] = str(d["state"])
+				if d.has("kind") and MapData.DOOR_KINDS.has(str(d["kind"])):
+					wd["kind"] = str(d["kind"])
 		ENCOUNTER_SAVED:
 			s["encounters"][d["encounter"]["id"]] = d["encounter"].duplicate(true)
 		ENCOUNTER_DELETED:
@@ -279,6 +301,7 @@ func load_from_disk() -> bool:
 		seq = maxi(seq, s)
 	if not combat.is_active():
 		combat_events = []
+	normalize_maps()
 	combat.invalidate_grid()
 	_refresh_engine()
 	var pend: Dictionary = JsonUtil.load_file(dir.path_join("pending.json"), {})
@@ -286,6 +309,16 @@ func load_from_disk() -> bool:
 		pending = ResolutionContext.from_dict(pend.get("ctx", {}))
 		pending_deadline = int(pend.get("deadline", 0))
 	return not state.is_empty()
+
+
+func normalize_maps() -> void:
+	# Starý snapshot může nést mapy v1 a mřížku souboje v1 – převedou se na v2 (MapMigration).
+	var maps: Dictionary = state.get("maps", {})
+	for mid in maps.keys():
+		if not MapData.is_v2(maps[mid]):
+			maps[mid] = MapData.normalize(maps[mid])
+	if combat.data.has("grid"):
+		combat.data["grid"] = MapMigration.normalize_grid(combat.data["grid"])
 
 
 func _refresh_engine() -> void:
@@ -322,8 +355,4 @@ func prefs_of(user_id: String) -> Dictionary:
 
 
 func fog_for(map_id: String) -> Dictionary:
-	if state.get("fog", {}).has(map_id):
-		return state["fog"][map_id]
-	var m: Dictionary = state.get("maps", {}).get(map_id, {})
-	var f: Dictionary = m.get("fog", {"enabled": false, "revealed": []})
-	return {"enabled": bool(f.get("enabled", false)), "revealed": f.get("revealed", [])}
+	return Visibility.fog_of(state, map_id)

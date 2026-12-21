@@ -376,28 +376,24 @@ func _explore_door(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Di
 		return
 	var did := str(p.get("door_id", ""))
 	var mid := str(camp.state["explore"]["map_id"])
-	var m: Dictionary = camp.state["maps"].get(mid, {}).duplicate(true)
-	var door: Dictionary = {}
-	for o in m.get("layers", {}).get("objects", []):
-		if o.get("id", "") == did and o.get("kind", "") == "door":
-			door = o
-	if door.is_empty():
+	var door := MapData.find_wall(camp.state["maps"].get(mid, {}).get("walls", []), did)
+	if door.is_empty() or not MapData.is_door(door):
 		_err(conn_id, "bad_door", "Neznámé dveře.", rid)
 		return
+	var state := str(door.get("state", "closed"))
 	if not is_dm:
-		if bool(door.get("secret", false)) and str(door.get("state", "closed")) != "open":
+		if str(door.get("kind", "")) == "secret_door" and state != "open":
 			_err(conn_id, "bad_door", "Neznámé dveře.", rid)
 			return
 		if not Exploration.door_adjacent(camp.state, did, uid):
 			_err(conn_id, "too_far", "Musíš stát u dveří.", rid)
 			return
-		if bool(door.get("locked", false)):
+		if state == "locked":
 			_err(conn_id, "locked", "Dveře jsou zamčené.", rid)
 			return
-	door["state"] = "open" if bool(p.get("open", true)) else "closed"
-	var g := camp.next_group()
-	_commit(camp, [camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm", g),
-		camp.emit(Campaign.DOOR_TOGGLED, {"door_id": did, "open": door["state"] == "open", "by": camp.state["members"].get(uid, {}).get("name", "")}, "all", g)])
+	var opening := bool(p.get("open", true))
+	_commit(camp, [camp.emit(Campaign.DOOR_TOGGLED, {"map_id": mid, "door_id": did, "state": "open" if opening else "closed",
+		"open": opening, "by": camp.state["members"].get(uid, {}).get("name", "")}, "all")])
 	_ok(conn_id, rid)
 
 
@@ -669,25 +665,34 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				return
 			evs.append(camp.emit(Campaign.FOG_CHANGED, res3["data"], "dm", g))
 		"door":
+			# {door_id, open?, locked?, secret?, map_id?} nebo {door_id, state, kind?}: DM mění dveře v souboji i na mapě.
 			var did := str(p.get("door_id", ""))
-			if in_combat and cs.data["grid"].get("doors", {}).has(did):
-				var dd: Dictionary = {"door_id": did, "open": bool(p.get("open", true))}
-				if p.has("locked"):
-					dd["locked"] = bool(p["locked"])
-				evs.append(camp.emit(EventTypes.DOOR_CHANGED, dd, "all", g))
 			var mid := str(p.get("map_id", cs.data.get("map_id", "") if in_combat else camp.state.get("explore", {}).get("map_id", "")))
-			var m: Dictionary = camp.state["maps"].get(mid, {}).duplicate(true)
-			if not m.is_empty():
-				for o in m.get("layers", {}).get("objects", []):
-					if o.get("id", "") == did:
-						o["state"] = "open" if bool(p.get("open", true)) else "closed"
-						if p.has("locked"):
-							o["locked"] = bool(p["locked"])
-						if p.has("secret"):
-							o["secret"] = bool(p["secret"])
-				evs.append(camp.emit(Campaign.MAP_SAVED, {"map": m}, "dm", g))
+			var mdoor := MapData.find_wall(camp.state["maps"].get(mid, {}).get("walls", []), did)
+			var cdoor: Dictionary = cs.grid().door(did) if in_combat and str(cs.data.get("map_id", "")) == mid else {}
+			var cur: Dictionary = cdoor if not cdoor.is_empty() else mdoor
+			if cur.is_empty() or not MapData.is_door(cur):
+				_err(conn_id, "bad_door", "Neznámé dveře.", rid)
+				return
+			var nstate := str(p.get("state", ""))
+			if not MapData.DOOR_STATES.has(nstate):
+				var open_now := str(cur.get("state", "closed")) == "open"
+				var opening := bool(p.get("open", open_now)) if p.has("open") else open_now
+				var locked := bool(p["locked"]) if p.has("locked") else str(cur.get("state", "")) == "locked"
+				nstate = "open" if opening else ("locked" if locked else "closed")
+			var dd: Dictionary = {"door_id": did, "state": nstate, "open": nstate == "open"}
+			if p.has("secret"):
+				dd["kind"] = "secret_door" if bool(p["secret"]) else "door"
+			elif p.has("kind") and MapData.DOOR_KINDS.has(str(p["kind"])):
+				dd["kind"] = str(p["kind"])
+			if not cdoor.is_empty():
+				evs.append(camp.emit(EventTypes.DOOR_CHANGED, dd.duplicate(), "all", g))
+			if not mdoor.is_empty():
+				var md := dd.duplicate()
+				md["map_id"] = mid
+				evs.append(camp.emit(Campaign.DOOR_TOGGLED, md, "dm" if in_combat else "all", g))
 		"save_map":
-			var mp: Dictionary = p.get("map", {})
+			var mp: Dictionary = MapData.normalize(p.get("map", {}))
 			var errs := ContentValidator.validate_map(mp)
 			if errs.size() > 0:
 				_err(conn_id, "bad_map", "\n".join(errs), rid)
@@ -1156,8 +1161,8 @@ func fog_change(camp: Campaign, p: Dictionary, reveal: bool) -> Dictionary:
 		rev[Vector2i(int(c[0]), int(c[1]))] = true
 	var cells: Array = []
 	if bool(p.get("all", false)):
-		for y in int(m.get("height", 0)):
-			for x in int(m.get("width", 0)):
+		for y in MapData.rows(m):
+			for x in MapData.cols(m):
 				cells.append([x, y])
 	elif p.has("area_id"):
 		for a in m.get("areas", []):

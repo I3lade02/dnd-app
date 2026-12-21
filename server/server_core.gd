@@ -296,7 +296,7 @@ func view_uid(conn_id: int) -> String:
 func view_for(camp: Campaign, uid: String) -> Dictionary:
 	var is_dm := camp.is_dm(uid)
 	var map_id := str(camp.combat.data.get("map_id", ""))
-	var fog := camp.fog_for(map_id) if map_id != "" else {}
+	var fog := Visibility.player_sight(camp.state, map_id, uid, camp.combat.data) if map_id != "" and not is_dm else {}
 	var camp_view := Visibility.filter_campaign(camp.state, uid, is_dm)
 	camp_view.erase("explore")
 	return {"seq": camp.seq, "campaign": camp_view, "explore": Exploration.view(camp.state, uid, is_dm),
@@ -328,7 +328,7 @@ func broadcast(camp: Campaign, events: Array) -> void:
 			send(conn_id, Protocol.EVENTS, {"events": evs})
 		if combat_only:
 			var map_id := str(camp.combat.data.get("map_id", ""))
-			var fog := camp.fog_for(map_id) if map_id != "" else {}
+			var fog := Visibility.player_sight(camp.state, map_id, uid, camp.combat.data) if map_id != "" and not is_dm else {}
 			send(conn_id, Protocol.STATE_PATCH, {"seq": camp.seq,
 				"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm), "prompt": prompt_for(camp, uid)})
 		else:

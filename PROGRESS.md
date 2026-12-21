@@ -108,6 +108,18 @@ Poslední aktualizace: 2026-12-18
   nebo formulář nahoru a ovládání pod něj, chat se přepíná tlačítkem. Prohlídka všech obrazovek:
   `tools/ui_tour.gd` (snímky přihlášení, seznamu, každé sekce kampaně, tvorby, karty, editorů, průzkumu a souboje).
 
+## Mapy v2 (větev `maps-v2`, zadání `dnd-mapy.txt`)
+
+- **MAP-0 hotovo.** Větev `maps-v2`, oprava pojistky `--dev` v `deploy/deploy.sh`, `claude-session.md` v `.gitignore`.
+- **MAP-1 hotovo.** Formát mapy v2 (`rules/map_data.gd`), TacticalGrid nad úsečkami (pohyb, výhled, krytí,
+  plošná kouzla, dveře, okna, závěsy, bariéry, nepřístupná pole, velcí tvorové, nucený pohyb), převod v1 → v2
+  (`rules/map_migration.gd`) všude, kde se mapa načítá, demo mapa v datech ve v2, validátor map v2, filtr pro
+  hráče (tajné dveře = zeď, bez nebezpečí, mlha jako bitové masky). Nové testy `test_walls_movement`,
+  `test_walls_los_cover`, `test_area_walls`, `test_map_migration` (srovnání se starou mřížkou na demo mapě).
+  Klient zatím čte mapu postaru – kreslení přijde v MAP-3, editor v MAP-4.
+- **Zbývá:** MAP-2 assety, MAP-3 kreslení a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
+  demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
+
 ## Jak ověřeno
 
 - `scripts/test.sh` – 199 testů, všechny procházejí (i po novém UI). Síťové testy zahrnují souboj tří klientů a obnovení

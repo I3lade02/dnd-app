@@ -95,7 +95,7 @@ static func validate_db(db: ContentDB) -> Array:
 
 static func validate_demo(db: ContentDB, demo_dir: String = "res://data/demo/") -> Array:
 	var errs: Array = []
-	var m: Dictionary = JsonUtil.load_file(demo_dir + "map_cave1.json", {})
+	var m: Dictionary = MapData.normalize(JsonUtil.load_file(demo_dir + "map_cave1.json", {}))
 	errs.append_array(validate_map(m))
 	var g := TacticalGrid.from_data(TacticalGrid.data_from_map(m))
 	for enc in JsonUtil.load_file(demo_dir + "encounters.json", []):
@@ -109,37 +109,74 @@ static func validate_demo(db: ContentDB, demo_dir: String = "res://data/demo/") 
 
 
 static func validate_map(m: Dictionary) -> Array:
+	# Mapa v2 (MapData): rozměr, podklad, mřížka, zdi (druh, stav dveří, souřadnice v mapě), terén, objekty, oblasti.
 	var errs: Array = []
-	_req(errs, "map", m, ["id", "name", "width", "height", "layers"])
-	var w := int(m.get("width", 0))
-	var h := int(m.get("height", 0))
-	if w < 1 or h < 1 or w > 120 or h > 120:
-		errs.append("map/%s: velikost musí být 1–120 × 1–120" % m.get("id"))
+	if not MapData.is_v2(m):
+		m = MapData.normalize(m)
+	_req(errs, "map", m, ["id", "name", "grid", "walls"])
+	var mid := str(m.get("id", ""))
+	if mid == "" or mid.length() > 64:
+		errs.append("map: chybí id nebo je moc dlouhé")
+	var w := MapData.cols(m)
+	var h := MapData.rows(m)
+	if w < 1 or h < 1 or w > MapData.MAX_CELLS or h > MapData.MAX_CELLS:
+		errs.append("map/%s: velikost musí být 1–%d × 1–%d políček" % [mid, MapData.MAX_CELLS, MapData.MAX_CELLS])
 		return errs
-	var layers: Dictionary = m.get("layers", {})
-	for ln in ["floor", "walls"]:
-		var l: Array = layers.get(ln, [])
-		if l.size() != h:
-			errs.append("map/%s: vrstva %s má %d řádků místo %d" % [m.get("id"), ln, l.size(), h])
-		for row in l:
-			if row.size() != w:
-				errs.append("map/%s: řádek vrstvy %s má špatnou délku" % [m.get("id"), ln])
+	var g: Dictionary = m.get("grid", {})
+	if float(g.get("cell_px", 64.0)) < 8.0 or float(g.get("cell_px", 64.0)) > 2000.0:
+		errs.append("map/%s: velikost políčka v obrázku musí být 8–2000 px" % mid)
+	var bg = m.get("background")
+	if bg != null:
+		if not (bg is Dictionary) or not AssetStore.valid_id(str(bg.get("asset_id", ""))):
+			errs.append("map/%s: neplatný podklad" % mid)
+	var walls: Array = m.get("walls", [])
+	if walls.size() > MapData.MAX_WALLS:
+		errs.append("map/%s: příliš mnoho zdí (max %d)" % [mid, MapData.MAX_WALLS])
+	var ids := {}
+	for wd in walls:
+		if not (wd is Dictionary):
+			errs.append("map/%s: zeď není objekt" % mid)
+			break
+		var wid := str(wd.get("id", ""))
+		if wid == "" or ids.has(wid):
+			errs.append("map/%s: zeď bez id nebo duplicitní id %s" % [mid, wid])
+			break
+		ids[wid] = true
+		if not MapData.WALL_KINDS.has(str(wd.get("kind", "wall"))):
+			errs.append("map/%s: neznámý druh zdi %s" % [mid, wd.get("kind")])
+		if MapData.is_door(wd) and not MapData.DOOR_STATES.has(str(wd.get("state", "closed"))):
+			errs.append("map/%s: neplatný stav dveří %s" % [mid, wid])
+		for k in ["a", "b"]:
+			var p = wd.get(k)
+			if not (p is Array) or p.size() != 2 or float(p[0]) < -0.001 or float(p[1]) < -0.001 or float(p[0]) > w + 0.001 or float(p[1]) > h + 0.001:
+				errs.append("map/%s: zeď %s má bod mimo mapu" % [mid, wid])
 				break
-	for o in layers.get("objects", []):
-		var c: Array = o.get("cell", [])
-		if c.size() != 2 or int(c[0]) < 0 or int(c[1]) < 0 or int(c[0]) >= w or int(c[1]) >= h:
-			errs.append("map/%s: objekt %s mimo mapu" % [m.get("id"), o.get("id")])
+	var reg: Dictionary = m.get("regions", {})
+	for k in reg:
+		if not MapData.REGION_KINDS.has(str(k)):
+			errs.append("map/%s: neznámý terén %s" % [mid, k])
+			continue
+		for c in reg[k]:
+			if not (c is Array) or c.size() != 2 or int(c[0]) < 0 or int(c[1]) < 0 or int(c[0]) >= w or int(c[1]) >= h:
+				errs.append("map/%s: terén %s mimo mapu" % [mid, k])
+				break
 	var seen := {}
-	for o2 in layers.get("objects", []):
-		var oid := str(o2.get("id", ""))
+	for o in m.get("objects", []):
+		var c2: Array = o.get("cell", [])
+		if c2.size() != 2 or int(c2[0]) < 0 or int(c2[1]) < 0 or int(c2[0]) >= w or int(c2[1]) >= h:
+			errs.append("map/%s: objekt %s mimo mapu" % [mid, o.get("id")])
+		var oid := str(o.get("id", ""))
 		if oid == "" or seen.has(oid):
-			errs.append("map/%s: objekt bez id nebo duplicitní id %s" % [m.get("id"), oid])
+			errs.append("map/%s: objekt bez id nebo duplicitní id %s" % [mid, oid])
 		seen[oid] = true
-	for a in m.get("areas", []):
-		for c2 in a.get("cells", []):
-			if not (c2 is Array) or c2.size() != 2 or int(c2[0]) < 0 or int(c2[1]) < 0 or int(c2[0]) >= w or int(c2[1]) >= h:
-				errs.append("map/%s: oblast %s má pole mimo mapu" % [m.get("id"), a.get("id")])
+	for a2 in m.get("areas", []):
+		for c3 in a2.get("cells", []):
+			if not (c3 is Array) or c3.size() != 2 or int(c3[0]) < 0 or int(c3[1]) < 0 or int(c3[0]) >= w or int(c3[1]) >= h:
+				errs.append("map/%s: oblast %s má pole mimo mapu" % [mid, a2.get("id")])
 				break
+	var vis: Dictionary = m.get("vision", {})
+	if not ["dynamic", "manual"].has(str(vis.get("mode", "dynamic"))):
+		errs.append("map/%s: neznámý režim vidění" % mid)
 	return errs
 
 
@@ -153,7 +190,7 @@ static func validate_encounter(db: ContentDB, enc: Dictionary, grids: Dictionary
 		if db.monster(str(mon.get("monster_id", ""))).is_empty():
 			errs.append("encounter/%s: neznámé monstrum %s" % [enc.get("id"), mon.get("monster_id")])
 		if g != null and g.is_blocked(TacticalGrid.v2i(mon.get("cell", [0, 0]))):
-			errs.append("encounter/%s: %s stojí ve zdi" % [enc.get("id"), mon.get("name")])
+			errs.append("encounter/%s: %s stojí na nepřístupném poli" % [enc.get("id"), mon.get("name")])
 	return errs
 
 
@@ -173,9 +210,9 @@ static func check_encounter(en: Dictionary, m: Dictionary, db: ContentDB) -> Arr
 	if m.is_empty():
 		errs.append("Vyber mapu.")
 		return errs
-	var w := int(m.get("width", 0))
-	var h := int(m.get("height", 0))
-	var walls: Array = m.get("layers", {}).get("walls", [])
+	var w := MapData.cols(m)
+	var h := MapData.rows(m)
+	var tg := TacticalGrid.from_data(MapData.grid_data(m))
 	var used := {}
 	var ms: Array = en.get("monsters", [])
 	if ms.size() > 60:
@@ -198,8 +235,8 @@ static func check_encounter(en: Dictionary, m: Dictionary, db: ContentDB) -> Arr
 			if fc.x >= w or fc.y >= h:
 				errs.append("%s: nevejde se na mapu." % str(mon.get("name", "")))
 				break
-			if fc.y < walls.size() and fc.x < walls[fc.y].size() and bool(walls[fc.y][fc.x]):
-				errs.append("%s: stojí ve zdi." % str(mon.get("name", "")))
+			if tg.is_blocked(fc):
+				errs.append("%s: stojí na nepřístupném poli." % str(mon.get("name", "")))
 				break
 			if used.has(fc):
 				errs.append("%s: pole už je obsazené." % str(mon.get("name", "")))

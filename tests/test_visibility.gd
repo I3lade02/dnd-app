@@ -57,7 +57,7 @@ func test_hidden_trap_and_dm_notes_not_sent() -> void:
 	var s := _setup()
 	var v: Dictionary = s["core"].view_for(s["camp"], s["p1"])
 	var m: Dictionary = v["campaign"]["maps"]["map_cave1"]
-	for o in m["layers"]["objects"]:
+	for o in m["objects"]:
 		assert_ne(o["kind"], "trap", "skrytá past se neposílá")
 	assert_not_has(m, "areas", "oblasti s poznámkami DM se neposílají")
 	assert_false(JSON.stringify(v).contains("Jáma zakrytá"), "text pasti nikde")
@@ -72,11 +72,14 @@ func test_fog_cells_not_sent() -> void:
 	var s := _setup()
 	var v: Dictionary = s["core"].view_for(s["camp"], s["p1"])
 	var m: Dictionary = v["campaign"]["maps"]["map_cave1"]
-	assert_eq(m["layers"]["floor"][3][20], "unknown", "strážnice je v mlze")
-	assert_ne(m["layers"]["floor"][7][1], "unknown")
+	assert_false(m["vision"]["explored"].has([20, 3]), "strážnice je v mlze")
+	assert_true(m["vision"]["explored"].has([1, 7]))
 	var g: Dictionary = v["combat"]["grid"]
-	assert_eq(g["fog_mask"][3 * 24 + 20], 0)
-	assert_false(g["doors"].is_empty(), "dveře na okraji odkryté části jsou vidět")
+	assert_eq(CellMask.decode_bits(g["fog"]["explored"], 24, 16)[3 * 24 + 20], 0)
+	var doors: Array = g["walls"].filter(func(wd): return wd["kind"] == "door")
+	assert_false(doors.is_empty(), "dveře na okraji odkryté části jsou vidět")
+	for wd in g["walls"]:
+		assert_true(wd["a"][0] < 19.5, "zdi za mlhou (strážnice) se neposílají")
 
 
 func test_hidden_token_not_sent() -> void:
@@ -137,14 +140,21 @@ func test_event_vis_routing() -> void:
 
 
 func test_secret_door_is_wall() -> void:
-	var m := {"id": "m", "width": 3, "height": 1, "layers": {"floor": [["stone", "stone", "stone"]], "walls": [[false, false, false]],
-		"objects": [{"id": "d", "kind": "door", "cell": [1, 0], "state": "closed", "secret": true}]}}
+	var m := MapData.blank("m", "M", 3, 1)
+	m["walls"] = [{"id": "tajne_dvere", "a": [1.5, 0.0], "b": [1.5, 1.0], "kind": "secret_door", "state": "closed"}]
 	var f := Visibility.filter_map(m, {"enabled": false})
-	assert_true(f["layers"]["walls"][0][1])
-	assert_eq(f["layers"]["objects"].size(), 0)
-	var g := Visibility.filter_grid(TacticalGrid.data_from_map(m), {"enabled": false})
-	assert_eq(g["walls"][1], 1)
-	assert_true(g["doors"].is_empty())
+	assert_eq(f["walls"].size(), 1)
+	assert_eq(f["walls"][0]["kind"], "wall")
+	assert_false(JSON.stringify(f).contains("tajne_dvere"), "id tajných dveří hráč nedostane")
+	assert_false(JSON.stringify(f).contains("secret"))
+	var g := Visibility.filter_grid(MapData.grid_data(m), {"enabled": false})
+	assert_eq(g["walls"][0]["kind"], "wall")
+	assert_false(JSON.stringify(g).contains("state"), "ani stav")
+	m["walls"][0]["state"] = "open"
+	var g2 := Visibility.filter_grid(MapData.grid_data(m), {"enabled": false})
+	assert_eq(g2["walls"][0]["kind"], "door", "otevřené tajné dveře už hráč vidí")
+	m["regions"]["hazard"] = [[0, 0]]
+	assert_false(JSON.stringify(Visibility.filter_map(m, {"enabled": false})).contains("hazard"), "nebezpečí je poznámka DM")
 
 
 func test_spell_effects_respect_fog_and_hidden_tokens() -> void:

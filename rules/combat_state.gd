@@ -11,7 +11,7 @@ var _grid: TacticalGrid = null
 static func empty() -> Dictionary:
 	return {
 		"id": "", "active": false, "round": 0, "turn_index": -1, "turn_id": 0,
-		"order": [], "initiative": {}, "creatures": {}, "grid": {"w": 1, "h": 1, "walls": [0], "difficult": [0], "doors": {}},
+		"order": [], "initiative": {}, "creatures": {}, "grid": {"version": 2, "w": 1, "h": 1, "walls": [], "regions": {}},
 		"map_id": "", "encounter_id": "",
 		"settings": {"reaction_timeout": 30, "monster_rolls_public": false, "knockout_monsters": false},
 		"physical": {}, "oa_pref": {}, "next_eid": 1, "next_prompt": 1,
@@ -164,6 +164,28 @@ func can_see(viewer: Dictionary, target: Dictionary) -> bool:
 	if Conditions.has(target, "invisible") and not Creature.has_feature(viewer, "truesight"):
 		return false
 	return has_los_between(viewer, target)
+
+
+func wall_cover_between(attacker: Dictionary, target: Dictionary) -> int:
+	# Krytí jen od zdí (bez tvorů) – útok na blízko ani příležitostný útok přes zeď či okno nejde.
+	var cells := nearest_cells(attacker, target)
+	return grid().wall_cover(cells[0], cells[1])
+
+
+func someone_in_doorway(door_id: String) -> bool:
+	# Stojí někdo přímo v průchodu dveří (políčko, kterým úsečka dveří vede)?
+	var d := grid().door(door_id)
+	if d.is_empty():
+		return false
+	var a := MapData.pt(d.get("a", [0, 0]))
+	var b := MapData.pt(d.get("b", [0, 0]))
+	for c in creatures():
+		if Creature.is_dead(c):
+			continue
+		for cell in Creature.footprint(c):
+			if TacticalGrid.seg_dist(TacticalGrid.center(cell), a, b) < 0.45:
+				return true
+	return false
 
 
 func cover_between(attacker: Dictionary, target: Dictionary) -> int:

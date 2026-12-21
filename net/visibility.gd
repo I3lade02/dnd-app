@@ -41,52 +41,106 @@ static func vis_allows(vis: String, user_id: String, is_dm: bool) -> bool:
 
 
 # --- Mlha a mapa ----------------------------------------------------------------------
+# Pohled hráče (sight): {active, mode, visible: {Vector2i: true}, explored: {Vector2i: true}}.
+# visible = co družina vidí teď (tokeny monster jen tam), explored = co už někdy viděla (mapa, zdi, dveře).
+# Režim „manual“: obojí = buňky odkryté DM. Režim „dynamic“ počítá Vision z pozic postav (kap. 6).
 
 static func revealed_set(fog: Dictionary) -> Dictionary:
-	var out := {}
-	for c in fog.get("revealed", []):
-		out[Vector2i(int(c[0]), int(c[1]))] = true
-	return out
+	return CellMask.from_list(fog.get("revealed", []))
 
 
 static func fog_active(fog: Dictionary) -> bool:
+	if fog.has("active"):
+		return bool(fog["active"])
 	return bool(fog.get("enabled", false))
 
 
-static func filter_map(m: Dictionary, fog: Dictionary) -> Dictionary:
-	# Mapa pro hráče: neodkryté buňky prázdné, skryté dveře jako zeď, bez pastí, oblastí a poznámek.
-	var out := {"id": m.get("id", ""), "name": m.get("name", ""), "width": m.get("width", 0), "height": m.get("height", 0),
-		"cell_ft": m.get("cell_ft", 5)}
-	var w := int(m.get("width", 0))
-	var h := int(m.get("height", 0))
-	var layers: Dictionary = m.get("layers", {})
-	var fl: Array = layers.get("floor", [])
-	var wl: Array = layers.get("walls", [])
-	var active := fog_active(fog)
+static func sight_of(fog: Dictionary) -> Dictionary:
+	# Pohled z uloženého stavu mlhy (bez výpočtu výhledu): visible = odkryté, explored = odkryté + prozkoumané.
+	if fog.has("visible") and fog["visible"] is Dictionary:
+		return fog
 	var rev := revealed_set(fog)
-	var nfl: Array = []
-	var nwl: Array = []
-	for y in h:
-		var rf: Array = []
-		var rw: Array = []
-		for x in w:
-			var seen := not active or rev.has(Vector2i(x, y))
-			rf.append(str(fl[y][x]) if seen and y < fl.size() and x < fl[y].size() else "unknown")
-			rw.append(bool(wl[y][x]) if seen and y < wl.size() and x < wl[y].size() else false)
-		nfl.append(rf)
-		nwl.append(rw)
+	var ex := rev.duplicate()
+	ex.merge(CellMask.from_list(fog.get("explored", [])), true)
+	var vis := rev
+	if str(fog.get("mode", "manual")) == "dynamic":
+		vis = CellMask.from_list(fog.get("visible_now", []))
+		vis.merge(rev, true)
+	return {"active": fog_active(fog), "mode": str(fog.get("mode", "manual")), "visible": vis, "explored": ex}
+
+
+static func _wall_known(wd: Dictionary, explored: Dictionary) -> bool:
+	# Zeď hráč dostane, když sousedí s prozkoumaným políčkem (body po půl políčka a políčka kolem nich –
+	# i dveře vedoucí středem políčka jsou vidět z prozkoumané strany).
+	var a := MapData.pt(wd.get("a", [0, 0]))
+	var b := MapData.pt(wd.get("b", [0, 0]))
+	var n := maxi(1, int(ceil(a.distance_to(b) * 2.0)))
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		for o in [Vector2(-0.6, -0.01), Vector2(0.6, -0.01), Vector2(-0.6, 0.01), Vector2(0.6, 0.01),
+				Vector2(-0.01, -0.6), Vector2(0.01, -0.6), Vector2(-0.01, 0.6), Vector2(0.01, 0.6)]:
+			var q: Vector2 = p + o
+			if explored.has(Vector2i(floori(q.x), floori(q.y))):
+				return true
+	return false
+
+
+static func player_walls(walls: Array, sight: Dictionary) -> Array:
+	# Zdi pro hráče: tajné dveře (zavřené) jako obyčejná zeď bez id, ostatní zdi s neutrálním id, dveře se stavem;
+	# s mlhou jen zdi u prozkoumaných políček.
+	var out: Array = []
+	var active := fog_active(sight)
+	var ex: Dictionary = sight.get("explored", {})
+	var n := 0
+	for wd in walls:
+		if active and not _wall_known(wd, ex):
+			continue
+		n += 1
+		var kind := str(wd.get("kind", "wall"))
+		var st := str(wd.get("state", "closed"))
+		if kind == "secret_door":
+			if st == "open":
+				kind = "door"
+			else:
+				out.append({"id": "x%d" % n, "a": wd.get("a", [0, 0]), "b": wd.get("b", [0, 0]), "kind": "wall"})
+				continue
+		if kind == "door":
+			out.append({"id": str(wd.get("id", "")), "a": wd.get("a", [0, 0]), "b": wd.get("b", [0, 0]), "kind": "door", "state": st})
+		else:
+			out.append({"id": "x%d" % n, "a": wd.get("a", [0, 0]), "b": wd.get("b", [0, 0]), "kind": kind})
+	return out
+
+
+static func player_regions(regions: Dictionary, sight: Dictionary) -> Dictionary:
+	var out := MapData.empty_regions()
+	out.erase("hazard")
+	var active := fog_active(sight)
+	var ex: Dictionary = sight.get("explored", {})
+	for k in ["difficult", "water", "blocked"]:
+		for c in regions.get(k, []):
+			if not active or ex.has(Vector2i(int(c[0]), int(c[1]))):
+				out[k].append(c)
+	return out
+
+
+static func filter_map(m: Dictionary, fog: Dictionary) -> Dictionary:
+	# Mapa pro hráče: podklad a mřížka, zdi a terén jen u prozkoumaných políček, tajné dveře jako zeď,
+	# bez pastí (kromě odhalených), oblastí, spawnů a poznámek.
+	var nm := MapData.normalize(m) if not MapData.is_v2(m) else m
+	var sight := sight_of(fog)
+	var active := fog_active(sight)
+	var ex: Dictionary = sight.get("explored", {})
+	var out := {"id": nm.get("id", ""), "name": nm.get("name", ""), "version": MapData.VERSION, "cell_ft": nm.get("cell_ft", 5),
+		"background": nm.get("background"), "blank": (nm.get("blank", {}) as Dictionary).duplicate(true),
+		"grid": (nm.get("grid", {}) as Dictionary).duplicate(true)}
+	out["walls"] = player_walls(nm.get("walls", []), sight)
+	out["regions"] = player_regions(nm.get("regions", {}), sight)
 	var objs: Array = []
-	for o in layers.get("objects", []):
+	for o in nm.get("objects", []):
 		var c: Array = o.get("cell", [0, 0])
-		var seen2 := not active or rev.has(Vector2i(int(c[0]), int(c[1])))
-		if not seen2:
+		if active and not ex.has(Vector2i(int(c[0]), int(c[1]))):
 			continue
 		match str(o.get("kind", "")):
-			"door":
-				if bool(o.get("secret", false)) and str(o.get("state", "closed")) != "open":
-					nwl[int(c[1])][int(c[0])] = true
-					continue
-				objs.append({"id": o["id"], "kind": "door", "cell": c, "state": o.get("state", "closed"), "locked": bool(o.get("locked", false))})
 			"trap":
 				if not bool(o.get("hidden", true)):
 					objs.append({"id": o["id"], "kind": "trap", "cell": c})
@@ -95,42 +149,24 @@ static func filter_map(m: Dictionary, fog: Dictionary) -> Dictionary:
 					var oc: Dictionary = o.duplicate(true)
 					oc.erase("note")
 					objs.append(oc)
-	out["layers"] = {"floor": nfl, "walls": nwl, "objects": objs}
-	out["fog"] = {"enabled": active, "revealed": fog.get("revealed", []) if active else []}
+	out["objects"] = objs
+	out["vision"] = {"mode": str(sight.get("mode", "manual")), "enabled": active,
+		"explored": MapData.cells_to_array(ex) if active else [], "revealed": []}
 	return out
 
 
 static func filter_grid(grid: Dictionary, fog: Dictionary) -> Dictionary:
-	# Mřížka souboje pro hráče: buňky v mlze = zeď (neznámé), skryté zavřené dveře = zeď.
-	var g: Dictionary = grid.duplicate(true)
-	var w := int(g.get("w", 1))
-	var doors: Dictionary = {}
-	for did in g.get("doors", {}):
-		var d: Dictionary = g["doors"][did]
-		if bool(d.get("secret", false)) and not bool(d.get("open", false)):
-			var c: Array = d.get("cell", [0, 0])
-			g["walls"][int(c[1]) * w + int(c[0])] = 1
-		else:
-			var dc: Dictionary = d.duplicate()
-			dc.erase("secret")
-			doors[did] = dc
-	g["doors"] = doors
-	if fog_active(fog):
-		var rev := revealed_set(fog)
-		var mask: Array = []
-		var h := int(g.get("h", 1))
-		for y in h:
-			for x in w:
-				var seen := rev.has(Vector2i(x, y))
-				mask.append(1 if seen else 0)
-				if not seen:
-					g["walls"][y * w + x] = 1
-					g["difficult"][y * w + x] = 0
-		g["fog_mask"] = mask
-		for did in doors.keys():
-			var c2: Array = doors[did].get("cell", [0, 0])
-			if not rev.has(Vector2i(int(c2[0]), int(c2[1]))):
-				doors.erase(did)
+	# Mřížka souboje / průzkumu pro hráče: zdi a terén jako u mapy; mlha jako bitové masky (neprozkoumaná
+	# políčka jsou pro náhled cesty nepřístupná – TacticalGrid.from_data).
+	var g0 := MapMigration.normalize_grid(grid)
+	var sight := sight_of(fog)
+	var w := int(g0.get("w", 1))
+	var h := int(g0.get("h", 1))
+	var g := {"version": MapData.VERSION, "w": w, "h": h, "walls": player_walls(g0.get("walls", []), sight),
+		"regions": player_regions(g0.get("regions", {}), sight)}
+	if fog_active(sight):
+		g["fog"] = {"active": true, "mode": str(sight.get("mode", "manual")),
+			"explored": CellMask.encode(sight.get("explored", {}), w, h), "visible": CellMask.encode(sight.get("visible", {}), w, h)}
 	return g
 
 
@@ -141,11 +177,12 @@ static func creature_visible(c: Dictionary, fog: Dictionary) -> bool:
 		return false
 	if c.get("kind", "") == "pc":
 		return true
-	if not fog_active(fog):
+	var sight := sight_of(fog)
+	if not fog_active(sight):
 		return true
-	var rev := revealed_set(fog)
+	var vis: Dictionary = sight.get("visible", {})
 	for cell in Creature.footprint(c):
-		if rev.has(cell):
+		if vis.has(cell):
 			return true
 	return false
 
@@ -170,7 +207,8 @@ static func filter_creature(c: Dictionary, user_id: String) -> Dictionary:
 	return out
 
 
-static func filter_combat(cd: Dictionary, fog: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
+static func filter_combat(cd: Dictionary, fog0: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
+	var fog := sight_of(fog0)
 	var st := CombatState.new(cd)
 	if is_dm:
 		var full: Dictionary = cd.duplicate(true)
@@ -230,8 +268,7 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 	out["characters"] = chars
 	var maps := {}
 	for mid in s.get("maps", {}):
-		var fog: Dictionary = s.get("fog", {}).get(mid, s["maps"][mid].get("fog", {}))
-		maps[mid] = filter_map(s["maps"][mid], fog)
+		maps[mid] = filter_map(s["maps"][mid], player_sight(s, mid, user_id))
 	out["maps"] = maps
 	var wiki := {}
 	for wid in s.get("wiki", {}):
@@ -285,10 +322,24 @@ static func sessions_view(s: Dictionary, is_dm: bool) -> Dictionary:
 	return out
 
 
+static func player_sight(s: Dictionary, map_id: String, user_id: String, cd: Dictionary = {}) -> Dictionary:
+	# Co hráč na mapě vidí teď a co už je prozkoumané (s výpočtem výhledu v režimu „dynamic“).
+	return Vision.sight_for(s, map_id, user_id, cd)
+
+
 static func fog_of(s: Dictionary, map_id: String) -> Dictionary:
-	if s.get("fog", {}).has(map_id):
-		return s["fog"][map_id]
-	return s.get("maps", {}).get(map_id, {}).get("fog", {"enabled": false})
+	# Stav mlhy mapy: režim z mapy (vision.mode), odkryté a prozkoumané buňky z kampaně (nebo výchozí z mapy).
+	var m: Dictionary = s.get("maps", {}).get(map_id, {})
+	var v: Dictionary = m.get("vision", {})
+	if v.is_empty() and m.has("fog"):
+		v = {"mode": "manual", "enabled": bool(m["fog"].get("enabled", false)), "revealed": m["fog"].get("revealed", [])}
+	var out := {"mode": str(v.get("mode", "manual")), "enabled": bool(v.get("enabled", false)),
+		"revealed": v.get("revealed", []), "explored": v.get("explored", [])}
+	var f: Dictionary = s.get("fog", {}).get(map_id, {})
+	for k in ["enabled", "revealed", "explored"]:
+		if f.has(k):
+			out[k] = f[k]
+	return out
 
 
 # --- Události -------------------------------------------------------------------------
@@ -308,7 +359,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	var out: Dictionary = ev.duplicate(true)
 	var od: Dictionary = out["data"]
 	var creatures: Dictionary = cd.get("creatures", {})
-	var fog := fog_of(s, str(cd.get("map_id", "")))
+	var fog := player_sight(s, str(cd.get("map_id", "")), user_id, cd)
 	# Události týkající se neviditelného tvora hráč nedostane.
 	for key in ["creature_id", "attacker_id", "roller_id", "caster_id"]:
 		var cid := str(d.get(key, ""))
@@ -352,7 +403,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 			od["targets"] = d.get("targets", []).filter(func(id):
 				return creatures.has(id) and creature_visible(creatures[id], fog))
 			if fog_active(fog):
-				var seen := revealed_set(fog)
+				var seen: Dictionary = sight_of(fog).get("visible", {})
 				od["area"] = d.get("area", []).filter(func(cell): return seen.has(Vector2i(cell[0], cell[1])))
 				var point = d.get("point")
 				if point is Array and point.size() == 2 and not seen.has(Vector2i(point[0], point[1])):

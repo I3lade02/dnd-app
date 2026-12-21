@@ -1,5 +1,5 @@
 # exploration.gd – režim průzkumu (kap. 7.2): mapa s tokeny postav a NPC mimo souboj, volný pohyb bez tahů
-# (cesta jen přes odkryté, průchozí buňky a otevřené dveře), DM může pohyb hráčů zamknout. Handouty (text všem
+# (cesta jen přes odkryté/prozkoumané políčka, zdi a zavřené dveře ji nepustí), DM může pohyb hráčů zamknout. Handouty (text všem
 # nebo jednomu hráči) a „text k přečtení“ z oblasti mapy. Čisté funkce nad stavem kampaně; události vyrábí router.
 class_name Exploration
 extends RefCounted
@@ -136,7 +136,7 @@ static func explore_grid(s: Dictionary) -> TacticalGrid:
 
 
 static func find_path(s: Dictionary, token_id: String, to: Vector2i, as_player: bool) -> Dictionary:
-	# BFS (8 směrů, diagonála nesmí řezat roh zdi) přes průchozí buňky; hráč jen přes odkryté buňky.
+	# BFS (8 směrů, krok nesmí projít zdí ani zavřenými dveřmi); hráč jen přes odkryté buňky.
 	# Vrátí {ok, path: [[x, y]…], reason}.
 	var ex: Dictionary = s.get("explore", {})
 	var tok: Dictionary = ex.get("tokens", {}).get(token_id, {})
@@ -145,12 +145,9 @@ static func find_path(s: Dictionary, token_id: String, to: Vector2i, as_player: 
 	var grid := explore_grid(s)
 	if not grid.in_bounds(to):
 		return {"ok": false, "reason": "Mimo mapu."}
-	var fog: Dictionary = s.get("fog", {}).get(str(ex.get("map_id", "")), s.get("maps", {}).get(str(ex.get("map_id", "")), {}).get("fog", {}))
-	var fog_on := as_player and bool(fog.get("enabled", false))
-	var rev := {}
-	if fog_on:
-		for c in fog.get("revealed", []):
-			rev[Vector2i(int(c[0]), int(c[1]))] = true
+	var sight := Visibility.sight_of(Visibility.fog_of(s, str(ex.get("map_id", ""))))
+	var fog_on := as_player and Visibility.fog_active(sight)
+	var rev: Dictionary = sight.get("explored", {}) if fog_on else {}
 	var occupied := {}
 	for tid in ex.get("tokens", {}):
 		if tid != token_id:
@@ -162,14 +159,12 @@ static func find_path(s: Dictionary, token_id: String, to: Vector2i, as_player: 
 
 
 static func bfs(grid: TacticalGrid, from: Vector2i, to: Vector2i, occupied: Dictionary, rev: Dictionary, fog_on: bool) -> Dictionary:
-	# Nejkratší cesta po polích (8 směrů, diagonála neřeže roh zdi) přes průchozí buňky bez zavřených dveří;
+	# Nejkratší cesta po polích (8 směrů; krok nesmí projít zdí, zavřenými dveřmi ani se dotknout rohu zdi);
 	# s mlhou jen přes odkryté buňky. Sdílí server (validace) i klient (náhled cesty).
 	var passable := func(c: Vector2i) -> bool:
-		if not grid.in_bounds(c) or grid.is_wall(c):
+		if not grid.in_bounds(c) or grid.is_blocked(c):
 			return false
-		if fog_on and not rev.has(c):
-			return false
-		return not grid.is_closed_door(c)
+		return not (fog_on and not rev.has(c))
 	if not passable.call(to):
 		return {"ok": false, "reason": "Tam se nedá jít."}
 	if occupied.has(to):
@@ -188,7 +183,7 @@ static func bfs(grid: TacticalGrid, from: Vector2i, to: Vector2i, occupied: Dict
 			var nx: Vector2i = cur + d
 			if prev.has(nx) or not passable.call(nx):
 				continue
-			if d.x != 0 and d.y != 0 and not grid.can_step(cur, nx, 1):
+			if not grid.can_step(cur, nx, 1):
 				continue
 			prev[nx] = cur
 			if nx == to:
@@ -223,19 +218,17 @@ static func can_move(s: Dictionary, token_id: String, user_id: String, is_dm: bo
 
 
 static func door_adjacent(s: Dictionary, door_id: String, user_id: String) -> bool:
-	# Hráč může otevřít/zavřít dveře, u kterých stojí některá jeho postava (vzdálenost 1 pole).
+	# Hráč může otevřít/zavřít dveře, u kterých stojí některá jeho postava (do 1 políčka od úsečky dveří).
 	var grid := explore_grid(s)
-	if not grid.doors.has(door_id):
+	if grid.door(door_id).is_empty():
 		return false
-	var dc: Array = grid.doors[door_id].get("cell", [0, 0])
-	var dv := Vector2i(int(dc[0]), int(dc[1]))
 	for tid in s["explore"].get("tokens", {}):
 		var tok: Dictionary = s["explore"]["tokens"][tid]
 		var ch: Dictionary = s.get("characters", {}).get(str(tok.get("char_id", "")), {})
 		if ch.is_empty() or str(ch.get("owner_user_id", "")) != user_id:
 			continue
 		var p: Array = tok.get("pos", [0, 0])
-		if maxi(absi(int(p[0]) - dv.x), absi(int(p[1]) - dv.y)) <= 1:
+		if grid.door_near([Vector2i(int(p[0]), int(p[1]))], door_id):
 			return true
 	return false
 
@@ -251,8 +244,9 @@ static func view(s: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
 	var m: Dictionary = s.get("maps", {}).get(mid, {})
 	var grid := TacticalGrid.data_from_map(m)
 	var fog := Visibility.fog_of(s, mid)
-	var rev := Visibility.revealed_set(fog)
-	var fog_on := Visibility.fog_active(fog)
+	var sight := Visibility.sight_of(fog)
+	var rev: Dictionary = sight.get("visible", {})
+	var fog_on := Visibility.fog_active(sight)
 	var toks := {}
 	for tid in ex.get("tokens", {}):
 		var t: Dictionary = ex["tokens"][tid]
@@ -264,7 +258,7 @@ static func view(s: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
 			if fog_on and not own and not rev.has(Vector2i(int(p[0]), int(p[1]))):
 				continue
 		toks[tid] = t.duplicate(true)
-	return {"map_id": mid, "tokens": toks, "grid": grid if is_dm else Visibility.filter_grid(grid, fog)}
+	return {"map_id": mid, "tokens": toks, "grid": grid if is_dm else Visibility.filter_grid(grid, sight)}
 
 
 static func filter_event(ev: Dictionary, user_id: String, s: Dictionary) -> Dictionary:
@@ -286,9 +280,9 @@ static func filter_event(ev: Dictionary, user_id: String, s: Dictionary) -> Dict
 				return ev
 			if bool(tok.get("hidden", false)):
 				return {}
-			var fog := Visibility.fog_of(s, str(s.get("explore", {}).get("map_id", "")))
+			var fog := Visibility.sight_of(Visibility.fog_of(s, str(s.get("explore", {}).get("map_id", ""))))
 			if Visibility.fog_active(fog):
-				var rev := Visibility.revealed_set(fog)
+				var rev: Dictionary = fog.get("visible", {})
 				var to: Array = d.get("to", [0, 0])
 				if not rev.has(Vector2i(int(to[0]), int(to[1]))):
 					return {}

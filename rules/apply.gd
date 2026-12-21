@@ -15,7 +15,7 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			nd["id"] = d.get("combat_id", "combat")
 			nd["active"] = true
 			nd["creatures"] = d.get("creatures", {}).duplicate(true)
-			nd["grid"] = d.get("grid", nd["grid"]).duplicate(true)
+			nd["grid"] = MapMigration.normalize_grid(d.get("grid", nd["grid"])).duplicate(true)
 			nd["map_id"] = d.get("map_id", "")
 			nd["encounter_id"] = d.get("encounter_id", "")
 			var st: Dictionary = nd["settings"]
@@ -151,11 +151,13 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 		EventTypes.HIDDEN_CHANGED:
 			c["hidden"] = bool(d.get("hidden", false))
 		EventTypes.DOOR_CHANGED:
-			var doors: Dictionary = state.data["grid"].get("doors", {})
-			if doors.has(d.get("door_id", "")):
-				doors[d["door_id"]]["open"] = bool(d.get("open", false))
-				if d.has("locked"):
-					doors[d["door_id"]]["locked"] = bool(d["locked"])
+			# {door_id, state} (staré události: {door_id, open, locked}).
+			state.data["grid"] = MapMigration.normalize_grid(state.data.get("grid", {}))
+			var wd := MapData.find_wall(state.data["grid"].get("walls", []), str(d.get("door_id", d.get("wall_id", ""))))
+			if not wd.is_empty():
+				wd["state"] = door_state_of(d, wd)
+				if d.has("kind") and MapData.DOOR_KINDS.has(str(d["kind"])):
+					wd["kind"] = str(d["kind"])
 			state.invalidate_grid()
 		EventTypes.SETTING_CHANGED:
 			state.data["settings"][d.get("key", "")] = d.get("value")
@@ -225,3 +227,13 @@ static func _apply_override(state: CombatState, c: Dictionary, d: Dictionary) ->
 			c[d.get("field", "")] = after
 		_:
 			pass
+
+
+static func door_state_of(d: Dictionary, wd: Dictionary) -> String:
+	# Nový stav dveří z události: {state} nebo staré {open, locked}.
+	if d.has("state") and MapData.DOOR_STATES.has(str(d["state"])):
+		return str(d["state"])
+	if bool(d.get("open", false)):
+		return "open"
+	var locked := bool(d["locked"]) if d.has("locked") else str(wd.get("state", "closed")) == "locked"
+	return "locked" if locked else "closed"
