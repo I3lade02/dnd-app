@@ -52,6 +52,14 @@ static func from_data(d: Dictionary) -> TacticalGrid:
 				var v := Vector2i(int(c[0]), int(c[1]))
 				if g.in_bounds(v):
 					g.regions[g.idx(v)] |= REGION_BITS[kind]
+	var fog = d.get("fog")
+	if fog is Dictionary and bool(fog.get("active", false)) and fog.has("explored"):
+		# Mřížka hráče: neprozkoumaná políčka jsou pro náhled cesty nepřístupná (server vidí celou mapu sám).
+		var ex := CellMask.decode_bits(str(fog.get("explored", "")), g.w, g.h)
+		var vi := CellMask.decode_bits(str(fog.get("visible", "")), g.w, g.h)
+		for i in g.w * g.h:
+			if ex[i] == 0 and vi[i] == 0:
+				g.regions[i] |= R_BLOCKED
 	g.walls = (dd.get("walls", []) as Array).duplicate(true)
 	g._build()
 	return g

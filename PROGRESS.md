@@ -122,7 +122,12 @@ Poslední aktualizace: 2026-12-18
   aktivní nebo viděné mapy), klientská cache `user://assets` s kontrolou sha256 (`client/asset_cache.gd`),
   lokální hra čte přímo z úložiště serveru. Test `test_assets` (5 testů včetně loopback DM → hráč).
   Úklid nepoužívaných assetů (GC) zatím není: smazaná mapa nechá obrázek na disku serveru.
-- **Zbývá:** MAP-3 kreslení a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
+- **MAP-3 hotovo.** Klient kreslí mapy v2: obrázek zarovnaný k mřížce (jen pod mřížkou), prázdná mapa barvou,
+  terén, mřížka s přepínačem, zdi pro DM barevně (přepínač „Zdi“), na prázdné mapě pro všechny, ikony dveří
+  s kliknutím (DM nabídka, hráč přepne), mlha jako textura s měkkými okraji (hráč i DM, „Pohled hráčů“).
+  Průzkum, souboj, akční panel, náhled encounteru i přehled map čtou formát v2. Dlaždice a jejich nástroje
+  jsou pryč. Snímky: `tools/ui_maps.gd` → `build/preview/maps-v2/`.
+- **Zbývá:** MAP-4 editor a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
   demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
 
 ## Jak ověřeno
@@ -145,8 +150,8 @@ Poslední aktualizace: 2026-12-18
   JSON režim, homebrew monstrum v encounteru a v souboji, postup na úroveň 3 s homebrew podtřídou, počitadla.
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
-- `tools/ui_tiles.gd` – snímek ukázkové mapy se všemi povrchy, zdmi a dveřmi (kontrola textur, i s `--zoom=1.9`).
-  `tools/make_tiles.gd` připraví textury ze surových obrázků (postup v `client/theme/tiles/PROMPTS.md`).
+- `tools/ui_maps.gd` – snímky map v2 (průzkum a souboj na prázdné mapě i na mapě s obrázkem, pohled DM se zdmi
+  i bez nich, pohled hráče s mlhou, editor, import) do `build/preview/maps-v2/`.
 - `tools/ui_tour.gd` – prohlídka nového UI: `--resolution 1600x900` (desktop) i `--resolution 430x900` (telefon);
   všechny obrazovky bez chyb skriptů. Webový export s novým UI v headless Chrome jako DM (sekce Postavy) bez chyb.
 - `tools/web_check.py` – webový export M12 v headless Chrome. Hráč se přihlásil k místnímu serveru

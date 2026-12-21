@@ -1,11 +1,14 @@
-# grid_view.gd – mapa souboje kreslená kódem: dlaždice, zdi, dveře, pasti (jen DM), mlha, overlaye (dosah pohybu,
-# cesta s cenou, cíle, oblasti kouzel), tokeny (kruh, iniciály, kroužek HP, stavy) a efekty (čísla zranění,
-# bliknutí, otřes). Kamera: posun pravým tlačítkem / WASD / šipky, zoom kolečkem.
+# grid_view.gd – mapa (souboj, průzkum, stůl, náhledy editorů): obrázek mapy zarovnaný k mřížce (nebo prázdná
+# mapa barvou), terén, mřížka, zdi (DM barevně podle druhu, na prázdné mapě všem), ikony dveří, pasti (jen DM),
+# mlha jako textura s měkkými okraji, overlaye (dosah pohybu, cesta s cenou, cíle, oblasti kouzel), tokeny
+# a efekty. Kamera: posun pravým/prostředním tlačítkem, mezerníkem + tažením, WASD / šipky, gesty; zoom kolečkem
+# nebo gestem na touchpadu.
 class_name GridView
 extends Control
 
 signal cell_clicked(cell: Vector2i, button: int)
 signal cell_hovered(cell: Vector2i)
+signal door_clicked(door_id: String, button: int)
 
 const CELL := UISkin.CELL
 
@@ -52,15 +55,25 @@ var _drag_from := Vector2.ZERO
 var _time := 0.0
 var _centered_map := ""
 var user_moved := false          # hráč posunul nebo přiblížil mapu – automaticky už necentrovat
-var _grime: ImageTexture = null       # nepravidelné ztmavení přes mapu (rozbíjí opakování textur)
-var _grime_key := ""
+var show_grid := true                 # mřížka (hráč si ji může lokálně vypnout)
+var show_walls := false               # DM: zdi barevně podle druhu
+var player_view := false              # DM: „Pohled hráčů“ – mlha přesně jako u hráčů
+var doors_clickable := false          # průzkum / souboj: klik na ikonu dveří = door_clicked
+var clip_to_map := true               # obrázek jen pod mřížkou (editor při zarovnání ukáže celý)
+var _sight_key := ""
+var _sight_val: Dictionary = {}
+var _fog_tex: ImageTexture = null
+var _fog_key := ""
 
 
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_CLICK
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # textury povrchů se při oddálení nemihotají
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # obrázek mapy se při oddálení nemihotá
+	var ac := AssetCache.get_shared()
+	ac.asset_ready.connect(func(_id): queue_redraw())
+	ac.asset_progress.connect(func(_id, _g, _t): queue_redraw())
 	resized.connect(func():
 		if _centered_map == "" and not view().is_empty():
 			sync_from_state()
@@ -273,8 +286,18 @@ func _gui_input(ev: InputEvent) -> void:
 				if _dragging and mb.position.distance_to(_drag_from) < 4 and mb.button_index == MOUSE_BUTTON_RIGHT:
 					cell_clicked.emit(screen_to_cell(mb.position), MOUSE_BUTTON_RIGHT)
 				_dragging = false
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and Input.is_key_pressed(KEY_SPACE):
+			_dragging = true
+			_drag_from = mb.position
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and _dragging:
+			_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			grab_focus()
+			if doors_clickable:
+				var did := door_at(mb.position)
+				if did != "":
+					door_clicked.emit(did, MOUSE_BUTTON_LEFT)
+					return
 			cell_clicked.emit(screen_to_cell(mb.position), MOUSE_BUTTON_LEFT)
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
@@ -418,10 +441,6 @@ func _draw() -> void:
 	if w == 0:
 		return
 	var m := map_data()
-	var floor_l: Array = m.get("layers", {}).get("floor", [])
-	var walls: Array = g.get("walls", [])
-	var diff: Array = g.get("difficult", [])
-	var fog_mask: Array = g.get("fog_mask", [])
 	var cz := CELL * zoom
 	var font := ThemeDB.fallback_font
 	# Viditelný výřez
@@ -431,94 +450,29 @@ func _draw() -> void:
 	var x1 := clampi(c1.x + 2, 0, w)
 	var y0 := clampi(c0.y - 1, 0, h)
 	var y1 := clampi(c1.y + 2, 0, h)
-	var textured := false
-	for y in range(y0, y1):
-		for x in range(x0, x1):
-			var i := y * w + x
-			var r := Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz))
-			var unknown := fog_mask.size() > i and int(fog_mask[i]) == 0
-			if unknown:
-				draw_rect(r, UISkin.FLOOR["unknown"])
-				continue
-			var tile := _tile_at(floor_l, x, y)
-			if walls.size() > i and int(walls[i]) == 1 and tile != "unknown":
-				var wt := UISkin.wall_texture(tile)
-				if wt != null:
-					_draw_tiled(wt, r, x, y, UISkin.tile_tint("rock" if tile == "rock" else "wall"))
-					textured = true
-				else:
-					draw_rect(r, UISkin.WALL)
-					draw_rect(r.grow(-cz * 0.08), UISkin.WALL_EDGE.darkened(0.25), false, maxf(1.0, cz * 0.03))
-				continue
-			var tex := UISkin.tile_texture(tile)
-			if tex != null:
-				_draw_tiled(tex, r, x, y, UISkin.tile_tint(tile))
-				textured = true
-			else:
-				var col := UISkin.floor_color(tile)
-				if (x + y) % 2 == 0:
-					col = col.lightened(0.04)
-				draw_rect(r, col)
-			if tile == "water":
-				# Jemné vlnky přes texturu – voda „žije“.
-				for k in 2:
-					var yy := r.position.y + r.size.y * (0.35 + k * 0.3) + sin(_time * 2.0 + x + k) * 2.0
-					draw_line(Vector2(r.position.x + cz * 0.15, yy), Vector2(r.position.x + cz * 0.85, yy),
-						Color(0.7, 0.88, 1.0, 0.16 if tex != null else 0.35), maxf(1.0, cz * 0.03))
-			elif tex == null and (tile == "rubble" or (diff.size() > i and int(diff[i]) == 1)):
-				# Šrafování obtížného terénu jen bez textury – s texturou je obtížnost vidět na povrchu.
-				var step := cz / 4.0
-				for k in 4:
-					var a := r.position + Vector2(k * step, 0)
-					draw_line(a, a + Vector2(step, step * 1.0), Color(0.2, 0.13, 0.07, 0.55), maxf(1.0, cz * 0.03))
-				draw_circle(r.position + Vector2(cz * 0.3, cz * 0.65), cz * 0.07, Color(0.3, 0.24, 0.18))
-				draw_circle(r.position + Vector2(cz * 0.7, cz * 0.4), cz * 0.05, Color(0.3, 0.24, 0.18))
-	if textured:
-		_draw_grime(w, h, cz, str(view().get("map_id", m.get("id", ""))))
-		_draw_wall_edges(walls, fog_mask, w, h, x0, x1, y0, y1, cz)
-	# Mřížka
-	var gl := UISkin.GRID_LINE_TEX if textured else UISkin.GRID_LINE
-	for x in range(x0, x1 + 1):
-		draw_line(world_to_screen(Vector2(x * CELL, y0 * CELL)), world_to_screen(Vector2(x * CELL, y1 * CELL)), gl, 1.0)
-	for y in range(y0, y1 + 1):
-		draw_line(world_to_screen(Vector2(x0 * CELL, y * CELL)), world_to_screen(Vector2(x1 * CELL, y * CELL)), gl, 1.0)
-	# Dveře
-	for did in g.get("doors", {}):
-		var d: Dictionary = g["doors"][did]
-		var dc: Array = d.get("cell", [0, 0])
-		var r2 := Rect2(world_to_screen(Vector2(dc[0], dc[1]) * CELL), Vector2(cz, cz))
-		var opened := bool(d.get("open", false))
-		var wood := UISkin.tile_texture("wood")
-		if wood == null:
-			if opened:
-				draw_rect(r2.grow(-cz * 0.1), UISkin.DOOR, false, maxf(2.0, cz * 0.06))
-			else:
-				draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR)
-				draw_rect(r2.grow(-cz * 0.12), UISkin.DOOR.darkened(0.4), false, 2.0)
-				if bool(d.get("locked", false)):
-					draw_circle(r2.get_center(), cz * 0.1, Color(0.85, 0.75, 0.3))
-		else:
-			# Zdi vlevo/vpravo = dveře leží vodorovně přes průchod, jinak svisle.
-			var dx := int(dc[0])
-			var dy := int(dc[1])
-			var across := _wall_at(walls, fog_mask, w, h, dx - 1, dy) == 1 or _wall_at(walls, fog_mask, w, h, dx + 1, dy) == 1
-			_draw_door(r2, cz, wood, across, opened, bool(d.get("locked", false)))
-		if bool(d.get("secret", false)) and _dm():
-			_dashed_rect(r2.grow(-cz * 0.05), Color(0.9, 0.9, 0.5, 0.9))
+	var blank := not (m.get("background") is Dictionary)
+	_draw_ground(m, w, h, cz)
+	_draw_regions(g, blank, x0, x1, y0, y1, cz)
+	_draw_grid_lines(m, w, h, x0, x1, y0, y1, cz)
+	if blank:
+		_draw_walls_blank(g, cz)
+	elif _dm() and show_walls:
+		_draw_walls_dm(g, cz)
 	# Dekorace (neblokují pohyb)
-	for o in m.get("layers", {}).get("objects", []):
+	var sight := _sight()
+	for o in m.get("objects", []):
 		if str(o.get("kind", "")) == "decor":
 			var oc: Array = o.get("cell", [0, 0])
 			var ox := int(oc[0])
 			var oy := int(oc[1])
 			if ox < x0 or ox >= x1 or oy < y0 or oy >= y1:
 				continue
-			if fog_mask.size() > oy * w + ox and int(fog_mask[oy * w + ox]) == 0:
+			if _fog_hides(sight, ox, oy, w):
 				continue
 			_draw_decor(str(o.get("deco", "")), Rect2(world_to_screen(Vector2(ox, oy) * CELL), Vector2(cz, cz)), bool(o.get("hidden", false)))
 	# Pasti a skryté objekty (jen DM – hráči je nedostanou)
 	if _dm():
-		for o in m.get("layers", {}).get("objects", []):
+		for o in m.get("objects", []):
 			if str(o.get("kind", "")) == "trap":
 				var tc: Array = o.get("cell", [0, 0])
 				var r3 := Rect2(world_to_screen(Vector2(tc[0], tc[1]) * CELL), Vector2(cz, cz)).grow(-cz * 0.25)
@@ -552,23 +506,15 @@ func _draw() -> void:
 	# Hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:
 		draw_rect(Rect2(world_to_screen(Vector2(hover) * CELL), Vector2(cz, cz)), Color(1, 1, 1, 0.5), false, 1.5)
+	# Mlha (pod tokeny, ať jsou vlastní postavy vždy čitelné) a ikony dveří nad ní
+	_draw_fog(sight, w, h)
+	_draw_door_icons(g, blank, cz)
 	# Tokeny (mrtví pod živými)
 	var crs: Dictionary = view().get("creatures", {})
 	var ids: Array = crs.keys()
 	ids.sort_custom(func(a, b): return int(Creature.is_dead(crs[a])) > int(Creature.is_dead(crs[b])))
 	for cid in ids:
 		_draw_token(crs[cid], font, cz)
-	# Mlha pro DM (poloprůhledně) – hráči mají neznámé buňky už černé.
-	if _dm() and show_dm_fog:
-		var fog: Dictionary = cs.campaign.get("fog", {}).get(str(view().get("map_id", "")), m.get("fog", {}))
-		if bool(fog.get("enabled", false)):
-			var rev := {}
-			for c2 in fog.get("revealed", []):
-				rev[Vector2i(int(c2[0]), int(c2[1]))] = true
-			for y in range(y0, y1):
-				for x in range(x0, x1):
-					if not rev.has(Vector2i(x, y)):
-						draw_rect(Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz)), Color(0, 0, 0, 0.45))
 	_draw_fx(cz)
 	# Plovoucí texty: vyskočí (zvětšení a doskočení), stoupají se zpomalením, mírně se stáčí do strany, pak zmizí.
 	for f in floaters:
@@ -586,102 +532,283 @@ func _draw() -> void:
 		_text(Vector2(12, size.y - 16), dm_mode_text, 16, UISkin.ACCENT, true)
 
 
-func _tile_at(floor_l: Array, x: int, y: int) -> String:
-	if y < floor_l.size() and x < floor_l[y].size():
-		return str(floor_l[y][x])
-	return "stone"
+# --- Podklad, terén, mřížka ------------------------------------------------------------
+
+func map_rect_screen(w: int, h: int) -> Rect2:
+	return Rect2(world_to_screen(Vector2.ZERO), Vector2(w, h) * CELL * zoom)
 
 
-func _draw_tiled(tex: Texture2D, r: Rect2, x: int, y: int, tint: Color) -> void:
-	# Políčko kreslí výseč textury podle své polohy – sousední políčka na sebe plynule navazují.
-	var span := UISkin.TILE_SPAN
-	var px := tex.get_width() / float(span)
-	draw_texture_rect_region(tex, r, Rect2((x % span) * px, (y % span) * px, px, px), tint)
+func _draw_ground(m: Dictionary, w: int, h: int, _cz: float) -> void:
+	# Obrázek mapy (asset) zarovnaný k mřížce: měřítko CELL / cell_px, posun −offset_px. Bez obrázku plná barva.
+	var mr := map_rect_screen(w, h)
+	var blank_col := Color.html(str(m.get("blank", {}).get("color", MapData.BLANK_COLOR)))
+	var bg = m.get("background")
+	if not (bg is Dictionary):
+		draw_rect(mr, blank_col)
+		return
+	var tex := AssetCache.get_shared().texture(str(bg.get("asset_id", "")))
+	if tex == null:
+		draw_rect(mr, blank_col.darkened(0.3))
+		var pr := AssetCache.get_shared().progress_of(str(bg.get("asset_id", "")))
+		_text(mr.get_center(), "Načítám obrázek mapy… %d %%" % int(pr * 100.0), 18, UISkin.TEXT_DIM, true, true)
+		return
+	var gr: Dictionary = m.get("grid", {})
+	var cpx := maxf(1.0, float(gr.get("cell_px", 64.0)))
+	var off := Vector2(float(gr.get("offset_px", [0, 0])[0]), float(gr.get("offset_px", [0, 0])[1]))
+	var sc := float(CELL) / cpx
+	var tsz := Vector2(tex.get_width(), tex.get_height())
+	draw_rect(mr, blank_col.darkened(0.4))
+	if not clip_to_map:
+		# Editor (zarovnání mřížky): celý obrázek.
+		draw_texture_rect(tex, Rect2(world_to_screen(-off * sc), tsz * sc * zoom), false)
+		return
+	# Jinde jen část obrázku pod mřížkou – okraj mimo mapu by hráčům mohl něco prozradit.
+	var src := Rect2(off, Vector2(w, h) * cpx).intersection(Rect2(Vector2.ZERO, tsz))
+	if src.size.x <= 0.0 or src.size.y <= 0.0:
+		return
+	var dst := Rect2(world_to_screen((src.position - off) * sc), src.size * sc * zoom)
+	draw_texture_rect_region(tex, dst, src)
 
 
-func _draw_door(r: Rect2, cz: float, wood: Texture2D, across: bool, opened: bool, locked: bool) -> void:
-	# Dřevěné křídlo osazené ve zdi (s kováním); otevřené je vyklopené o 90° podél pantu.
-	var thick := cz * 0.24
-	var length := cz * 1.02
-	var c := r.get_center()
-	var rot := 0.0 if across else PI / 2.0
-	if opened:
-		# Pant v levém/horním rohu průchodu, křídlo kolmo do místnosti.
-		c = r.position + (Vector2(thick * 0.5, cz * 0.5) if across else Vector2(cz * 0.5, thick * 0.5))
-		rot += PI / 2.0
-		length = cz * 0.92
-	draw_set_transform(c, rot, Vector2.ONE)
-	var slab := Rect2(Vector2(-length / 2.0, -thick / 2.0), Vector2(length, thick))
-	draw_rect(Rect2(slab.position + Vector2(2, 3), slab.size), Color(0, 0, 0, 0.45))
-	var tw := float(wood.get_width())
-	draw_texture_rect_region(wood, slab, Rect2(0, 0, tw * 0.5, tw * 0.5 * thick / length), Color(0.95, 0.85, 0.75))
-	draw_rect(slab, Color(0.16, 0.09, 0.04), false, maxf(1.5, cz * 0.03))
-	var band := Color(0.12, 0.12, 0.13, 0.9)
-	for f in [0.22, 0.78]:
-		var bx: float = slab.position.x + length * float(f)
-		draw_line(Vector2(bx, slab.position.y), Vector2(bx, slab.end.y), band, maxf(2.0, cz * 0.05))
-	if locked and not opened:
-		draw_circle(Vector2.ZERO, cz * 0.085, Color(0.2, 0.17, 0.1))
-		draw_circle(Vector2.ZERO, cz * 0.065, Color(0.86, 0.72, 0.3))
-		draw_rect(Rect2(Vector2(-cz * 0.012, -cz * 0.01), Vector2(cz * 0.024, cz * 0.045)), Color(0.15, 0.12, 0.08))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _draw_regions(g: Dictionary, blank: bool, x0: int, x1: int, y0: int, y1: int, cz: float) -> void:
+	# Prázdná mapa: terén kreslí kód (nepřístupné tmavě, obtížný šrafy, voda modře). Na obrázku jen DM se „Zdmi“.
+	var reg: Dictionary = g.get("regions", {})
+	if not blank and not (_dm() and show_walls):
+		return
+	var lw := maxf(1.0, cz * 0.03)
+	for c in reg.get("blocked", []):
+		var x := int(c[0])
+		var y := int(c[1])
+		if x < x0 or x >= x1 or y < y0 or y >= y1:
+			continue
+		draw_rect(Rect2(world_to_screen(Vector2(x, y) * CELL), Vector2(cz, cz)), Color(0.09, 0.08, 0.07, 0.92 if blank else 0.45))
+	for c in reg.get("water", []):
+		var r2 := Rect2(world_to_screen(Vector2(int(c[0]), int(c[1])) * CELL), Vector2(cz, cz))
+		draw_rect(r2, Color(0.25, 0.45, 0.7, 0.45 if blank else 0.3))
+		for k in 2:
+			var yy := r2.position.y + r2.size.y * (0.35 + k * 0.3) + sin(_time * 2.0 + float(c[0]) + k) * 2.0
+			draw_line(Vector2(r2.position.x + cz * 0.15, yy), Vector2(r2.position.x + cz * 0.85, yy), Color(0.75, 0.9, 1.0, 0.35), lw)
+	for c in reg.get("difficult", []):
+		var r3 := Rect2(world_to_screen(Vector2(int(c[0]), int(c[1])) * CELL), Vector2(cz, cz))
+		var step := cz / 4.0
+		for k in 4:
+			var a := r3.position + Vector2(k * step, 0)
+			draw_line(a, a + Vector2(step, step), Color(0.85, 0.65, 0.35, 0.5), lw)
+	if _dm():
+		for c in reg.get("hazard", []):
+			var r4 := Rect2(world_to_screen(Vector2(int(c[0]), int(c[1])) * CELL), Vector2(cz, cz))
+			draw_rect(r4.grow(-cz * 0.08), Color(1.0, 0.3, 0.2, 0.55), false, maxf(1.5, cz * 0.04))
+			_text(r4.get_center() + Vector2(0, cz * 0.12), "!", int(clampf(cz * 0.4, 10, 28)), Color(1.0, 0.45, 0.3), true, true)
 
 
-func _wall_at(walls: Array, fog_mask: Array, w: int, h: int, x: int, y: int) -> int:
-	# 1 = zeď, 0 = známá podlaha, -1 = mimo mapu nebo neznámé (mlha hráče).
-	if x < 0 or y < 0 or x >= w or y >= h:
-		return -1
-	var i := y * w + x
-	if fog_mask.size() > i and int(fog_mask[i]) == 0:
-		return -1
-	return 1 if walls.size() > i and int(walls[i]) == 1 else 0
+func _draw_grid_lines(m: Dictionary, _w: int, _h: int, x0: int, x1: int, y0: int, y1: int, _cz: float) -> void:
+	var gr: Dictionary = m.get("grid", {})
+	if not show_grid or not bool(gr.get("show", true)):
+		return
+	var col := Color.html(str(gr.get("color", "#000000")))
+	col.a = clampf(float(gr.get("opacity", 0.3)), 0.0, 1.0)
+	if not (m.get("background") is Dictionary):
+		col.a = maxf(col.a, 0.18)
+	for x in range(x0, x1 + 1):
+		draw_line(world_to_screen(Vector2(x * CELL, y0 * CELL)), world_to_screen(Vector2(x * CELL, y1 * CELL)), col, 1.0)
+	for y in range(y0, y1 + 1):
+		draw_line(world_to_screen(Vector2(x0 * CELL, y * CELL)), world_to_screen(Vector2(x1 * CELL, y * CELL)), col, 1.0)
 
 
-func _draw_wall_edges(walls: Array, fog_mask: Array, w: int, h: int, x0: int, x1: int, y0: int, y1: int, cz: float) -> void:
-	# Zdi dostanou „výšku“: stín padající na sousední podlahu a světlou hranu horní plochy.
-	var depth := cz * 0.3
-	var clear := Color(UISkin.WALL_SHADOW, 0.0)
-	# Pro každý směr (nahoru, vpravo, dolů, vlevo): soused a rohy sdílené hrany v jednotkách políčka.
-	var dirs := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
-	var edge_a := [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
-	var edge_b := [Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]
-	for y in range(y0, y1):
-		for x in range(x0, x1):
-			if _wall_at(walls, fog_mask, w, h, x, y) != 0:
-				continue
-			var o := world_to_screen(Vector2(x, y) * CELL)
-			for k in 4:
-				var d: Vector2i = dirs[k]
-				if _wall_at(walls, fog_mask, w, h, x + d.x, y + d.y) != 1:
-					continue
-				var a: Vector2 = o + edge_a[k] * cz
-				var b: Vector2 = o + edge_b[k] * cz
-				var inward := Vector2(-d.x, -d.y) * depth
-				draw_polygon(PackedVector2Array([a, b, b + inward, a + inward]),
-					PackedColorArray([UISkin.WALL_SHADOW, UISkin.WALL_SHADOW, clear, clear]))
-				# Hrana zdi: tmavá linka na rozhraní a světlý okraj na horní ploše zdi.
-				draw_line(a, b, Color(0, 0, 0, 0.55), maxf(1.5, cz * 0.035))
-				var lip := Vector2(d.x, d.y) * maxf(1.5, cz * 0.035)
-				draw_line(a + lip, b + lip, UISkin.WALL_RIM, maxf(1.0, cz * 0.03))
+# --- Zdi a dveře -----------------------------------------------------------------------
+
+const WALL_COLORS := {"wall": Color("38d6e8"), "door": Color("f39a32"), "secret_door": Color("b77cf2"),
+	"window": Color("9fd4ff"), "curtain": Color("7fd67a"), "barrier": Color("a7a7a7")}
 
 
-func _draw_grime(w: int, h: int, cz: float, map_id: String) -> void:
-	# Nepravidelné ztmavení (šum) přes celou mapu, plynule rozmazané – textury se pak neopakují tak nápadně.
-	var key := "%s:%d:%d" % [map_id, w, h]
-	if key != _grime_key or _grime == null:
-		_grime_key = key
-		var px := 4
-		var img := Image.create(w * px, h * px, false, Image.FORMAT_RGBA8)
-		var noise := FastNoiseLite.new()
-		noise.seed = abs(hash(map_id)) % 100000
-		noise.frequency = 0.045
-		noise.fractal_octaves = 3
-		for yy in h * px:
-			for xx in w * px:
-				var n := (noise.get_noise_2d(xx, yy) + 1.0) * 0.5
-				img.set_pixel(xx, yy, Color(0, 0, 0, clampf(pow(n, 1.6) * UISkin.GRIME * 1.6, 0.0, UISkin.GRIME)))
-		_grime = ImageTexture.create_from_image(img)
-	draw_texture_rect(_grime, Rect2(world_to_screen(Vector2.ZERO), Vector2(w, h) * cz), false)
+func wall_screen(wd: Dictionary) -> Array:
+	return [world_to_screen(MapData.pt(wd.get("a", [0, 0])) * CELL), world_to_screen(MapData.pt(wd.get("b", [0, 0])) * CELL)]
+
+
+func _draw_walls_dm(g: Dictionary, cz: float) -> void:
+	# DM s přepínačem „Zdi“: barevně podle druhu (zeď azurová, dveře oranžové, tajné fialové, okno světle modré
+	# čárkovaně, závěs zelený čárkovaně, bariéra šedá čárkovaně) a body na koncích.
+	var lw := maxf(2.0, cz * 0.06)
+	for wd in g.get("walls", []):
+		var kind := str(wd.get("kind", "wall"))
+		var ab := wall_screen(wd)
+		var col: Color = WALL_COLORS.get(kind, Color.WHITE)
+		if MapData.is_door(wd) and str(wd.get("state", "closed")) == "open":
+			col.a = 0.55
+		if kind in ["window", "curtain", "barrier"]:
+			draw_dashed_line(ab[0], ab[1], col, lw, maxf(6.0, cz * 0.18))
+		else:
+			draw_line(ab[0], ab[1], Color(0, 0, 0, 0.55), lw + 2.0, true)
+			draw_line(ab[0], ab[1], col, lw, true)
+		for p in ab:
+			draw_circle(p, maxf(2.5, cz * 0.05), col)
+
+
+func _draw_walls_blank(g: Dictionary, cz: float) -> void:
+	# Prázdná mapa (i pro hráče): zdi tmavé silné čáry, okna a závěsy tenčí; dveře kreslí _draw_door_icons.
+	var lw := maxf(3.0, cz * 0.12)
+	var dark := Color(0.06, 0.05, 0.05)
+	for wd in g.get("walls", []):
+		if MapData.is_door(wd):
+			continue
+		var ab := wall_screen(wd)
+		match str(wd.get("kind", "wall")):
+			"window":
+				draw_line(ab[0], ab[1], dark, lw * 0.5, true)
+				draw_line(ab[0], ab[1], Color(0.62, 0.8, 0.95), lw * 0.25, true)
+			"curtain":
+				draw_dashed_line(ab[0], ab[1], Color(0.55, 0.25, 0.25), lw * 0.5, maxf(5.0, cz * 0.12))
+			"barrier":
+				draw_dashed_line(ab[0], ab[1], Color(0.7, 0.7, 0.7, 0.8), lw * 0.3, maxf(4.0, cz * 0.1))
+			_:
+				draw_line(ab[0], ab[1], dark, lw, true)
+				draw_circle(ab[0], lw * 0.5, dark)
+				draw_circle(ab[1], lw * 0.5, dark)
+	if _dm() and show_walls:
+		_draw_walls_dm(g, cz)
+
+
+func door_icon_radius() -> float:
+	return maxf(9.0, CELL * zoom * 0.2)
+
+
+func _draw_door_icons(g: Dictionary, blank: bool, cz: float) -> void:
+	# Ikona dveří ve středu úsečky: zavřené = plné křídlo, otevřené = obrys, zamčené = zámek. Hráč vidí jen dveře
+	# u prozkoumaných políček (server mu jiné nepošle); tajné vidí jen DM (fialový okraj).
+	var r := door_icon_radius()
+	for wd in g.get("walls", []):
+		if not MapData.is_door(wd):
+			continue
+		var ab := wall_screen(wd)
+		var c: Vector2 = (ab[0] + ab[1]) / 2.0
+		var along: Vector2 = (ab[1] - ab[0]).normalized() if ab[0].distance_to(ab[1]) > 0.1 else Vector2.RIGHT
+		var st := str(wd.get("state", "closed"))
+		var secret := str(wd.get("kind", "")) == "secret_door"
+		var col := Color(0.55, 0.36, 0.17)
+		if blank:
+			# Na prázdné mapě křídlo přes celý průchod (jako na papírové mapě).
+			var half: float = ab[0].distance_to(ab[1]) / 2.0
+			var nrm := along.orthogonal()
+			var t := maxf(3.0, cz * 0.1)
+			if st == "open":
+				draw_line(ab[0], ab[0] + nrm * half * 1.6, Color(col, 0.9), t * 0.6, true)
+			else:
+				var poly := PackedVector2Array([ab[0] - nrm * t, ab[1] - nrm * t, ab[1] + nrm * t, ab[0] + nrm * t])
+				draw_colored_polygon(poly, col)
+				draw_polyline(PackedVector2Array([poly[0], poly[1], poly[2], poly[3], poly[0]]), Color(0.15, 0.08, 0.03), 1.5)
+		draw_set_transform(c, along.angle(), Vector2.ONE)
+		var box := Rect2(Vector2(-r, -r * 0.62), Vector2(r * 2.0, r * 1.24))
+		draw_rect(box.grow(1.5), Color(0, 0, 0, 0.6))
+		if st == "open":
+			draw_rect(box, Color(0.12, 0.1, 0.08, 0.85))
+			draw_rect(box, col.lightened(0.25), false, 2.0)
+			draw_line(Vector2(-r * 0.7, 0), Vector2(r * 0.7, 0), col.lightened(0.25), 1.5)
+		else:
+			draw_rect(box, col)
+			draw_line(Vector2(0, -r * 0.62), Vector2(0, r * 0.62), Color(0.2, 0.12, 0.05), 1.5)
+			if st == "locked":
+				draw_circle(Vector2.ZERO, r * 0.34, Color(0.2, 0.15, 0.08))
+				draw_circle(Vector2.ZERO, r * 0.25, Color(0.9, 0.75, 0.3))
+		if secret:
+			draw_rect(box.grow(3.0), WALL_COLORS["secret_door"], false, 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func door_at(sp: Vector2) -> String:
+	# Id dveří pod kurzorem (ikona ve středu úsečky) nebo "".
+	var best := ""
+	var bd := door_icon_radius() * 1.25
+	for wd in grid_data().get("walls", []):
+		if not MapData.is_door(wd):
+			continue
+		var ab := wall_screen(wd)
+		var d: float = sp.distance_to((ab[0] + ab[1]) / 2.0)
+		if d < bd:
+			bd = d
+			best = str(wd.get("id", ""))
+	return best
+
+
+# --- Mlha -------------------------------------------------------------------------------
+
+func _sight() -> Dictionary:
+	# {active, visible: PackedByteArray w*h (1 = vidí teď), explored: PackedByteArray} nebo {active: false}.
+	var g := grid_data()
+	var w := int(g.get("w", 0))
+	var h := int(g.get("h", 0))
+	var f = g.get("fog")
+	if f is Dictionary:
+		# Hráč (a stůl): masky od serveru
+		var key := "p|%d|%d|%d|%d" % [w, h, str(f.get("explored", "")).hash(), str(f.get("visible", "")).hash()]
+		if key != _sight_key:
+			_sight_key = key
+			_sight_val = {"active": bool(f.get("active", false)), "visible": CellMask.decode_bits(str(f.get("visible", "")), w, h),
+				"explored": CellMask.decode_bits(str(f.get("explored", "")), w, h)}
+		return _sight_val
+	if cs == null or not cs.is_dm():
+		return {"active": false}
+	var mid := str(view().get("map_id", ""))
+	var key2 := "d|%s|%d|%d|%d" % [mid, cs.seq, w, h]
+	if key2 != _sight_key:
+		_sight_key = key2
+		var cmb: Dictionary = cs.combat if str(cs.combat.get("map_id", "")) == mid else {}
+		var sg := Vision.sight_for(cs.campaign, mid, "", cmb)
+		var vis := PackedByteArray()
+		vis.resize(w * h)
+		var exp := PackedByteArray()
+		exp.resize(w * h)
+		for c in sg.get("visible", {}):
+			if c.x >= 0 and c.y >= 0 and c.x < w and c.y < h:
+				vis[c.y * w + c.x] = 1
+		for c in sg.get("explored", {}):
+			if c.x >= 0 and c.y >= 0 and c.x < w and c.y < h:
+				exp[c.y * w + c.x] = 1
+		_sight_val = {"active": Visibility.fog_active(sg), "visible": vis, "explored": exp}
+	return _sight_val
+
+
+func _fog_hides(sight: Dictionary, x: int, y: int, w: int) -> bool:
+	if not bool(sight.get("active", false)) or _dm():
+		return false
+	var ex: PackedByteArray = sight.get("explored", PackedByteArray())
+	return ex.size() > y * w + x and ex[y * w + x] == 0
+
+
+func _draw_fog(sight: Dictionary, w: int, h: int) -> void:
+	# Mlha jako obrázek w×h (1 pixel = políčko) s lineárním filtrem → měkké okraje.
+	# Hráč: neprozkoumané = barva stolu, prozkoumané mimo dohled = 55 % tma, v dohledu čisto.
+	# DM: neprozkoumané jen lehce ztmavené; „Pohled hráčů“ ukáže přesně, co vidí hráči.
+	if not bool(sight.get("active", false)):
+		return
+	var dm_tint := _dm() and not player_view
+	if dm_tint and not show_dm_fog:
+		return
+	var key := "%s|%d|%d|%s" % [_sight_key, w, h, str(dm_tint)]
+	if key != _fog_key or _fog_tex == null:
+		_fog_key = key
+		var vis: PackedByteArray = sight.get("visible", PackedByteArray())
+		var exp: PackedByteArray = sight.get("explored", PackedByteArray())
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var table := UISkin.BG
+		for y in h:
+			for x in w:
+				var i := y * w + x
+				var v := vis.size() > i and vis[i] == 1
+				var e := exp.size() > i and exp[i] == 1
+				var col := Color(0, 0, 0, 0)
+				if dm_tint:
+					if not e and not v:
+						col = Color(0.02, 0.02, 0.06, 0.42)
+					elif not v:
+						col = Color(0, 0, 0, 0.18)
+				else:
+					if not e and not v:
+						col = Color(table, 1.0)
+					elif not v:
+						col = Color(0, 0, 0, 0.55)
+				img.set_pixel(x, y, col)
+		_fog_tex = ImageTexture.create_from_image(img)
+	draw_texture_rect(_fog_tex, map_rect_screen(w, h), false)
 
 
 func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
@@ -861,9 +988,3 @@ func _text(pos: Vector2, text: String, fs: int, col: Color, outline: bool = fals
 	if outline:
 		draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, col.a * 0.85))
 	draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
-
-func _dashed_rect(r: Rect2, col: Color) -> void:
-	var pts := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
-	for i in 4:
-		draw_dashed_line(pts[i], pts[i + 1], col, 2.0, 6.0)

@@ -26,13 +26,6 @@ var _hero: Control
 func _ready() -> void:
 	# Vlevo „stůl“ s vějířem postav, vpravo přihlášení. Na úzkém okně jen formulář (a menší vějíř nad ním).
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var wood := TextureRect.new()
-	wood.texture = UISkin.tile_texture("wood")
-	wood.stretch_mode = TextureRect.STRETCH_TILE
-	wood.modulate = Color(1, 1, 1, 0.05)
-	wood.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	wood.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(wood)
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.add_theme_constant_override("separation", 0)

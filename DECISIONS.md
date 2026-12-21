@@ -378,3 +378,25 @@ Práce probíhá ve větvi `maps-v2`.
   ověří sha256 (poškozený soubor se smaže a stáhne znovu). Stahování pokračuje po výpadku od posledního
   celého kousku (`asset.get {from}`; `resume()` po novém `campaign.snapshot`). DM má nahraný obrázek hned
   v cache. V lokální hře čte klient přímo z `AssetStore` serveru v aplikaci (`local_store`), bez druhé kopie.
+- **MAP-3 – kreslení (`client/widgets/grid_view.gd`).** Svět má dál CELL = 64 jednotek na políčko. Obrázek
+  mapy se kreslí s měřítkem 64/cell_px a posunem −offset_px, s mipmapami a lineárním filtrem. Mimo editor jen
+  ta část obrázku, která leží pod mřížkou: okraj mimo mapu by hráčům mohl něco prozradit. Mřížka má barvu
+  a průhlednost z mapy; přepínač „Mřížka“ má každý jen u sebe. Na prázdné mapě se mřížka ukáže vždy aspoň
+  s neprůhledností 0,18.
+- **MAP-3 – mlha** je textura w×h (pixel = políčko) s lineárním filtrem, takže okraje jsou měkké a přechod vede
+  od středu k středu políčka. Hráč: neprozkoumané = barva stolu, prozkoumané mimo dohled = 55 % tma. DM:
+  neprozkoumané lehce ztmavené (42 %), mimo dohled 18 %, přepínač „Pohled hráčů“ ukáže hráčskou mlhu.
+  Mlha se kreslí pod tokeny (vlastní postavy zůstanou čitelné), ikony dveří nad ní. Klient si v mřížce hráče
+  označí neprozkoumaná políčka jako nepřístupná, aby náhled cesty nevedl do neznáma; server počítá s celou
+  mapou.
+- **MAP-3 – zdi a dveře.** Na mapě s obrázkem zdi kreslí jen obrázek. DM je vidí s přepínačem „Zdi“ barevně
+  (zeď azurová, dveře oranžové, tajné fialové, okno světle modré, závěs zelený, bariéra šedá, poslední tři
+  čárkovaně, body na koncích) a s terénem. Na prázdné mapě je kreslí kód pro všechny: zdi tmavé silné čáry,
+  dveře křídlo přes průchod. Dveře mají všude ikonu ve středu úsečky (otevřené, zavřené, zamčené; tajné jen
+  pro DM s fialovým okrajem). Klik na ikonu je `door_clicked`. DM dostane nabídku (otevřít, zavřít,
+  zamknout, odemknout, odhalit tajné dveře), hráč dveře přepne a server ověří dosah a zámek. DM režim
+  „Dveře“ v souboji zmizel, protože ho nahradil klik na ikonu.
+- **MAP-3 – úklid.** Smazané dlaždice (`client/theme/tiles`), `tools/make_tiles.gd`, `tools/ui_tiles.gd`
+  a dlaždicové barvy a funkce v `UISkin`. Přihlašovací obrazovka přišla o 5% texturu dřeva na pozadí.
+  `tools/ui_maps.gd` dělá snímky do `build/preview/maps-v2/`. Podklad jeskyně v něm kreslí kód podle
+  geometrie mapy s mřížkou posunutou o okraj (ověření zarovnání), dokud nebude demo mapa z Meshy.

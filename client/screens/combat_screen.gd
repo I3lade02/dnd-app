@@ -22,7 +22,7 @@ var reaction: ReactionDialog
 var banner: Label
 var toast: Label
 
-var mode := ""                 # "", attack, spell, help, dm_move, dm_place, dm_door
+var mode := ""                 # "", attack, spell, help, dm_move, dm_place
 var mode_data: Dictionary = {}
 var actor_id := ""
 var pending_move := Vector2i(-1, -1)
@@ -134,7 +134,12 @@ func _build() -> void:
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.cell_clicked.connect(_on_cell_clicked)
 	grid.cell_hovered.connect(_on_cell_hovered)
+	grid.doors_clickable = true
+	grid.door_clicked.connect(_on_door_clicked)
 	mid.add_child(grid)
+	for t in DoorMenu.view_toggles(grid, cs.is_dm()):
+		top.add_child(t)
+		top.move_child(t, _playback.get_index())
 	log_panel = LogPanel.new()
 	log_panel.cs = cs
 	log_panel.custom_minimum_size = Vector2(330, 0)
@@ -357,8 +362,6 @@ func _refresh_overlays() -> void:
 			grid.dm_mode_text = "DM: klikni na pole, kam přesunout %s (pravé tlačítko = zrušit)" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
 		"dm_place":
 			grid.dm_mode_text = "DM: klikni na pole pro %s (pravé tlačítko = zrušit)" % str(mode_data.get("name", ""))
-		"dm_door":
-			grid.dm_mode_text = "DM: klikni na dveře (otevřít/zavřít, Shift = zamknout)"
 	if mode != "spell":
 		grid.chosen_ids = []
 	grid.queue_redraw()
@@ -374,6 +377,24 @@ func _set_mode(m: String, data: Dictionary) -> void:
 
 
 # --- Akce hráče --------------------------------------------------------------------------
+
+func _on_door_clicked(did: String, _button: int) -> void:
+	# DM: nabídka nad dveřmi. Hráč na tahu: otevřít/zavřít jako volná interakce (server ověří dosah a zámek).
+	var wd := MapData.find_wall(cs.combat.get("grid", {}).get("walls", []), did)
+	if wd.is_empty():
+		return
+	if cs.is_dm():
+		DoorMenu.open(self, wd, func(p: Dictionary):
+			var q := p.duplicate()
+			q["door_id"] = did
+			q["map_id"] = str(cs.combat.get("map_id", ""))
+			send.emit("dm.door", q))
+		return
+	if actor_id == "" or not cs.my_creature_ids().has(actor_id):
+		show_toast("Dveře otevřeš, až budeš na tahu.", true)
+		return
+	_act({"type": "door", "door_id": did})
+
 
 func _act(action: Dictionary) -> void:
 	send.emit(Protocol.ACTION_REQUEST, {"actor_id": actor_id, "action": action})
@@ -558,15 +579,6 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				"hidden": bool(mode_data.get("hidden", false))})
 			_set_mode("", {})
 			return
-		"dm_door":
-			for did in st.data.get("grid", {}).get("doors", {}):
-				var dd: Dictionary = st.data["grid"]["doors"][did]
-				if TacticalGrid.v2i(dd.get("cell", [0, 0])) == cell:
-					var p := {"door_id": did, "open": not bool(dd.get("open", false))}
-					if Input.is_key_pressed(KEY_SHIFT):
-						p = {"door_id": did, "open": false, "locked": not bool(dd.get("locked", false))}
-					send.emit("dm.door", p)
-			return
 	# Výchozí režim: pohyb nebo výběr tvora
 	if grid.move_cells.has(cell) and clicked == "":
 		if pending_move == cell:
@@ -623,7 +635,6 @@ func _build_dm_bar() -> void:
 	add.call("Upravit hod", _dlg_edit_roll, "Změnit výsledek posledního hodu (akce se přehraje znovu)")
 	add.call("Vrátit akci", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
 	add.call("Ukončit tah", func(): send.emit("dm.end_turn", {}), "Ukončit tah tvora na tahu")
-	add.call("Dveře", func(): _set_mode("dm_door", {}), "Klikni na dveře na mapě")
 	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
 	add.call("Nastavení", _menu_settings, "Hody monster, timeout reakcí, kostky hráčů")
 	var end := UITheme.danger("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))

@@ -102,7 +102,7 @@ func _initialize() -> void:
 	ed.redo()
 	ed.save_map.emit(ed._export())
 	await _wait(0.6)
-	print("decor saved: ", cs.campaign["maps"]["map_cave1"]["layers"]["objects"].filter(func(o): return o.get("kind", "") == "decor").size())
+	print("decor saved: ", cs.campaign["maps"]["map_cave1"]["objects"].filter(func(o): return o.get("kind", "") == "decor").size())
 	cm._show_editor("")
 	await _wait(0.4)
 	var ed2 := cm.screen as MapEditor

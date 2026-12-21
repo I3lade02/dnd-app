@@ -791,7 +791,8 @@ func _refresh_maps() -> void:
 		row.add_theme_constant_override("h_separation", 8)
 		row.add_theme_constant_override("v_separation", 10)
 		var info := UITheme.vbox([UITheme.title(str(m.get("name", mid)), UITheme.SIZE_H3),
-			UITheme.label("%d × %d polí, oblastí: %d" % [int(m.get("width", 0)), int(m.get("height", 0)), m.get("areas", []).size()],
+			UITheme.label("%s, oblastí: %d%s" % [MapData.size_text(MapData.normalize(m)), m.get("areas", []).size(),
+				"" if not (m.get("background") is Dictionary) else ", s obrázkem"],
 			UITheme.SIZE_SMALL, UISkin.TEXT_DIM)], 2)
 		info.custom_minimum_size = Vector2(240, 0)
 		row.add_child(UITheme.expand(info))

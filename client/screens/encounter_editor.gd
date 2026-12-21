@@ -411,7 +411,8 @@ func _rebuild_grid() -> void:
 		cr["pos"] = mon.get("cell", [0, 0]).duplicate()
 		cr["hidden"] = bool(mon.get("hidden", false))
 		creatures[cr["id"]] = cr
-	grid.source = {"map_id": str(m.get("id", "")), "grid": TacticalGrid.data_from_map(m) if not m.is_empty() else {}, "creatures": creatures}
+	grid.source = {"map_id": str(m.get("id", "")), "grid": MapData.grid_data(MapData.normalize(m)) if not m.is_empty() else {}, "creatures": creatures}
+	grid.map_override = MapData.normalize(m) if not m.is_empty() else {}
 	grid.sync_from_state()
 	grid.queue_redraw()
 
@@ -427,11 +428,10 @@ func _cell_free(cell: Vector2i, ignore: int = -1, mid: String = "") -> bool:
 		return false
 	if mid == "":
 		mid = to_place if ignore < 0 else str(en["monsters"][ignore].get("monster_id", ""))
-	var walls: Array = m.get("layers", {}).get("walls", [])
+	# Zakázaná jsou jen nepřístupná políčka a políčka mimo mapu (zadání map 7.4).
+	var tg := TacticalGrid.from_data(MapData.grid_data(MapData.normalize(m)))
 	for c in _cells_of(mid, cell):
-		if c.x < 0 or c.y < 0 or c.x >= int(m.get("width", 0)) or c.y >= int(m.get("height", 0)):
-			return false
-		if c.y < walls.size() and c.x < walls[c.y].size() and bool(walls[c.y][c.x]):
+		if tg.is_blocked(c):
 			return false
 		if _monster_at(c, ignore) >= 0:
 			return false

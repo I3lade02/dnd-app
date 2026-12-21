@@ -207,12 +207,12 @@ func rebuild() -> void:
 		g3.add_child(_btn("Vymanit se", _valid(st, {"type": "escape_grapple"}), func(): do_action.emit({"type": "escape_grapple"})))
 	if Conditions.has(c, "prone"):
 		g3.add_child(_btn("Vstát", _valid(st, {"type": "stand_up"}), func(): do_action.emit({"type": "stand_up"}), "Stojí polovinu rychlosti"))
-	for did in st.data.get("grid", {}).get("doors", {}):
-		var dd: Dictionary = st.data["grid"]["doors"][did]
+	for dd in st.grid().doors():
+		var did := str(dd.get("id", ""))
 		var act5 := {"type": "door", "door_id": did}
 		var r5 := _valid(st, act5)
-		if r5 == "" or TacticalGrid.rect_gap(Creature.pos(c), Creature.size_cells(c), TacticalGrid.v2i(dd.get("cell", [0, 0])), 1) <= 1:
-			g3.add_child(_btn("Zavřít dveře" if bool(dd.get("open", false)) else "Otevřít dveře", r5, func(): do_action.emit(act5)))
+		if r5 == "" or st.grid().door_near(Creature.footprint(c), did):
+			g3.add_child(_btn("Zavřít dveře" if str(dd.get("state", "")) == "open" else "Otevřít dveře", r5, func(): do_action.emit(act5)))
 	# Bonusové akce
 	var bonus: Array = []
 	for t2 in ["second_wind", "action_surge", "adrenaline_rush", "steady_aim"]:

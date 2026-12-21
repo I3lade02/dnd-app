@@ -1,4 +1,4 @@
-# skin.gd – vizuální styl mapy a tokenů (barvy dlaždic, stran, typů zranění). Oddělené od logiky kreslení,
+# skin.gd – vizuální styl mapy a tokenů (barvy stran, typů zranění, overlayů). Oddělené od logiky kreslení,
 # aby šel grafický styl později vyměnit (kap. 10).
 class_name UISkin
 extends RefCounted
@@ -20,15 +20,6 @@ const INK := Color("1f1915")           # text na pergamenu
 const DANGER := Color("e06352")
 const OK := Color("86bc7e")
 
-const FLOOR := {
-	"stone": Color(0.43, 0.41, 0.38), "dirt": Color(0.45, 0.37, 0.27), "tiles": Color(0.5, 0.47, 0.42),
-	"rubble": Color(0.42, 0.33, 0.24), "water": Color(0.2, 0.36, 0.55), "mud": Color(0.33, 0.27, 0.18),
-	"brush": Color(0.3, 0.42, 0.24), "ice": Color(0.7, 0.82, 0.88), "grass": Color(0.33, 0.47, 0.27),
-	"wood": Color(0.47, 0.34, 0.2), "rock": Color(0.16, 0.17, 0.2), "unknown": Color(0.02, 0.02, 0.03),
-}
-const WALL := Color(0.2, 0.21, 0.25)
-const WALL_EDGE := Color(0.31, 0.32, 0.37)
-const DOOR := Color(0.52, 0.33, 0.16)
 const GRID_LINE := Color(0, 0, 0, 0.18)
 
 const PARTY_COLORS := [Color(0.25, 0.49, 0.77), Color(0.25, 0.64, 0.48), Color(0.36, 0.56, 0.84), Color(0.18, 0.7, 0.66),
@@ -53,47 +44,6 @@ const DAMAGE_COLORS := {
 const HP_STATUS_COLORS := {"unhurt": Color(0.42, 0.8, 0.42), "hurt": Color(0.9, 0.8, 0.3), "bloodied": Color(0.92, 0.4, 0.22),
 	"down": Color(0.4, 0.4, 0.4)}
 const HP_STATUS_NAMES := {"unhurt": "nezraněný", "hurt": "zraněný", "bloodied": "těžce zraněný", "down": "padlý"}
-
-
-static func floor_color(tile: String) -> Color:
-	return FLOOR.get(tile, FLOOR["stone"])
-
-
-# --- Textury povrchů (client/theme/tiles, vygenerované v Meshy a upravené tools/make_tiles.gd) ----------------
-# Jedna textura pokrývá TILE_SPAN × TILE_SPAN políček (každé políčko kreslí svou výseč podle polohy na mapě,
-# takže vzor plynule navazuje). Chybí-li textura, kreslí se plná barva z FLOOR jako dřív.
-const TILE_DIR := "res://client/theme/tiles/"
-const TILE_SPAN := 4
-const TILE_TINT := {
-	"stone": Color(0.82, 0.82, 0.82), "tiles": Color(0.78, 0.74, 0.68), "dirt": Color(0.85, 0.85, 0.85),
-	"rubble": Color(0.85, 0.85, 0.85), "water": Color(0.9, 0.92, 0.95), "mud": Color(0.9, 0.9, 0.9),
-	"brush": Color(0.85, 0.85, 0.85), "grass": Color(0.76, 0.78, 0.74), "ice": Color(0.74, 0.77, 0.8),
-	"wood": Color(0.85, 0.85, 0.85), "rock": Color(0.8, 0.8, 0.8), "wall": Color(0.92, 0.92, 0.92),
-}
-const WALL_SHADOW := Color(0, 0, 0, 0.5)       # stín zdi na sousední podlaze
-const WALL_RIM := Color(1, 0.95, 0.85, 0.16)    # světlá hrana horní plochy zdi
-const GRIME := 0.34                            # síla nepravidelného ztmavení (rozbíjí opakování vzoru)
-const GRID_LINE_TEX := Color(0, 0, 0, 0.24)
-
-static var _tex_cache: Dictionary = {}
-
-
-static func tile_texture(tile: String) -> Texture2D:
-	if _tex_cache.has(tile):
-		return _tex_cache[tile]
-	var path := TILE_DIR + tile + ".png"
-	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
-	_tex_cache[tile] = tex
-	return tex
-
-
-static func wall_texture(tile: String) -> Texture2D:
-	# Zeď na skále = přírodní stěna jeskyně, jinak zdivo.
-	return tile_texture("rock" if tile == "rock" else "wall")
-
-
-static func tile_tint(tile: String) -> Color:
-	return TILE_TINT.get(tile, Color.WHITE)
 
 
 static func token_color(c: Dictionary) -> Color:

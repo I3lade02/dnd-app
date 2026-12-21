@@ -192,7 +192,7 @@ func _refresh_side() -> void:
 				var b2 := Button.new()
 				b2.text = "  " + str(TILE_NAMES[tl])
 				b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				b2.icon = _swatch(UISkin.floor_color(tl))
+				b2.icon = _swatch(Color(0.4, 0.38, 0.35))
 				b2.pressed.connect(func():
 					tile = tl
 					_refresh_side())

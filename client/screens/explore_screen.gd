@@ -95,6 +95,8 @@ func _build() -> void:
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.cell_clicked.connect(_on_cell_clicked)
 	grid.cell_hovered.connect(_on_cell_hovered)
+	grid.doors_clickable = true
+	grid.door_clicked.connect(_on_door_clicked)
 	grid.extra_draw = _draw_extra
 	mid.add_child(grid)
 	log_panel = LogPanel.new()
@@ -180,6 +182,8 @@ func _refresh_top() -> void:
 	var narrow := is_inside_tree() and get_viewport_rect().size.x < 1000.0
 	if not narrow:
 		top.add_child(UITheme.playback_controls())
+	for t in DoorMenu.view_toggles(grid, cs.is_dm()):
+		top.add_child(t)
 	if narrow:
 		top.add_child(UITheme.chip("Chat", _show_chat, func(v):
 			_show_chat = v
@@ -375,15 +379,6 @@ func _token_at(c: Vector2i) -> String:
 	return ""
 
 
-func _door_at(c: Vector2i) -> String:
-	var doors: Dictionary = cs.explore.get("grid", {}).get("doors", {})
-	for did in doors:
-		var dc: Array = doors[did].get("cell", [0, 0])
-		if Vector2i(int(dc[0]), int(dc[1])) == c:
-			return str(did)
-	return ""
-
-
 func _on_cell_clicked(c: Vector2i, button: int) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		if mode != "":
@@ -411,30 +406,30 @@ func _on_cell_clicked(c: Vector2i, button: int) -> void:
 		grid.path = []
 		_refresh_side()
 		return
-	var did := _door_at(c)
-	if did != "" and _door_click(did, c):
-		return
 	if selected == "":
 		return
 	grid.path = []
 	send.emit(Protocol.EXPLORE_MOVE, {"token_id": selected, "to": [c.x, c.y]})
 
 
-func _door_click(did: String, c: Vector2i) -> bool:
-	# Dveře: DM je přepne vždy, hráč jen když u nich stojí jeho postava. Jinak klik = pohyb.
-	var d: Dictionary = cs.explore.get("grid", {}).get("doors", {}).get(did, {})
-	var open := bool(d.get("open", false))
+func _on_door_clicked(did: String, _button: int) -> void:
+	# Ikona dveří: DM dostane nabídku (otevřít, zamknout, odhalit tajné), hráč je přepne – server ověří, že
+	# u nich stojí jeho postava a že nejsou zamčené (jinak přijde chyba jako toast).
+	var wd := MapData.find_wall(cs.explore.get("grid", {}).get("walls", []), did)
+	if wd.is_empty():
+		return
+	var mid := str(cs.explore.get("map_id", ""))
 	if cs.is_dm():
-		if selected != "" and open:
-			return false
-		send.emit("dm.door", {"door_id": did, "open": not open, "map_id": str(cs.explore.get("map_id", ""))})
-		return true
-	for tid in cs.my_token_ids():
-		var p: Array = cs.explore["tokens"][tid].get("pos", [0, 0])
-		if maxi(absi(int(p[0]) - c.x), absi(int(p[1]) - c.y)) <= 1:
-			send.emit(Protocol.EXPLORE_DOOR, {"door_id": did, "open": not open})
-			return true
-	return false
+		DoorMenu.open(self, wd, func(p: Dictionary):
+			var q := p.duplicate()
+			q["door_id"] = did
+			q["map_id"] = mid
+			send.emit("dm.door", q))
+		return
+	if str(wd.get("state", "closed")) == "locked":
+		show_toast("Dveře jsou zamčené.", true)
+		return
+	send.emit(Protocol.EXPLORE_DOOR, {"door_id": did, "open": str(wd.get("state", "closed")) != "open"})
 
 
 func _on_cell_hovered(c: Vector2i) -> void:
