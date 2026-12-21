@@ -77,48 +77,42 @@ func _initialize() -> void:
 	cm._show_editor("map_cave1")
 	await _wait(0.5)
 	var ed := cm.screen as MapEditor
-	ed.tool = "floor"
-	ed.tile = "water"
+	ed.set_tool("terrain")
+	ed.brush_kind = "water"
 	ed._push_undo()
+	ed._begin_regions()
 	for x in range(8, 12):
-		ed._paint(Vector2i(x, 12))
-	ed._rebuild_grid()
-	ed.tool = "decor"
+		ed.paint_terrain(Vector2i(x, 12))
+	ed._reg = {}
+	ed._changed()
+	ed.set_tool("traps")
+	ed.obj_kind = "decor"
 	ed.decor = "chest"
-	ed._on_click(Vector2i(10, 2), MOUSE_BUTTON_LEFT)
+	ed.place_object(Vector2i(10, 2))
 	ed.decor = "fire"
-	ed._on_click(Vector2i(12, 10), MOUSE_BUTTON_LEFT)
+	ed.place_object(Vector2i(12, 10))
 	ed.decor = "pillar"
-	ed._on_click(Vector2i(6, 5), MOUSE_BUTTON_LEFT)
-	ed.tool = "door"
-	ed._on_click(Vector2i(4, 2), MOUSE_BUTTON_LEFT)
-	ed.tool = "area"
-	ed._refresh_side()
+	ed.place_object(Vector2i(6, 5))
+	ed.set_tool("areas")
 	ed.sel_area = "area_entry"
 	ed._refresh_side()
 	await _wait(0.4)
 	await _shot("m09_editor")
 	ed.undo()
 	ed.redo()
-	ed.save_map.emit(ed._export())
+	ed.save()
 	await _wait(0.6)
 	print("decor saved: ", cs.campaign["maps"]["map_cave1"]["objects"].filter(func(o): return o.get("kind", "") == "decor").size())
 	cm._show_editor("")
 	await _wait(0.4)
 	var ed2 := cm.screen as MapEditor
-	ed2.tool = "wall"
-	ed2.rect_mode = true
-	ed2._push_undo()
-	for y in range(4, 9):
-		ed2._paint(Vector2i(9, y))
-	ed2.tool = "spawn"
-	ed2._on_click(Vector2i(2, 2), MOUSE_BUTTON_LEFT)
-	ed2._on_click(Vector2i(3, 2), MOUSE_BUTTON_LEFT)
-	ed2.tool = "floor"
-	ed2._refresh_side()
+	ed2.add_room(Vector2(9, 4), Vector2(14, 9))
+	ed2.toggle_spawn(Vector2i(2, 2))
+	ed2.toggle_spawn(Vector2i(3, 2))
+	ed2.set_tool("walls")
 	await _wait(0.3)
 	await _shot("m10_new_map")
-	ed2.save_map.emit(ed2._export())
+	ed2.save()
 	await _wait(0.5)
 	print("maps: ", cs.campaign["maps"].size())
 	cm._show_campaign()

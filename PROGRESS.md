@@ -130,8 +130,11 @@ Poslední aktualizace: 2026-12-18
 - **MAP-5 hotovo.** Dynamický výhled (`rules/vision.gd`): polygon viditelnosti z tokenů družiny, společný
   výhled (nastavení kampaně „Každý vidí jen očima svých postav“), prozkoumaná políčka událostí `fog_revealed`,
   cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: ~10 ms, z cache 0,23 ms.
-- **Zbývá:** MAP-4 editor (starý editor v1 je do té doby nefunkční), MAP-6 UVTT,
-  demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
+- **MAP-4 hotovo.** Nový editor map: podklad (obrázek, Universal VTT, prázdná mapa, výměna obrázku), zarovnání
+  mřížky (tah přes N × M, šipky, počet políček), zdi (lomená čára, místnost, úpravy bodů, rozdělení, druh),
+  dveře na zeď jedním klikem, terén štětcem 1 / 3×3 / 5×5, oblasti, pasti, spawny, výhled s testovacím okem,
+  zpět / znovu, export a import .zip. Import UVTT a zmenšení obrázku do WebP (`client/map_import.gd`).
+- **Zbývá:** MAP-6 demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
 
 ## Jak ověřeno
 

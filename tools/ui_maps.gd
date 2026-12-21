@@ -124,9 +124,138 @@ func _initialize() -> void:
 	quit(0)
 
 
-func _editor_shots(_cs: ClientState) -> void:
-	# Editor map (MAP-4) – doplní snímky editoru, prázdné mapy a importu.
-	pass
+func _editor_shots(cs: ClientState) -> void:
+	# Editor map (MAP-4): prázdná mapa se zdmi, nahrání obrázku a zarovnání mřížky, obkreslení, dveře, terén,
+	# testovací oko, import Universal VTT a nová prázdná mapa.
+	# Sdílená cache assetů patří poslednímu klientovi (hráč) – nahrává DM.
+	AssetCache.get_shared().conn = cm.conn
+	await _wait(3.0)
+	cm._show_editor("map_cave1")
+	await _wait(0.6)
+	var ed := cm.screen as MapEditor
+	ed.set_tool("walls")
+	ed.wall_mode = "line"
+	ed._refresh_side()
+	ed._poly = [Vector2(2, 2), Vector2(5, 2)]
+	ed._cursor = Vector2(5, 5)
+	ed._mouse_in = true
+	ed.grid.queue_redraw()
+	await _shot("editor_blank_walls")
+	ed._poly.clear()
+	# Nahrání obrázku (bez mřížky v obrázku) – před zarovnáním, tah přes 3 × 3 políčka, po zarovnání
+	var png := paint_cave(cs.campaign["maps"]["map_cave1"])
+	ed.load_image_bytes(png, false)
+	await _wait(0.4)
+	await _shot("editor_import_raw")
+	ed._align_from = Vector2(MARGIN) + Vector2(CELL_PX, CELL_PX) * 4
+	ed._align_to = ed._align_from + Vector2(CELL_PX, CELL_PX) * 3
+	ed.grid.queue_redraw()
+	await _shot("editor_import_align")
+	ed.align_drag(ed._align_from, ed._align_to)
+	ed._align_from = null
+	await _wait(0.2)
+	await _shot("editor_import_aligned")
+	var done := {}
+	ed.apply_pending_image(func(ok): done["ok"] = ok)
+	for _i in 300:
+		await process_frame
+		if done.has("ok"):
+			break
+	print("editor upload: ", done.get("ok"), " grid ", ed.m["grid"]["cell_px"], " ", ed.m["grid"]["offset_px"], " – ", ed.status_l.text)
+	await _wait(0.3)
+	ed.set_tool("walls")
+	ed.wall_mode = "edit"
+	ed.sel_wall = str(ed.m["walls"][3]["id"])
+	ed._refresh_side()
+	await _shot("editor_image_walls")
+	ed.set_tool("doors")
+	for wd in ed.m["walls"]:
+		if MapData.is_door(wd):
+			ed.sel_wall = str(wd["id"])
+	ed._refresh_side()
+	await _shot("editor_image_doors")
+	ed.set_tool("terrain")
+	ed.brush_kind = "hazard"
+	ed.brush_size = 3
+	ed._begin_regions()
+	ed.paint_terrain(Vector2i(14, 12))
+	ed._reg = {}
+	ed._changed()
+	ed._refresh_side()
+	await _shot("editor_image_terrain")
+	ed.set_tool("vision")
+	ed.set_eye(Vector2i(8, 8))
+	await _shot("editor_image_eye")
+	ed.save()
+	await _wait(0.6)
+	print("saved background: ", cs.campaign["maps"]["map_cave1"].get("background"))
+	# Import Universal VTT (syntetický soubor z geometrie jeskyně)
+	var uv := make_uvtt(cs.campaign["maps"]["map_cave1"], png)
+	ed.import_file("jeskyne.dd2vtt", uv.to_utf8_buffer())
+	await _wait(0.6)
+	await _shot("editor_import_uvtt")
+	ed.cancel_pending_image()
+	ed.undo()
+	await _wait(3.0)
+	# Nová prázdná mapa: místnost, chodba, dveře, terén
+	cm._show_editor("")
+	await _wait(0.5)
+	var ne := cm.screen as MapEditor
+	ne.add_room(Vector2(2, 2), Vector2(10, 9))
+	ne.add_room(Vector2(14, 4), Vector2(21, 12))
+	ne._push_undo()
+	ne.add_wall(Vector2(10, 5), Vector2(14, 5))
+	ne.add_wall(Vector2(10, 7), Vector2(14, 7))
+	ne._changed()
+	for wd in ne.m["walls"].duplicate():
+		var a := MapData.pt(wd["a"])
+		var b := MapData.pt(wd["b"])
+		if a.x == 10 and b.x == 10 and minf(a.y, b.y) == 2:
+			ne.place_door_on_wall(str(wd["id"]), Vector2(10, 5.5))
+	for wd in ne.m["walls"].duplicate():
+		var a2 := MapData.pt(wd["a"])
+		var b2 := MapData.pt(wd["b"])
+		if a2.x == 14 and b2.x == 14 and minf(a2.y, b2.y) == 4 and maxf(a2.y, b2.y) == 12:
+			ne.place_door_on_wall(str(wd["id"]), Vector2(14, 6.5))
+	ne.brush_kind = "water"
+	ne.brush_size = 3
+	ne._begin_regions()
+	ne.paint_terrain(Vector2i(17, 9))
+	ne.brush_kind = "difficult"
+	ne.paint_terrain(Vector2i(5, 6))
+	ne._reg = {}
+	ne._changed()
+	ne.toggle_spawn(Vector2i(3, 3))
+	ne.toggle_spawn(Vector2i(4, 3))
+	ne.set_tool("doors")
+	await _wait(0.3)
+	await _shot("editor_new_blank")
+	ne.save()
+	await _wait(0.5)
+	print("maps: ", cs.campaign["maps"].size())
+
+
+static func make_uvtt(m: Dictionary, png: PackedByteArray) -> String:
+	# Universal VTT z mapy v2: zdi → line_of_sight, dveře → portals, obrázek base64 (pro snímek importu).
+	var los: Array = []
+	var portals: Array = []
+	for wd in m.get("walls", []):
+		var a := MapData.pt(wd["a"])
+		var b := MapData.pt(wd["b"])
+		# Body jsou v souřadnicích původní mapy; map_origin říká, kde v nich začíná obrázek (o okraj vlevo nahoře).
+		var pa := {"x": a.x, "y": a.y}
+		var pb := {"x": b.x, "y": b.y}
+		if MapData.is_door(wd):
+			portals.append({"position": {"x": (pa["x"] + pb["x"]) / 2.0, "y": (pa["y"] + pb["y"]) / 2.0}, "bounds": [pa, pb],
+				"rotation": 0.0, "closed": str(wd.get("state", "closed")) != "open", "freestanding": false})
+		else:
+			los.append([pa, pb])
+	var cols := MapData.cols(m)
+	var rows := MapData.rows(m)
+	return JSON.stringify({"format": 0.3, "resolution": {"map_origin": {"x": -MARGIN.x / float(CELL_PX), "y": -MARGIN.y / float(CELL_PX)},
+		"map_size": {"x": cols + 2.0 * MARGIN.x / CELL_PX, "y": rows + 2.0 * MARGIN.y / CELL_PX}, "pixels_per_grid": CELL_PX},
+		"line_of_sight": los, "objects_line_of_sight": [], "portals": portals, "environment": {"baked_lighting": true, "ambient_light": "ffffffff"},
+		"lights": [{"position": {"x": 5, "y": 5}, "range": 4}], "image": Marshalls.raw_to_base64(png)})
 
 
 func _show(which) -> void:

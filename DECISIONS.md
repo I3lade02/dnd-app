@@ -423,3 +423,28 @@ Práce probíhá ve větvi `maps-v2`.
   o tvorech mimo výhled zahodí (už dřív podle `creature_visible`), u pohybu cizího tvora zůstane z cesty jen
   viditelná část; nový NPC token v mlze (`explore_token_set`) hráč nedostane. Světlo, tma a darkvision zatím
   nejsou – dohled je neomezený (rozšíření: dosah podle světla na políčku a smyslů tvora v `party_viewers`).
+- **MAP-4 – editor (`client/screens/map_editor.gd`).** Nástroje jako čipy v pořadí práce (Podklad, Mřížka, Zdi,
+  Dveře, Terén, Oblasti, Pasti, Spawny, Výhled). Mapa je GridView s `clip_to_map = false` (DM vidí celý obrázek
+  i mimo mřížku) a oranžovým okrajem mapy. Editor bere levé tlačítko přes signál `gui_input` a `accept_event()`;
+  posun (pravé tlačítko, mezerník + tah, dva prsty) a zoom (kolečko, gesto) dál dělá GridView.
+- **MAP-4 – přichycení.** Body zdí k rohům políček, se Shiftem k polovinám, s Altem volně (0,01 políčka);
+  existující bod do 10 px na obrazovce má přednost (spojené zdi). Tažený bod posune všechny konce na stejném místě.
+  Dveře na zeď: úsek mezi sousedními průsečíky zdi s čarami mřížky (rovná zeď → 1 políčko, šikmá 45° → mezi
+  rohy), kratší než 0,5 políčka se protáhne; zeď se rozdělí na až 3 kusy.
+- **MAP-4 – zarovnání a nahrání.** Nový obrázek se do potvrzení nenahrává: GridView ho kreslí z `bg_override`
+  a mřížka se zarovnává v pixelech původního obrázku (tah přes N × M, šipky ±1 / ±0,1 px, +/− ±0,1 px, počet
+  políček). „Použít obrázek“ teprve zmenší (LANCZOS, min(1, 100/políčko, 4096/delší strana), volba 6144 px)
+  a uloží WebP 0,85 (`client/map_import.gd`), přepočítá políčko i posun a nahraje přes AssetCache. Uložit mapu
+  s nepotvrzeným obrázkem nejde. Odhad mřížky po nahrání: šířka obrázku / dosavadní počet sloupců.
+- **MAP-4 – soubory.** `client/file_picker.gd`: na počítači FileDialog (nativní), na webu `<input type=file>`
+  + FileReader `readAsDataURL` → base64 řetězec do callbacku (řetězec přes JavaScriptBridge projde spolehlivě
+  i u desítek MB), uložení `download_buffer`. Balíček .zip = `map.json` (bez prozkoumaných políček)
+  + `background.<ext>`; import ponechá id upravované mapy a obrázek znovu nahraje (sha256 vyjde stejně).
+  Kopírování JSON do schránky z editoru zmizelo (import JSON mapy zůstal v záložce Mapy).
+- **MAP-4 – zpět / znovu.** Snímky celé mapy (max. 60); šipky a posuvníky se do 1 s slučují do jednoho kroku.
+- **MAP-6 – Universal VTT (`MapImport.parse_uvtt`).** Souřadnice jsou v políčkách od `map_origin`; mřížka
+  začne prvním celým políčkem obrázku (posun = (ceil(origin) − origin) · pixels_per_grid), zdi se posunou
+  o celé políčko. `line_of_sight` i `objects_line_of_sight` → zdi (navazující úseky v přímce se spojí),
+  `portals` → dveře (`closed` → zavřené / otevřené). Body přes okraj se přitáhnou na okraj, úsečky celé mimo
+  se zahodí. `lights` a `environment` se přeskočí (editor to napíše; světlo zatím pravidla neřeší).
+  Velký soubor: JSON i base64 dekóduje engine; 2000 zdí < 1 s (test).

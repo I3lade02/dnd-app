@@ -60,6 +60,7 @@ var show_walls := false               # DM: zdi barevně podle druhu
 var player_view := false              # DM: „Pohled hráčů“ – mlha přesně jako u hráčů
 var doors_clickable := false          # průzkum / souboj: klik na ikonu dveří = door_clicked
 var clip_to_map := true               # obrázek jen pod mřížkou (editor při zarovnání ukáže celý)
+var bg_override: Texture2D = null     # editor: nový obrázek před nahráním (zarovnání mřížky)
 var _sight_key := ""
 var _sight_val: Dictionary = {}
 var _fog_tex: ImageTexture = null
@@ -546,7 +547,7 @@ func _draw_ground(m: Dictionary, w: int, h: int, _cz: float) -> void:
 	if not (bg is Dictionary):
 		draw_rect(mr, blank_col)
 		return
-	var tex := AssetCache.get_shared().texture(str(bg.get("asset_id", "")))
+	var tex: Texture2D = bg_override if bg_override != null else AssetCache.get_shared().texture(str(bg.get("asset_id", "")))
 	if tex == null:
 		draw_rect(mr, blank_col.darkened(0.3))
 		var pr := AssetCache.get_shared().progress_of(str(bg.get("asset_id", "")))
