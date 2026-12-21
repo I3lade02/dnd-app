@@ -373,6 +373,18 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	match t:
 		EventTypes.COMBAT_STARTED:
 			out["data"] = {"combat_id": d.get("combat_id", ""), "map_id": d.get("map_id", "")}
+		EventTypes.MOVED:
+			# Cizí tvor: z cesty jen políčka ve výhledu (poslední = kde stojí, ten je vidět, jinak by událost nepřišla).
+			var mc: Dictionary = creatures.get(str(d.get("creature_id", "")), {})
+			if fog_active(fog) and mc.get("kind", "") != "pc" and str(mc.get("controller", "")) != user_id:
+				var seen2: Dictionary = sight_of(fog).get("visible", {})
+				var path: Array = d.get("path", [])
+				var kept: Array = []
+				for i in path.size():
+					var pc: Array = path[i]
+					if i == path.size() - 1 or seen2.has(Vector2i(int(pc[0]), int(pc[1]))):
+						kept.append(pc)
+				od["path"] = kept
 		EventTypes.COMBATANT_ADDED:
 			var cr: Dictionary = d.get("creature", {})
 			if not creature_visible(cr, fog):

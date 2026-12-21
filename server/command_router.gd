@@ -583,7 +583,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				evs.append(camp.emit(EventTypes.SETTING_CHANGED, {"key": "reaction_timeout", "value": secs}, "all", g))
 		"set_setting":
 			var key := str(p.get("key", ""))
-			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results"].has(key):
+			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results", "vision_own_only"].has(key):
 				_err(conn_id, "bad_setting", "Neznámé nastavení.", rid)
 				return
 			evs.append(camp.emit(Campaign.CAMPAIGN_SETTING, {"key": key, "value": bool(p.get("value", false))}, "all", g))

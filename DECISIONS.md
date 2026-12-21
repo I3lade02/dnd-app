@@ -400,3 +400,26 @@ Práce probíhá ve větvi `maps-v2`.
   a dlaždicové barvy a funkce v `UISkin`. Přihlašovací obrazovka přišla o 5% texturu dřeva na pozadí.
   `tools/ui_maps.gd` dělá snímky do `build/preview/maps-v2/`. Podklad jeskyně v něm kreslí kód podle
   geometrie mapy s mřížkou posunutou o okraj (ověření zarovnání), dokud nebude demo mapa z Meshy.
+- **MAP-5 – výhled (`rules/vision.gd`).** Polygon viditelnosti úhlovým průchodem: paprsky k vrcholům úseček
+  ±0,0002 rad, aktivní množina úseček podle úhlu, plus okraj mapy. Políčko je vidět, když jeho střed leží
+  v polygonu (vyhledání hrany podle úhlu, O(log n) na políčko). Nejednoznačná políčka (střed přesně ve směru
+  vrcholu zdi, na hraně polygonu nebo na zdi mířící na oko) rozhodne `line_blocked` – stejný test jako
+  zaměřování, takže co hráč vidí, na to smí mířit (test porovná výhled s `has_los` na 4 mapách, 0 rozdílů).
+  Rohy políček (volitelné v zadání) se nepočítají: pravidla krytí už rohy řeší a výhled ze středu odpovídá
+  „co je za rohem, nevidím“.
+- **MAP-5 – výkon.** 60×60, 372 zdí (330 úseček blokujících výhled), 6 tokenů: **~10 ms** přepočet,
+  **0,23 ms** z cache (Apple M-series, headless; `tests/test_vision.gd::test_performance_60x60` tiskne čísla).
+  Cache: políčka viditelná z (geometrie, buňka, velikost) – max 512 záznamů; výsledek `sight_for` podle
+  tokenů, mlhy a geometrie – max 64; postavená TacticalGrid podle obsahu – max 16. Geometrie se otiskne
+  `hash()` zdí (včetně stavu dveří) a terénu, takže zavření dveří cache samo zneplatní.
+- **MAP-5 – kdo se dívá.** Dynamický režim: tokeny družiny (`side == "party"`) na mapě; v souboji na téže mapě
+  tvorové družiny ze souboje. Výhled je společný (jako u stolu). Nastavení kampaně `vision_own_only`
+  („Každý vidí jen očima svých postav“, výchozí vypnuto) omezí *aktuální* výhled hráče na jeho postavy;
+  *prozkoumané* zůstává společné – co družina prošla, si nakreslí kdokoli z ní. DM vidí očima celé družiny.
+- **MAP-5 – prozkoumané.** `ServerCore.broadcast` po každé dávce událostí spočítá, co družina právě vidí
+  na mapě průzkumu a souboje, a nová políčka zapíše událostí `fog_revealed {map_id, cells, reason:"vision"}`
+  (v logu, takže přežijí restart). Ruční režim beze změny: DM odkrývá štětcem a oblastmi.
+- **MAP-5 – filtrování.** Hráč dostane cizí tvory a NPC tokeny jen na políčkách, která *právě* vidí; události
+  o tvorech mimo výhled zahodí (už dřív podle `creature_visible`), u pohybu cizího tvora zůstane z cesty jen
+  viditelná část; nový NPC token v mlze (`explore_token_set`) hráč nedostane. Světlo, tma a darkvision zatím
+  nejsou – dohled je neomezený (rozšíření: dosah podle světla na políčku a smyslů tvora v `party_viewers`).

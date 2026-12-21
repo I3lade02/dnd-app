@@ -410,6 +410,7 @@ func view_for(camp: Campaign, uid: String) -> Dictionary:
 
 func broadcast(camp: Campaign, events: Array) -> void:
 	# Každému připojenému členovi kampaně pošle jeho filtrované události a aktuální stav.
+	events = events + reveal_vision(camp)
 	var combat_only := true
 	for ev in events:
 		var t: String = ev.get("type", "")
@@ -437,6 +438,22 @@ func broadcast(camp: Campaign, events: Array) -> void:
 			send(conn_id, Protocol.STATE_PATCH, view_for(camp, uid))
 	if camp.pending != null and not camp.pending.prompt.is_empty():
 		_notify_prompt(camp)
+
+
+func reveal_vision(camp: Campaign) -> Array:
+	# Dynamický výhled: co družina nově uviděla (průzkum i souboj), se zapíše jako prozkoumané (fog_revealed).
+	var out: Array = []
+	var maps := {}
+	if str(camp.state.get("explore", {}).get("map_id", "")) != "":
+		maps[str(camp.state["explore"]["map_id"])] = true
+	var cd: Dictionary = camp.combat.data
+	if bool(cd.get("active", false)) and str(cd.get("map_id", "")) != "":
+		maps[str(cd["map_id"])] = true
+	for mid in maps:
+		var cells := Vision.newly_seen(camp.state, mid, cd)
+		if cells.size() > 0:
+			out.append(camp.emit(Campaign.FOG_REVEALED, {"map_id": mid, "cells": cells, "reason": "vision"}, "all"))
+	return out
 
 
 func _notify_prompt(camp: Campaign) -> void:

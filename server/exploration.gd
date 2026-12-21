@@ -149,7 +149,7 @@ static func find_path(s: Dictionary, token_id: String, to: Vector2i, as_player: 
 	var grid := explore_grid(s)
 	if not grid.in_bounds(to):
 		return {"ok": false, "reason": "Mimo mapu."}
-	var sight := Visibility.sight_of(Visibility.fog_of(s, str(ex.get("map_id", ""))))
+	var sight := Vision.sight_for(s, str(ex.get("map_id", "")), "")
 	var fog_on := as_player and Visibility.fog_active(sight)
 	var rev: Dictionary = sight.get("explored", {}) if fog_on else {}
 	var occupied := {}
@@ -247,8 +247,7 @@ static func view(s: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
 	var mid := str(ex.get("map_id", ""))
 	var m: Dictionary = s.get("maps", {}).get(mid, {})
 	var grid := TacticalGrid.data_from_map(m)
-	var fog := Visibility.fog_of(s, mid)
-	var sight := Visibility.sight_of(fog)
+	var sight := Vision.sight_for(s, mid, "" if is_dm else user_id)
 	var rev: Dictionary = sight.get("visible", {})
 	var fog_on := Visibility.fog_active(sight)
 	var toks := {}
@@ -275,8 +274,14 @@ static func filter_event(ev: Dictionary, user_id: String, s: Dictionary) -> Dict
 			out["data"].erase("tokens")
 			return out
 		TOKEN_SET:
-			if bool(d.get("token", {}).get("hidden", false)):
+			var tk: Dictionary = d.get("token", {})
+			if bool(tk.get("hidden", false)):
 				return {}
+			if str(tk.get("side", "")) != "party":
+				var fs := Vision.sight_for(s, str(s.get("explore", {}).get("map_id", "")), user_id)
+				var tp: Array = tk.get("pos", [0, 0])
+				if Visibility.fog_active(fs) and not fs.get("visible", {}).has(Vector2i(int(tp[0]), int(tp[1]))):
+					return {}
 		TOKEN_MOVED:
 			var tok: Dictionary = s.get("explore", {}).get("tokens", {}).get(str(d.get("token_id", "")), {})
 			var own := str(s.get("characters", {}).get(str(tok.get("char_id", "")), {}).get("owner_user_id", "")) == user_id
@@ -284,7 +289,7 @@ static func filter_event(ev: Dictionary, user_id: String, s: Dictionary) -> Dict
 				return ev
 			if bool(tok.get("hidden", false)):
 				return {}
-			var fog := Visibility.sight_of(Visibility.fog_of(s, str(s.get("explore", {}).get("map_id", ""))))
+			var fog := Vision.sight_for(s, str(s.get("explore", {}).get("map_id", "")), user_id)
 			if Visibility.fog_active(fog):
 				var rev: Dictionary = fog.get("visible", {})
 				var to: Array = d.get("to", [0, 0])

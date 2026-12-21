@@ -28,6 +28,7 @@ var h: int = 1
 var regions := PackedByteArray()      # bitové příznaky terénu po políčkách
 var walls: Array = []                 # zdi z dat (slovníky se stavem dveří)
 var wall_index: Dictionary = {}       # id -> index do walls
+var geom_key := ""                    # otisk geometrie (zdi včetně stavu dveří, terén) – klíč cache výhledu
 # Úsečky pro dotazy: zdi + hrany nepřístupných políček.
 var seg_a := PackedVector2Array()
 var seg_b := PackedVector2Array()
@@ -80,6 +81,7 @@ func to_data() -> Dictionary:
 
 
 func _build() -> void:
+	geom_key = "%d:%d:%d:%d" % [hash(walls), hash(regions), w, h]
 	seg_a = PackedVector2Array()
 	seg_b = PackedVector2Array()
 	seg_flags = PackedInt32Array()
@@ -382,6 +384,7 @@ func set_wall_state(id: String, state: String) -> void:
 		if seg_wall[s] == i:
 			seg_flags[s] = MapData.wall_flags(walls[i])
 	_steps.fill(0)
+	geom_key = "%d:%d:%d:%d" % [hash(walls), hash(regions), w, h]
 
 
 func door_near(cells: Array, id: String) -> bool:

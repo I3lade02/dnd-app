@@ -127,7 +127,10 @@ Poslední aktualizace: 2026-12-18
   s kliknutím (DM nabídka, hráč přepne), mlha jako textura s měkkými okraji (hráč i DM, „Pohled hráčů“).
   Průzkum, souboj, akční panel, náhled encounteru i přehled map čtou formát v2. Dlaždice a jejich nástroje
   jsou pryč. Snímky: `tools/ui_maps.gd` → `build/preview/maps-v2/`.
-- **Zbývá:** MAP-4 editor a úklid dlaždic, MAP-4 editor, MAP-5 výhled a mlha, MAP-6 UVTT,
+- **MAP-5 hotovo.** Dynamický výhled (`rules/vision.gd`): polygon viditelnosti z tokenů družiny, společný
+  výhled (nastavení kampaně „Každý vidí jen očima svých postav“), prozkoumaná políčka událostí `fog_revealed`,
+  cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: ~10 ms, z cache 0,23 ms.
+- **Zbývá:** MAP-4 editor (starý editor v1 je do té doby nefunkční), MAP-6 UVTT,
   demo mapa z Meshy a dokumentace, MAP-7 (volitelné) obrázek mapy světa.
 
 ## Jak ověřeno

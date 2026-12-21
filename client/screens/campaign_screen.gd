@@ -874,7 +874,8 @@ func _refresh_members() -> void:
 	_section(_members, "Pravidla kampaně")
 	var st: Dictionary = cs.campaign.get("settings", {})
 	for k in [["monster_rolls_public", "Hody monster vidí i hráči"], ["knockout_monsters", "Monstra na 0 HP jen omráčit"],
-			["lock_player_movement", "Zamknout pohyb hráčů mimo souboj"], ["publish_dc_results", tr("Ukázat hráči úspěch při žádosti o hod")]]:
+			["lock_player_movement", "Zamknout pohyb hráčů mimo souboj"], ["publish_dc_results", tr("Ukázat hráči úspěch při žádosti o hod")],
+			["vision_own_only", "Každý vidí jen očima svých postav"]]:
 		var cb := CheckButton.new()
 		cb.text = k[1]
 		cb.button_pressed = bool(st.get(k[0], false))
