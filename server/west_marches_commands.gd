@@ -127,6 +127,11 @@ static func handle(r, conn_id: int, camp: Campaign, uid: String, is_dm: bool, cm
 				return
 			var clean := {"width": int(w["width"]), "height": int(w["height"]), "seed": int(w.get("seed", 0)),
 				"terrain": (w["terrain"] as Array).map(func(x): return str(x)), "pins": {}}
+			if w.get("background") is Dictionary:
+				clean["background"] = r.core.map_background(uid, camp.id, str(w["background"]["asset_id"]))
+				if clean["background"].is_empty():
+					r._err(conn_id, "no_asset", "Obrázek světa není k dispozici, nahraj ho znovu.", rid)
+					return
 			for pid in w.get("pins", {}):
 				var pin: Dictionary = w["pins"][pid]
 				clean["pins"][str(pid)] = {"id": str(pid), "name": str(pin.get("name", "")).left(80),

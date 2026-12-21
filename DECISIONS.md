@@ -314,7 +314,7 @@ Formát: **datum – rozhodnutí** · proč · jak to případně změnit.
 ## Mapy v2
 
 Zadání `~/Desktop/dnd-mapy.txt` (2026-12-21). Mapa je obrázek, mřížka slouží jen pravidlům, zdi jsou úsečky.
-Práce probíhá ve větvi `maps-v2`.
+Pro změny map vznikla větev `maps-v2`.
 
 - **MAP-0 – pojistka v `deploy/deploy.sh`.** Původní `grep -q -- "--dev"` chytal i komentář „NIKDY nepřidávej
   --dev“, takže skript vždycky skončil STOP. Teď `grep -qE -- '^[^#]*--dev'`, tedy jen `--dev` mimo komentář.
@@ -467,3 +467,15 @@ Práce probíhá ve větvi `maps-v2`.
   zaznamenal jedno `asset.get` a jedno `asset.done`. Po obnovení se stejnou adresou přišel nový
   `campaign.snapshot`, na snímku zůstala jeskyně a další `asset.get` neodešlo. Webový `user://assets`
   v IndexedDB tedy přežil reload. Volba `--check-map-cache` v `tools/web_check.py` hlídá oba průchody.
+- **MAP-7 – podklad světa (21. 12. 2026).** `world.background` má shodná metadata jako podklad souboje.
+  Obrázek se přizpůsobí rozsahu světa bez deformace, buňky mohou být obdélníkové. Kreslení, kliknutí i zoom
+  používají stejný rozměr buňky. Původní `terrain` se uchová a po odebrání obrázku je znovu editovatelný.
+  Piny zůstávají na svých souřadnicích. Odkrytí se řídí stejnými poli jako u terénu. Mlha s měkkým okrajem
+  je jedna textura, jejíž pixely odpovídají buňkám světa.
+- **MAP-7 – přístup k obrázkům.** Server používá pro metadata i stažení světa `WestMarches.player_background`.
+  Hráč dostane obrázek, pokud existuje aspoň jeden odkrytý pin. Skrytí posledního pinu zamezí novému stažení
+  přes mapu světa. Dříve staženou kopii hráč přirozeně má. Pouhé id obrázku z cizí kampaně nestačí k přiřazení
+  podkladu ani k přeskočení uploadu. Totožné obrázky nadále sdílejí jeden soubor na disku.
+- **MAP-7 – kontrola na šířce 430 px.** Pevné postranní panely zakryly náhled mapy. Při nedostatku místa
+  se nástroje přesunou pod mapu a v editoru souboje se přepíná mezi monstry a družinou. Iniciativa má
+  samostatný řádek a limit oddálení 0,1 umožní zobrazit vchod do jeskyně i na telefonu.

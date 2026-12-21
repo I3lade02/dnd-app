@@ -21,8 +21,8 @@ const DECOR_NAMES := {"table": "stůl", "chest": "truhla", "barrel": "sud", "pil
 	"fire": "oheň", "stairs": "schody", "bed": "postel", "bones": "kosti"}
 const MAX_UNDO := 60
 const PICK_PX := 10.0
-const IMPORT_ACCEPT := "image/*,.dd2vtt,.uvtt,.json,.zip"
-const IMPORT_FILTERS := ["*.png, *.jpg, *.jpeg, *.webp ; Obrázky", "*.dd2vtt, *.uvtt, *.json ; Universal VTT", "*.zip ; Balíček mapy"]
+const IMPORT_ACCEPT := "image/*,.dd2vtt,.uvtt,.df2vtt,.json,.zip"
+const IMPORT_FILTERS := ["*.png, *.jpg, *.jpeg, *.webp ; Obrázky", "*.dd2vtt, *.uvtt, *.df2vtt, *.json ; Universal VTT", "*.zip ; Balíček mapy"]
 
 var cs: ClientState
 var m: Dictionary = {}
@@ -137,12 +137,11 @@ func _build() -> void:
 	grid.mouse_exited.connect(func():
 		_mouse_in = false
 		grid.queue_redraw())
-	for t in DoorMenu.view_toggles(grid, true):
-		if t.text != "Pohled hráčů":
-			top.add_child(t)
+	for t in DoorMenu.view_toggles(grid, true, false):
+		top.add_child(t)
 	top.add_child(UITheme.primary("Uložit", save, "Ctrl+S"))
 	root.add_child(UITheme.bar(top, "Bar"))
-	var mid := HBoxContainer.new()
+	var mid := BoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(mid)
 	var sc := ScrollContainer.new()
@@ -164,6 +163,13 @@ func _build() -> void:
 	side.add_theme_constant_override("separation", 6)
 	sv.add_child(side)
 	mid.add_child(grid)
+	var layout := func():
+		var narrow := size.x < 820
+		mid.vertical = narrow
+		mid.move_child(grid, 0 if narrow else 1)
+		lp.custom_minimum_size = Vector2(0, size.y * 0.4) if narrow else Vector2(320, 0)
+	resized.connect(layout)
+	layout.call_deferred()
 	var bottom := HBoxContainer.new()
 	status_l = UITheme.label("", 14, UISkin.TEXT_DIM)
 	status_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1234,7 +1240,7 @@ func import_zip(bytes: PackedByteArray) -> void:
 			_status("Balíček načten, ale obrázek se nenahrál: " + id_or_msg)
 			return
 		m["background"] = {"asset_id": id_or_msg, "mime": str(info.get("mime", AssetStore.sniff_mime(ib))),
-			"width_px": int(info.get("width", 0)), "height_px": int(info.get("height", 0))}
+			"width_px": int(info["width_px"]), "height_px": int(info["height_px"])}
 		_changed()
 		_status("Balíček načten i s obrázkem."))
 

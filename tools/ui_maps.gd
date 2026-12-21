@@ -29,6 +29,11 @@ func _initialize() -> void:
 	root.add_child(cm)
 	await _wait(1.0)
 	var cs: ClientState = cm.cs
+	if only == "" or only.contains("world"):
+		await _world_shots()
+		if only != "":
+			quit()
+			return
 	# 1) Průzkum bez obrázku, jen s geometrií jeskyně.
 	var demo: Dictionary = cs.campaign["maps"]["map_cave1"].duplicate(true)
 	var m := demo.duplicate(true)
@@ -107,12 +112,63 @@ func _initialize() -> void:
 	_show(cm)
 	cm.send("dm.end_combat", {})
 	await _wait(1.0)
-	await _editor_shots(cs)
+	await _editor_shots(cs, demo)
+	for client in [cm, cp]:
+		client.conn.close()
+		client.queue_free()
+	await process_frame
+	AssetCache.shared = null
+	await process_frame
 	print("ui_maps hotovo: ", out_dir)
 	quit(0)
 
 
-func _editor_shots(cs: ClientState) -> void:
+func _world_shots() -> void:
+	# Použij stejný obrázek i pro zkoušku pinů na mapě světa, tentokrát bez ořezu okraje.
+	var campaign := cm.screen as CampaignScreen
+	campaign.open_tab("Svět")
+	await _wait(0.3)
+	var view := campaign._world
+	await view.load_background("jeskyne.webp", FileAccess.get_file_as_bytes("res://data/demo/map_cave1_bg.bin"), 16, 12)
+	for _i in 300:
+		await process_frame
+		if not view._uploading:
+			break
+	if not view.w.has("background"):
+		push_error("Chybí obrázek světa. " + view._image_error)
+		quit(1)
+		return
+	view.w["pins"] = {
+		"camp": {"id": "camp", "name": "Tábor", "cell": [7, 2], "kind": "camp", "revealed": true},
+		"pool": {"id": "pool", "name": "Jezírko", "cell": [8, 8], "kind": "poi", "revealed": true},
+		"guard": {"id": "guard", "name": "Strážnice", "cell": [14, 5], "kind": "danger", "revealed": false}}
+	view.send.emit("wm.world_save", {"world": view.w})
+	view.dirty = false
+	await _wait(0.5)
+	view.map.center()
+	await _shot("world_image_dm")
+	var player = cm.get_script().new()
+	player.local_core = cm.local_core
+	player.dev_user = "hrac1"
+	player.auto_open = "demo"
+	player.args = {"local": true}
+	root.add_child(player)
+	await _wait(0.8)
+	var screen := player.screen as CampaignScreen
+	screen.open_tab("Svět")
+	await _wait(0.3)
+	screen._world.map.center()
+	await _shot("world_image_player")
+	player.conn.close()
+	player.queue_free()
+	await process_frame
+	AssetCache.get_shared().conn = cm.conn
+	view._remove_background()
+	await _shot("world_back_to_terrain")
+	campaign.open_tab("Mapy")
+
+
+func _editor_shots(cs: ClientState, demo: Dictionary) -> void:
 	# Editor map (MAP-4): prázdná mapa se zdmi, nahrání obrázku a zarovnání mřížky, obkreslení, dveře, terén,
 	# testovací oko, import Universal VTT a nová prázdná mapa.
 	# Sdílená cache assetů patří poslednímu klientovi (hráč) – nahrává DM.
@@ -221,6 +277,35 @@ func _editor_shots(cs: ClientState) -> void:
 	ne.save()
 	await _wait(0.5)
 	print("maps: ", cs.campaign["maps"].size())
+	# Přenos původní jeskyně do rozehrané kampaně přes stejný formát jako v editoru.
+	var archive := MapImport.export_zip(demo, bytes)
+	var file := FileAccess.open(out_dir.path_join("goblinni-doupe.zip"), FileAccess.WRITE)
+	if file == null or archive.is_empty() or not file.store_buffer(archive):
+		push_error("Balíček jeskyně se nepodařilo uložit.")
+		quit(1)
+		return
+	file.close()
+	cm._show_editor("")
+	await _wait(0.5)
+	var imported := cm.screen as MapEditor
+	var new_id: String = imported.m["id"]
+	await imported.import_file("goblinni-doupe.zip", archive)
+	for _i in 300:
+		await process_frame
+		if imported.busy == "":
+			break
+	var bg = imported.m.get("background")
+	# Po načtení JSON jsou i celočíselné souřadnice typu float.
+	var walls_ok: bool = JsonUtil.normalize(imported.m["walls"]) == demo["walls"]
+	var original: Dictionary = demo["background"]
+	if not (bg is Dictionary) or bg["asset_id"] != original["asset_id"] \
+			or int(bg["width_px"]) != int(original["width_px"]) or int(bg["height_px"]) != int(original["height_px"]) \
+			or imported.m["id"] != new_id or not walls_ok:
+		push_error("Import jeskyně selhal. %s, id %s (čekám %s), podklad %s (čekám %s), shoda zdí %s" % [
+			imported.status_l.text, imported.m["id"], new_id, bg, original, walls_ok])
+		quit(1)
+		return
+	await _shot("editor_import_zip")
 
 
 static func make_uvtt(m: Dictionary, bytes: PackedByteArray) -> String:

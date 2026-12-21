@@ -50,7 +50,9 @@ func _layout() -> void:
 	if _mid == null:
 		return
 	var compact := size.x < 1000.0
-	_mid.vertical = compact
+	if compact != _mid.vertical:
+		_mid.vertical = compact
+		_refresh_top()
 	if compact:
 		_mid.move_child(grid, 0)
 		_left_panel.custom_minimum_size = Vector2(0, size.y * 0.4)
@@ -179,7 +181,7 @@ func _refresh_top() -> void:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.custom_minimum_size = Vector2(200, 0)
 	top.add_child(UITheme.expand(title))
-	var narrow := is_inside_tree() and get_viewport_rect().size.x < 1000.0
+	var narrow := _mid.vertical
 	if not narrow:
 		top.add_child(UITheme.playback_controls())
 	for t in DoorMenu.view_toggles(grid, cs.is_dm()):

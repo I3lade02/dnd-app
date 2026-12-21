@@ -222,7 +222,7 @@ func test_client_cache_loopback() -> void:
 	dmc.conn = dm
 	var plc := AssetCache.new(dir.path_join("cache_pl"))
 	plc.conn = pl
-	pl.message.connect(func(t, p, _id): plc.on_message(t, p))
+	pl.message.connect(plc.on_message.unbind(1))
 	var png := _png(700, 500, 11)
 	var result := {}
 	dmc.upload("demo", png, func(ok, idm, info): result["ok"] = ok; result["id"] = idm; result["info"] = info)
@@ -268,9 +268,17 @@ func test_client_cache_loopback() -> void:
 	f.close()
 	var plc2 := AssetCache.new(dir.path_join("cache_pl"))
 	plc2.conn = pl
+	pl.message.connect(plc2.on_message.unbind(1))
 	assert_eq(plc2.texture(id), null)
 	assert_false(FileAccess.file_exists(dir.path_join("cache_pl").path_join(id + ".png")), "rozbitý soubor smazán")
 	assert_true(plc2.is_downloading(id))
+	for _i in 100:
+		pl.poll()
+		if not plc2.is_downloading(id):
+			break
+	assert_true(plc2.image_bytes(id) == png, "poškozený obrázek se stáhl znovu")
+	plc.conn = null
+	plc2.conn = null
 	dm.close()
 	pl.close()
 
@@ -290,3 +298,21 @@ func test_demo_background_is_seeded_once() -> void:
 	assert_eq(restored["background"]["asset_id"], id)
 	assert_true(restarted.assets.has(id))
 	assert_eq(MapData.find_wall(restored["walls"], "door1")["state"], "open", "restart nepřepsal rozehranou hru")
+
+
+func test_unrelated_campaign_cannot_link_background_by_id() -> void:
+	var core := _setup()
+	var bytes := _png(20, 20, 9)
+	var aid: String = core.assets.store(bytes, "image/png", "cizi", "jina_kampan")["asset_id"]
+	var world := WestMarches.default_world(13)
+	world["background"] = {"asset_id": aid}
+	assert_eq(_msg(core, 1, "wm.world_save", {"world": world})["p"]["code"], "no_asset")
+	var map := MapData.blank("test", "Test", 4, 4)
+	map["background"] = world["background"]
+	assert_eq(_msg(core, 1, "dm.save_map", {"map": map})["p"]["code"], "no_asset")
+	var up := _msg(core, 1, Protocol.ASSET_UPLOAD_BEGIN, {"campaign_id": "demo", "mime": "image/png",
+		"size": bytes.size(), "sha256": aid})
+	assert_has(up["p"], "upload_id")
+	assert_false(core.asset_allowed(core.user_of(1)["id"], aid))
+	assert_eq(_upload(core, 1, bytes)["t"], Protocol.OK)
+	assert_true(core.asset_allowed(core.user_of(1)["id"], aid))

@@ -42,6 +42,13 @@ Do podkladu nepiš tajné poznámky. Hráč si může v mezipaměti otevřít ce
 **Ukázka** „Goblinní doupě“ se vytvoří s novou demo kampaní. Pokud už máš rozehráno, spusť
 `DEV_DATA_DIR="$HOME/dnd-app-data-maps-v2" scripts/run_local.sh` pro samostatné demo bez smazání uložené hry.
 
+### Vlastní mapa světa
+
+V záložce **Svět** vyber **Nahrát obrázek…**, zvol PNG, JPEG nebo WebP a klikni na **Uložit**.
+Piny se přenesou i při výměně obrázku. Hráčům se zobrazí okolí míst označených **Hráči ho znají**.
+Po odkrytí prvního pinu se jim do mezipaměti stáhne celý obrázek. Tlačítko **Vrátit terén**
+znovu zobrazí původní terén včetně ručních úprav.
+
 ## Testy
 
 ```

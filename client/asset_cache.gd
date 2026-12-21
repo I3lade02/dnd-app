@@ -177,8 +177,11 @@ func _save(id: String, bytes: PackedByteArray, mime: String) -> void:
 
 # --- Nahrávání (DM) ---------------------------------------------------------------------
 
-func upload(campaign_id: String, bytes: PackedByteArray, done: Callable) -> void:
-	# done(ok: bool, asset_id_or_message: String, info: Dictionary)
+func upload(campaign_id: String, bytes: PackedByteArray, on_complete: Callable) -> void:
+	# Záložku světa nebo editor lze zavřít ještě před odpovědí serveru.
+	var done := func(ok: bool, asset_id_or_message: String, info: Dictionary):
+		if on_complete.is_valid():
+			on_complete.call(ok, asset_id_or_message, info)
 	var mime := AssetStore.sniff_mime(bytes)
 	var img := AssetStore.load_image(bytes, mime)
 	if img == null:

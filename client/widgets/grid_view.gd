@@ -11,6 +11,7 @@ signal cell_hovered(cell: Vector2i)
 signal door_clicked(door_id: String, button: int)
 
 const CELL := UISkin.CELL
+const MIN_ZOOM := 0.1
 
 var cs: ClientState
 var source: Dictionary = {}          # jiný zdroj než souboj: {grid, map_id, creatures} (průzkum, editor, stůl)
@@ -136,7 +137,7 @@ func center_map() -> void:
 	var h := int(g.get("h", 10))
 	if size.x <= 10:
 		return
-	zoom = clampf(minf(size.x / (w * CELL + 40.0), size.y / (h * CELL + 40.0)), 0.35, 1.3)
+	zoom = clampf(minf(size.x / (w * CELL + 40.0), size.y / (h * CELL + 40.0)), MIN_ZOOM, 1.3)
 	cam = (size - Vector2(w, h) * CELL * zoom) / 2.0
 
 
@@ -321,7 +322,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 func _zoom_at(p: Vector2, f: float) -> void:
 	var old := zoom
-	zoom = clampf(zoom * f, 0.3, 2.5)
+	zoom = clampf(zoom * f, MIN_ZOOM, 2.5)
 	user_moved = true
 	cam = p - (p - cam) * (zoom / old)
 	queue_redraw()

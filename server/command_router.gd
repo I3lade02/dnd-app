@@ -698,15 +698,11 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				_err(conn_id, "bad_map", "\n".join(errs), rid)
 				return
 			if mp.get("background") is Dictionary:
-				# Podklad musí na serveru existovat; rozměry a typ bere server z vlastního indexu assetů.
 				var aid := str(mp["background"].get("asset_id", ""))
-				if not core.assets.has(aid):
-					_err(conn_id, "no_asset", "Obrázek mapy na serveru chybí, nahraj ho znovu.", rid)
+				mp["background"] = core.map_background(uid, camp.id, aid)
+				if mp["background"].is_empty():
+					_err(conn_id, "no_asset", "Obrázek mapy není k dispozici, nahraj ho znovu.", rid)
 					return
-				var ai: Dictionary = core.assets.info(aid)
-				mp["background"] = {"asset_id": aid, "mime": ai.get("mime", ""), "width_px": int(ai.get("width_px", 0)),
-					"height_px": int(ai.get("height_px", 0))}
-				core.assets.link_campaign(aid, camp.id)
 			evs.append(camp.emit(Campaign.MAP_SAVED, {"map": mp}, "dm", g))
 		"save_encounter":
 			var en: Dictionary = p.get("encounter", {})

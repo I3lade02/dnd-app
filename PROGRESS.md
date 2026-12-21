@@ -1,6 +1,6 @@
 # PROGRESS.md – stav projektu Tabletop
 
-Poslední aktualizace: 2026-12-18
+Poslední aktualizace: 2026-12-21
 
 ## Hotovo
 
@@ -16,8 +16,7 @@ Poslední aktualizace: 2026-12-18
 - **M2 – Data**: validátor obsahu (`tools/validate_content.gd`, 0 chyb), demo mapa „Goblinní doupě“ (24×16,
   mlha, dveře, skrytá past, oblasti s textem), encounter „Hlídka goblinů“ (4 goblini – jeden skrytý – a vlk),
   demo kampaň s wiki, 4 předpřipravené postavy (Thorin, Pip, Mara, Elarin), tabulky jmen.
-- **M3 – UI souboje**: mapa kreslená kódem (dlaždice, zdi, dveře, voda, sutiny, pasti jen DM, mlha – hráči černá,
-  DM poloprůhledná), tokeny (barva strany, iniciály, kroužek HP / stav u monster, stavy, aktivní, mrtví šedí),
+- **M3 – UI souboje**: mapa s obrázkem nebo čistou mřížkou, dveře, mlha a skryté pasti pro DM, tokeny (barva strany, iniciály, kroužek HP / stav u monster, stavy, aktivní, mrtví šedí),
   overlaye (dosah pohybu, cesta s cenou a varováním před příležitostným útokem, dosah útoku, cíle, náhled oblasti
   kouzla), kostka d20 s animací (zlatá 20, červená 1), přehrávač událostí (pohyb po polích, bliknutí, čísla
   zranění, „Vedle!“, otřes kamery při kritickém zásahu, rychlost 1×/2×/vyp), panel akcí s lokální validací,
@@ -41,14 +40,12 @@ Poslední aktualizace: 2026-12-18
   webový klient v prohlížeči (headless Chrome) – přihlášení, kampaň i živý souboj přes `ws://…:9080`.
   **Neověřeno (nesmělo se):** build Docker image, nginx v kontejneru, nasazení na k3s.
 
-- **M8 – Průzkum**: režim průzkumu (DM: Mapy » „Průzkum zde“) s volným pohybem tokenů, náhledem cesty,
+- **M8 – Průzkum**: režim průzkumu (DM: Mapy » „Začít průzkum“) s volným pohybem tokenů, náhledem cesty,
   dveřmi, zámkem pohybu hráčů, štětcem mlhy (1 / 3×3 / 5×5), odkrýváním oblastí, panelem oblasti (text
   k přečtení „Poslat hráčům“, poznámka DM), NPC tokeny (i skryté) a generátorem rychlých NPC z tabulek;
   handouty všem / jednomu hráči (okno u hráče, seznam ve Wiki); žádost o hod; souboj spuštěný z průzkumu
-  zachová pozice a po souboji se do průzkumu vrátí. **Editor map** (Mapy » Upravit / + Nová mapa): podlaha
-  (10 druhů dlaždic), zdi, guma, obdélník, dveře (zavřené / zamčené / skryté / otevřené), pasti s poznámkou,
-  dekorace, oblasti s textem a poznámkou, spawn body, velikost, mlha, undo/redo (Ctrl+Z / Ctrl+Y),
-  export/import JSON. **Režim stolu** (`?view=table`, `--view=table`, `run_local.sh --table`).
+  zachová pozice a po souboji se do průzkumu vrátí. **Editor map** (Mapy → Upravit / Nová mapa)
+  používá formát v2, viz MAP-4. **Režim stolu** (`?view=table`, `--view=table`, `run_local.sh --table`).
 - **M9 – Kampaň**: **postup na úroveň 2–3** (karta postavy » „Postoupit na úroveň“ při 300 / 900 XP, DM kdykoli;
   dialog ukáže HP, schopnosti, sloty a nové volby – Scholar, kniha kouzel, připravená kouzla – s kontrolou
   pravidel). Schopnosti úrovní 2–3: Action Surge, Tactical Mind (ručně), Champion (Improved Critical,
@@ -66,7 +63,7 @@ Poslední aktualizace: 2026-12-18
   oznámení v logu a v Deníku). **Nástěnka**: pověsti od DM (skryté / zveřejněné, odměna, poznámka DM), návrhy
   výprav od hráčů s přihlašováním „Chci jít“ a uzavřením, **downtime** (hráč pošle žádost za svou postavu – nákup,
   výroba, trénink, dopis NPC, pátrání; DM odpoví a může přidat/ubrat zlato, XP a předmět; žádost vidí jen autor
-  a DM). **Svět**: mapa světa kreslená kódem (generátor terénu, štětec terénu 1/3×3/5×5, piny osada / tábor /
+  a DM). **Svět**: mapa světa (obrázek nebo generátor terénu, štětec terénu 1/3×3/5×5, piny osada / tábor /
   doupě / ruina / místo / nebezpečí, odkaz do wiki, bezpečné místo, poznámka DM, odkrytí hráčům); hráč vidí jen
   odkryté piny a terén kolem nich. **Návrat do bezpečí**: při „Ukončit sezení…“ DM odškrtne, kdo zůstal venku
   a kde; postava je označená na kartě (DM ji může vrátit) a zmínka je ve shrnutí sezení. **Deník** ukazuje příští
@@ -86,11 +83,6 @@ Poslední aktualizace: 2026-12-18
   v klientovi. Horní lišta souboje, průzkumu i stolu má přepínače **Animace** (1×, 2×, vypnuto) a **Zvuk**.
   Nastavení se ukládá lokálně. Vypnutí animací, vrácení akce a nový snímek stavu ukončí rozehrané efekty.
   Při obnovení spojení se doplní log a režim stolu zachová pohled hráčů. DC u žádosti o hod vidí jen DM.
-
-- **Grafika mapy (po M12).** Povrchy mapy (kámen, dlaždice, hlína, suť, voda, bláto, křoví, tráva, led, dřevo),
-  zdivo a skalní stěny mají textury vygenerované v Meshy. Zdi vrhají stín na podlahu, dveře jsou dřevěné
-  (otevřené, zamčené, svislé), opakování vzoru tlumí nepravidelné ztmavení. Platí pro souboj, průzkum,
-  režim stolu i editor map.
 
 - **Portréty (po M12).** 83 portrétů z Meshy (monstra, postavy podle druhu/povolání/pohlaví, NPC podle povolání).
   Jsou na žetonech na mapě, v liště iniciativy, v panelu vybraného tvora, na kartách postav, v hlavičce karty
@@ -120,7 +112,6 @@ Poslední aktualizace: 2026-12-18
   kouscích jen pro DM, stahování po kouscích s průběhem a pokračováním po výpadku, práva (DM vždy, hráč jen
   aktivní nebo viděné mapy), klientská cache `user://assets` s kontrolou sha256 (`client/asset_cache.gd`),
   lokální hra čte přímo z úložiště serveru. Test `test_assets` pokrývá také přenos mezi DM a hráčem.
-  Úklid nepoužívaných assetů (GC) zatím není: smazaná mapa nechá obrázek na disku serveru.
 - **MAP-3 hotovo.** Klient kreslí mapy v2: obrázek zarovnaný k mřížce (jen pod mřížkou), prázdná mapa barvou,
   terén, mřížka s přepínačem, zdi pro DM barevně (přepínač „Zdi“), na prázdné mapě pro všechny, ikony dveří
   s kliknutím (DM nabídka, hráč přepne), mlha jako textura s měkkými okraji (hráč i DM, „Pohled hráčů“).
@@ -132,11 +123,13 @@ Poslední aktualizace: 2026-12-18
   zpět / znovu, export a import .zip. Import UVTT a zmenšení obrázku do WebP (`client/map_import.gd`).
 - **MAP-5 hotovo.** Dynamický výhled (`rules/vision.gd`): polygon viditelnosti z tokenů družiny, společný
   výhled (nastavení kampaně „Každý vidí jen očima svých postav“), prozkoumaná políčka událostí `fog_revealed`,
-  cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: ~10 ms, z cache 0,23 ms.
+  cizí tvory a NPC hráč dostane jen ve výhledu. Výkon 60×60 / 372 zdí / 6 tokenů: 10,5 ms, z cache 0,23 ms.
 - **MAP-6 hotovo.** Import Universal VTT (`.dd2vtt`, `.uvtt`, `.df2vtt`), nový podklad jeskyně z Meshy,
   37 úseček zdí, dveře do strážnice, pět oblastí s textem a upravená Hlídka goblinů. Návod je v README,
   záloha obrázků v DEPLOY. Nové demo vznikne v prázdném datovém adresáři, uložené kampaně se nepřepisují.
-- **MAP-7** je volitelné rozšíření o podklad mapy světa.
+- **MAP-7 hotovo.** Ve Světě může DM nahrát, vyměnit nebo odebrat obrázek. Piny i ručně upravený terén zůstávají.
+  Hráč smí stáhnout podklad po odkrytí prvního pinu. Rozložení editorů, mapy světa a lišty souboje se
+  na úzkých displejích přizpůsobí dostupné šířce.
 
 ### Omezení map
 
@@ -147,7 +140,7 @@ Poslední aktualizace: 2026-12-18
 
 ## Jak ověřeno
 
-- `scripts/test.sh` – 243 testů, všechny procházejí. Síťové testy zahrnují souboj tří klientů a obnovení
+- `scripts/test.sh` – 246 testů, všechny procházejí. Síťové testy zahrnují souboj tří klientů a obnovení
   spojení stolu přihlášeného přes účet DM. Ověřen je i přenos obrázku ve více zprávách přes WebSocket,
   průzkum s mlhou a přechod do souboje se zachováním pozice. `scripts/test.sh --filter=playback` ověřuje přehrávání událostí,
   kostky, rychlost, zvuky, vrácení akce a doplnění logu po výpadku.
@@ -167,7 +160,8 @@ Poslední aktualizace: 2026-12-18
 - `tools/ui_bot.gd` – end-to-end test přes skutečný server: DM a hráč v samostatných oknech (žádost o hod,
   tvorba a schválení postavy, celý souboj z pohledu hráče s mlhou a skrytým goblinem).
 - `tools/ui_maps.gd` – snímky map v2 (průzkum a souboj na prázdné mapě i na mapě s obrázkem, pohled DM se zdmi
-  i bez nich, pohled hráče s mlhou, editor, import) do `build/preview/maps-v2/`.
+  i bez nich, pohled hráče s mlhou, editor, import, podklad světa a návrat k terénu) do `build/preview/maps-v2/`.
+  Ve stejné složce vzniká `goblinni-doupe.zip`. Nástroj ho načte jako novou mapu a ověří rozměry a zdi.
 - `tools/ui_tour.gd` – prohlídka nového UI: `--resolution 1600x900` (desktop) i `--resolution 430x900` (telefon);
   všechny obrazovky bez chyb skriptů. Webový export s novým UI v headless Chrome jako DM (sekce Postavy) bez chyb.
 - `tools/web_check.py` – export map v2 v headless Chrome. Hráč otevřel souboj s mlhou a po obnovení

@@ -70,6 +70,11 @@ func _initialize() -> void:
 	cm.send("dm.start_combat", {"encounter_id": "enc_goblins", "character_ids": ["ch_thorin", "ch_pip", "ch_mara", "ch_elarin"], "reveal_hidden": false})
 	await _wait(2.0)
 	await _shot("08_combat")
+	cm.conn.close()
+	cm.queue_free()
+	await process_frame
+	AssetCache.shared = null
+	await process_frame
 	quit()
 
 

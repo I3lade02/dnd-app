@@ -1,4 +1,4 @@
-# world_map.gd – kreslení mapy světa (kap. 9): terén po buňkách kreslený kódem (pláně, les, kopce, hory, voda,
+# world_map.gd – kreslení mapy světa (kap. 9): obrázek nebo terén po buňkách kreslený kódem (pláně, les, kopce, hory, voda,
 # bažina, cesta; neznámé buňky jako tmavý pergamen), piny lokací s názvy, výběr a náhled štětce. Posun pravým
 # tlačítkem / gestem, zoom kolečkem. Signály klik / tah / najetí na buňku – logiku řeší WorldView.
 class_name WorldMap
@@ -15,7 +15,14 @@ const COLORS := {"p": Color(0.55, 0.62, 0.36), "f": Color(0.25, 0.42, 0.22), "h"
 const PIN_COLORS := {"town": Color(0.95, 0.85, 0.45), "camp": Color(0.55, 0.85, 0.5), "dungeon": Color(0.85, 0.35, 0.3),
 	"ruin": Color(0.75, 0.7, 0.65), "poi": Color(0.55, 0.75, 0.95), "danger": Color(0.95, 0.45, 0.2)}
 
-var world: Dictionary = {}
+var cell_size := Vector2.ONE * CELL
+var world: Dictionary = {}:
+	set(value):
+		var next_size := scaled_cell_size(value)
+		if cell_size != next_size or world.get("width") != value.get("width") or world.get("height") != value.get("height"):
+			_centered = false
+		world = value
+		cell_size = next_size
 var dm := false
 var selected_pin := ""
 var hover := Vector2i(-1, -1)
@@ -25,9 +32,27 @@ var zoom := 1.0
 var _pan := false
 var _painting := false
 var _centered := false
+var _fog_rows: Array = []
+var _fog_tex: ImageTexture
+
+
+static func scaled_cell_size(data: Dictionary) -> Vector2:
+	# Piny jsou v buňkách světa. Při jiném poměru stran podkladu mohou být buňky obdélníkové.
+	if data.get("background") is Dictionary:
+		var bg: Dictionary = data["background"]
+		var px := Vector2(float(bg.get("width_px", 0)), float(bg.get("height_px", 0)))
+		if px.x > 0 and px.y > 0:
+			var step := px / Vector2(data["width"], data["height"])
+			return CELL * step / maxf(step.x, step.y)
+	return Vector2.ONE * CELL
 
 
 func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var ac := AssetCache.get_shared()
+	ac.asset_ready.connect(func(_id): queue_redraw())
+	ac.asset_progress.connect(func(_id, _got, _total): queue_redraw())
+	ac.asset_failed.connect(func(_id, _message): queue_redraw())
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(func():
@@ -41,18 +66,19 @@ func center() -> void:
 	if w <= 0 or size.x <= 10:
 		return
 	_centered = true
-	zoom = clampf(minf(size.x / (w * CELL + 40.0), size.y / (h * CELL + 40.0)), 0.3, 2.0)
-	cam = (size - Vector2(w, h) * CELL * zoom) / 2.0
+	var extent := Vector2(w, h) * cell_size
+	zoom = clampf(minf(size.x / (extent.x + 40.0), size.y / (extent.y + 40.0)), 0.05, 2.0)
+	cam = (size - extent * zoom) / 2.0
 	queue_redraw()
 
 
 func to_cell(p: Vector2) -> Vector2i:
-	var c := (p - cam) / (CELL * zoom)
+	var c := (p - cam) / (cell_size * zoom)
 	return Vector2i(floori(c.x), floori(c.y))
 
 
 func cell_rect(c: Vector2i) -> Rect2:
-	return Rect2(cam + Vector2(c) * CELL * zoom, Vector2.ONE * CELL * zoom)
+	return Rect2(cam + Vector2(c) * cell_size * zoom, cell_size * zoom)
 
 
 func in_bounds(c: Vector2i) -> bool:
@@ -95,7 +121,7 @@ func _gui_input(ev: InputEvent) -> void:
 
 
 func _zoom_at(p: Vector2, f: float) -> void:
-	var nz := clampf(zoom * f, 0.3, 3.0)
+	var nz := clampf(zoom * f, 0.05, 3.0)
 	cam = p - (p - cam) * (nz / zoom)
 	zoom = nz
 	queue_redraw()
@@ -104,17 +130,22 @@ func _zoom_at(p: Vector2, f: float) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.08, 0.09))
 	var rows: Array = world.get("terrain", [])
-	var s := CELL * zoom
-	for y in rows.size():
-		var r: String = str(rows[y])
-		for x in r.length():
-			var rect := cell_rect(Vector2i(x, y))
-			if rect.end.x < 0 or rect.end.y < 0 or rect.position.x > size.x or rect.position.y > size.y:
-				continue
-			_draw_cell(r[x], rect, x, y, s)
+	var s := minf(cell_size.x, cell_size.y) * zoom
+	var bounds := Rect2(cam, Vector2(world.get("width", 0), world.get("height", 0)) * cell_size * zoom)
+	var has_image := world.get("background") is Dictionary
+	if has_image:
+		_draw_image(bounds, rows)
+	else:
+		for y in rows.size():
+			var r: String = str(rows[y])
+			for x in r.length():
+				var rect := cell_rect(Vector2i(x, y))
+				if rect.end.x < 0 or rect.end.y < 0 or rect.position.x > size.x or rect.position.y > size.y:
+					continue
+				_draw_cell(r[x], rect, x, y, s)
 	# Okraj mapy
 	if rows.size() > 0:
-		draw_rect(Rect2(cam, Vector2(float(world.get("width", 0)), float(world.get("height", 0))) * s), Color(0, 0, 0, 0.6), false, 2.0)
+		draw_rect(bounds, Color(0, 0, 0, 0.6), false, 2.0)
 	# Piny
 	var font := get_theme_default_font()
 	for pid in world.get("pins", {}):
@@ -146,6 +177,29 @@ func _draw() -> void:
 				var hc := hover + Vector2i(dx, dy)
 				if in_bounds(hc):
 					draw_rect(cell_rect(hc), Color(1, 1, 1, 0.5), false, 1.5)
+
+
+func _draw_image(bounds: Rect2, rows: Array) -> void:
+	var ac := AssetCache.get_shared()
+	var aid := str(world["background"]["asset_id"])
+	var tex := ac.texture(aid)
+	if tex == null:
+		var msg := "Načítám mapu… %d %%" % int(ac.progress_of(aid) * 100) if ac.is_downloading(aid) else "Obrázek mapy není dostupný."
+		draw_string(get_theme_default_font(), bounds.get_center() - Vector2(102, 0), msg)
+		return
+	draw_texture_rect(tex, bounds, false)
+	if dm:
+		return
+	# Jeden pixel na buňku jako v GridView. Odkrytí určuje stejná maska jako u původního terénu.
+	if _fog_tex == null or _fog_rows != rows:
+		_fog_rows = rows.duplicate()
+		var img := Image.create(int(world["width"]), int(world["height"]), false, Image.FORMAT_RGBA8)
+		for y in rows.size():
+			var row := str(rows[y])
+			for x in row.length():
+				img.set_pixel(x, y, UISkin.BG if row[x] == "?" else Color(UISkin.BG, 0.0))
+		_fog_tex = ImageTexture.create_from_image(img)
+	draw_texture_rect(_fog_tex, bounds, false)
 
 
 func _draw_cell(t: String, r: Rect2, x: int, y: int, s: float) -> void:

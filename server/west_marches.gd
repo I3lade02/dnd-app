@@ -101,6 +101,15 @@ static func visible_cells(world: Dictionary) -> Dictionary:
 	return out
 
 
+static func player_background(world: Dictionary) -> Dictionary:
+	# Stejná podmínka pro snapshot, událost i povolení stahování přes asset.get.
+	if world.get("background") is Dictionary:
+		for pin in world.get("pins", {}).values():
+			if bool(pin.get("revealed", false)):
+				return world["background"]
+	return {}
+
+
 static func world_for_player(world: Dictionary, wiki: Dictionary) -> Dictionary:
 	if world.is_empty():
 		return {}
@@ -122,7 +131,11 @@ static func world_for_player(world: Dictionary, wiki: Dictionary) -> Dictionary:
 			if not bool(wiki.get(str(pin.get("wiki_id", "")), {}).get("players_know", false)):
 				p2.erase("wiki_id")
 			pins[pid] = p2
-	return {"width": world.get("width", 0), "height": world.get("height", 0), "terrain": rows, "pins": pins}
+	var out := {"width": world.get("width", 0), "height": world.get("height", 0), "terrain": rows, "pins": pins}
+	var bg := player_background(world)
+	if not bg.is_empty():
+		out["background"] = bg.duplicate()
+	return out
 
 
 static func validate_world(w: Dictionary) -> String:
@@ -130,6 +143,9 @@ static func validate_world(w: Dictionary) -> String:
 	var hh := int(w.get("height", 0))
 	if ww < 8 or hh < 8 or ww > 120 or hh > 120:
 		return "Mapa světa musí mít 8–120 buněk na šířku i výšku."
+	var bg = w.get("background")
+	if bg != null and (not (bg is Dictionary) or not AssetStore.valid_id(str(bg.get("asset_id", "")))):
+		return "Neplatný obrázek mapy světa."
 	var rows: Array = w.get("terrain", [])
 	if rows.size() != hh:
 		return "Terén neodpovídá výšce mapy."

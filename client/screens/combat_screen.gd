@@ -85,6 +85,7 @@ func _build() -> void:
 	root.add_theme_constant_override("separation", 0)
 	add_child(root)
 	# Horní lišta
+	var header := BoxContainer.new()
 	var top := HBoxContainer.new()
 	init_bar = InitiativeBar.new()
 	init_bar.cs = cs
@@ -96,11 +97,15 @@ func _build() -> void:
 	scroll_init.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_init.custom_minimum_size = Vector2(0, 46)
 	scroll_init.add_child(init_bar)
-	top.add_child(scroll_init)
+	header.add_child(scroll_init)
+	header.add_child(top)
+	var layout_header := func(): header.vertical = size.x < 720
+	resized.connect(layout_header)
+	layout_header.call_deferred()
 	_playback = UITheme.playback_controls()
 	top.add_child(_playback)
 	top.add_child(UITheme.ghost("‹ Kampaň", func(): leave.emit(), "Zpět na přehled kampaně (souboj běží dál)"))
-	root.add_child(UITheme.bar(top, "Bar"))
+	root.add_child(UITheme.bar(header, "Bar"))
 	# Střed
 	var mid := BoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL

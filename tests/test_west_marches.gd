@@ -170,3 +170,66 @@ func test_session_end_marks_safety() -> void:
 	assert_true(SessionLog.summary_text(sess, camp.state["characters"]).contains("Mimo bezpečí zůstává: Pip (ve Staré věži)"))
 	_msg(core, 1, "wm.safety", {"char_id": "ch_pip", "safe": true})
 	assert_true(bool(camp.state["characters"]["ch_pip"]["safety"]["safe"]))
+
+
+func test_world_image_visibility_and_persistence() -> void:
+	var core := _setup()
+	var dm := str(core.user_of(1)["id"])
+	var player := str(core.user_of(2)["id"])
+	var w := WestMarches.default_world(42, 16, 10)
+	w["pins"] = {"town": {"cell": [2, 2], "name": "Lomná", "revealed": false, "dm_note": "tajemství"},
+		"tower": {"cell": [14, 8], "name": "Věž", "revealed": false}}
+	w["background"] = "chyba"
+	assert_eq(_msg(core, 1, "wm.world_save", {"world": w})["p"]["code"], "bad_world")
+	w["background"] = {"asset_id": "0".repeat(64)}
+	assert_eq(_msg(core, 1, "wm.world_save", {"world": w})["p"]["code"], "no_asset")
+	var bytes := Image.create(64, 32, false, Image.FORMAT_RGB8).save_png_to_buffer()
+	var id: String = core.assets.store(bytes, "image/png", dm, "demo")["asset_id"]
+	w["background"] = {"asset_id": id, "width_px": 999, "mime": "image/jpeg", "note": "tajemství"}
+	assert_eq(_msg(core, 2, "wm.world_save", {"world": w})["t"], Protocol.ERROR)
+	assert_eq(_msg(core, 1, "wm.world_save", {"world": w})["t"], Protocol.OK)
+	var expected := {"asset_id": id, "mime": "image/png", "width_px": 64, "height_px": 32}
+	assert_eq(_view(1)["world"]["background"], expected)
+	assert_true(core.asset_allowed(dm, id))
+	assert_false(core.asset_allowed(player, id))
+	assert_not_has(_view(2)["world"], "background")
+	assert_not_has(_events(2, WestMarches.WORLD_SAVED).back()["data"]["world"], "background")
+	_msg(core, 1, "wm.pin_reveal", {"pin_id": "town", "revealed": true})
+	var view: Dictionary = _view(2)["world"]
+	assert_eq(view["background"], expected)
+	assert_true(core.asset_allowed(player, id))
+	assert_not_has(view["pins"], "tower")
+	assert_not_has(view["pins"]["town"], "dm_note")
+	assert_eq(view["terrain"][8][14], "?")
+	assert_ne(view["terrain"][2][2], "?")
+	var restored := ServerCore.new(core.data_dir, true)
+	assert_true(restored.asset_allowed(player, id))
+	assert_eq(restored.get_campaign("demo").state["world"]["background"]["asset_id"], id)
+	_msg(core, 1, "wm.pin_reveal", {"pin_id": "town", "revealed": false})
+	assert_false(core.asset_allowed(player, id))
+	assert_not_has(_view(2)["world"], "background")
+	w.erase("background")
+	_msg(core, 1, "wm.world_save", {"world": w})
+	assert_not_has(_view(1)["world"], "background")
+	assert_eq(_view(1)["world"]["terrain"], w["terrain"])
+	assert_eq(_view(1)["world"]["pins"].size(), 2)
+
+
+func test_world_image_aspect_ratio_and_pin_picking() -> void:
+	var w := WestMarches.default_world(42, 20, 10)
+	var map := WorldMap.new()
+	map.size = Vector2(940, 630)
+	map.world = w
+	assert_eq(map.cell_size, Vector2.ONE * WorldMap.CELL)
+	for dims in [Vector2i(640, 480), Vector2i(500, 1400), Vector2i(2048, 512)]:
+		w["background"] = {"width_px": dims.x, "height_px": dims.y}
+		map.world = w
+		map.center()
+		var extent := map.cell_rect(Vector2i(19, 9)).end - map.cam
+		assert_true(is_equal_approx(extent.aspect(), Vector2(dims).aspect()))
+		assert_true(extent.x <= map.size.x and extent.y <= map.size.y)
+		for c in [Vector2i.ZERO, Vector2i(7, 5), Vector2i(19, 9)]:
+			var p := map.cell_rect(c).get_center()
+			map._zoom_at(p, 1.15)
+			assert_eq(map.to_cell(p), c, "pin i po přiblížení")
+	map.free()

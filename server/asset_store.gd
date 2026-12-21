@@ -150,8 +150,8 @@ func upload_begin(uid: String, campaign_id: String, p: Dictionary, now_ms: int) 
 		return _err("too_big", "Obrázek je větší než %d MB." % (MAX_BYTES / 1024 / 1024))
 	if not valid_id(sha):
 		return _err("bad_hash", "Chybí kontrolní součet obrázku.")
-	if has(sha):
-		link_campaign(sha, campaign_id)
+	# Znalost hashe z jiné kampaně nestačí. Při prvním nahrání do této kampaně vyžaduj skutečná data.
+	if has(sha) and info(sha).get("campaign_ids", []).has(campaign_id):
 		return {"ok": true, "asset_id": sha, "exists": true, "info": index[sha].duplicate(true)}
 	var mine := 0
 	for u in uploads.values():
@@ -213,16 +213,11 @@ static func map_ids_using(s: Dictionary, asset_id: String) -> Array:
 		var bg = s["maps"][mid].get("background")
 		if bg is Dictionary and str(bg.get("asset_id", "")) == asset_id:
 			out.append(mid)
-	var wm = s.get("world_map", {})
-	if wm is Dictionary and wm.get("background") is Dictionary and str(wm["background"].get("asset_id", "")) == asset_id:
-		out.append("__world__")
 	return out
 
 
 static func player_may_see_map(s: Dictionary, mid: String, combat_map_id: String = "") -> bool:
 	# Hráč stáhne obrázek jen mapy, která je teď aktivní (průzkum, souboj) nebo ji družina už viděla.
-	if mid == "__world__":
-		return true
 	if str(s.get("explore", {}).get("map_id", "")) == mid or (combat_map_id != "" and combat_map_id == mid):
 		return true
 	if bool(s.get("maps_seen", {}).get(mid, false)):

@@ -1,9 +1,9 @@
-# world_view.gd – záložka „Svět“ (kap. 9): mapa světa s piny lokací. DM: vytvoří / přegeneruje terén, maluje
+# world_view.gd – záložka „Svět“ (kap. 9): mapa světa s piny lokací. DM: nahraje obrázek, vygeneruje nebo maluje
 # terén štětcem, přidává a upravuje piny (název, druh, odkaz do wiki, bezpečné místo, poznámka, odkrytí hráčům),
 # změny uloží (wm.world_save); odkrytí pinu jde i hned (wm.pin_reveal). Hráč vidí odkryté piny a terén kolem nich,
 # klik na pin ukáže detail a odkaz do wiki.
 class_name WorldView
-extends HBoxContainer
+extends BoxContainer
 
 signal send(t: String, p: Dictionary)
 signal open_wiki(wiki_id: String)
@@ -17,6 +17,9 @@ var terrain := "f"
 var brush_r := 0
 var dirty := false
 var _src_ver := ""
+var _uploading := false
+var _image_error := ""
+var _progress: Label
 
 
 func _init() -> void:
@@ -28,7 +31,6 @@ func _init() -> void:
 func _ready() -> void:
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.custom_minimum_size = Vector2(300, 0)
 	side = VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 6)
@@ -37,10 +39,16 @@ func _ready() -> void:
 	map = WorldMap.new()
 	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map.custom_minimum_size = Vector2(400, 480)
 	map.cell_pressed.connect(_on_press)
 	map.cell_dragged.connect(_on_drag)
 	add_child(map)
+	var layout := func():
+		vertical = size.x < 700
+		move_child(map, 0 if vertical else 1)
+		sc.custom_minimum_size = Vector2(0, size.y * 0.4) if vertical else Vector2(300, 0)
+	resized.connect(layout)
+	layout.call_deferred()
+	AssetCache.get_shared().upload_progress.connect(_on_upload_progress)
 	refresh()
 
 
@@ -67,6 +75,12 @@ func refresh() -> void:
 func _refresh_side() -> void:
 	UITheme.clear(side)
 	side.add_child(UITheme.subhead("Mapa světa"))
+	if _uploading:
+		_progress = UITheme.para("Připravuji obrázek…")
+		side.add_child(_progress)
+		return
+	if _image_error != "":
+		side.add_child(UITheme.para(_image_error, 14, UISkin.ACCENT))
 	if w.is_empty():
 		if cs.is_dm():
 			side.add_child(UITheme.label("Kampaň zatím nemá mapu světa.", 14, UISkin.TEXT_DIM))
@@ -96,7 +110,7 @@ func _refresh_side() -> void:
 		b.pressed.connect(func():
 			map.selected_pin = str(p["id"])
 			var c: Array = p.get("cell", [0, 0])
-			map.cam = map.size / 2.0 - (Vector2(int(c[0]), int(c[1])) + Vector2(0.5, 0.5)) * WorldMap.CELL * map.zoom
+			map.cam += map.size / 2.0 - map.cell_rect(TacticalGrid.v2i(c)).get_center()
 			map.queue_redraw()
 			_refresh_side())
 		side.add_child(b)
@@ -111,7 +125,9 @@ func _new_world_box() -> Control:
 	var ws := _spin(8, 120, 40)
 	var hs := _spin(8, 120, 26)
 	v.add_child(UITheme.hbox([UITheme.label("Velikost", 13), ws, UITheme.label("×", 13), hs]))
-	v.add_child(UITheme.button("Vytvořit mapu světa", func():
+	v.add_child(UITheme.primary("Nahrát obrázek…", func(): _pick_image(int(ws.value), int(hs.value))))
+	v.add_child(UITheme.button("Vygenerovat terén", func():
+		_image_error = ""
 		w = WestMarches.default_world(randi() & 0x7fffffff, int(ws.value), int(hs.value))
 		dirty = true
 		map.world = w
@@ -121,9 +137,67 @@ func _new_world_box() -> Control:
 	return v
 
 
+func _pick_image(cols: int, rows: int) -> void:
+	FilePicker.open(self, "image/png,image/jpeg,image/webp", PackedStringArray(["*.png,*.jpg,*.jpeg,*.webp ; Obrázky map"]),
+		load_background.bind(cols, rows))
+
+
+func load_background(_file_name: String, bytes: PackedByteArray, cols: int, rows: int) -> void:
+	if not cs.is_dm() or _uploading:
+		return
+	var ac := AssetCache.get_shared()
+	if ac.is_uploading():
+		_image_error = "Počkej na dokončení předchozího nahrávání."
+		_refresh_side()
+		return
+	_uploading = true
+	_image_error = ""
+	_refresh_side()
+	await get_tree().process_frame
+	var img := MapImport.load_image(bytes)
+	if img == null:
+		_uploading = false
+		_image_error = "Obrázek nejde načíst. Vyber PNG, JPEG nebo WebP."
+		_refresh_side()
+		return
+	var step := maxf(float(img.get_width()) / cols, float(img.get_height()) / rows)
+	var result := MapImport.finalize(img, {"cell_px": step})
+	ac.upload(str(cs.campaign["id"]), result["bytes"], _image_uploaded.bind(cols, rows))
+
+
+func _on_upload_progress(sent: int, total: int) -> void:
+	if _uploading and is_instance_valid(_progress):
+		_progress.text = "Nahrávám obrázek… %d %%" % int(100.0 * sent / maxi(total, 1))
+
+
+func _image_uploaded(ok: bool, id_or_message: String, info: Dictionary, cols: int, rows: int) -> void:
+	_uploading = false
+	if not ok:
+		_image_error = id_or_message
+		_refresh_side()
+		return
+	if w.is_empty():
+		w = WestMarches.default_world(randi() & 0x7fffffff, cols, rows)
+	w["background"] = {"asset_id": id_or_message, "mime": info["mime"],
+		"width_px": info["width_px"], "height_px": info["height_px"]}
+	tool = "select"
+	dirty = true
+	refresh()
+
+
+func _remove_background() -> void:
+	w.erase("background")
+	_image_error = ""
+	dirty = true
+	refresh()
+
+
 func _dm_tools() -> void:
+	var has_image := w.get("background") is Dictionary
 	var tf := HFlowContainer.new()
 	for t in [["select", "Vybrat"], ["pin", "+ Pin"], ["paint", "Terén"]]:
+		if has_image and t[0] == "paint":
+			continue
 		var b := UITheme.button(t[1], func():
 			tool = t[0]
 			map.brush = brush_r if tool == "paint" else -1
@@ -166,10 +240,20 @@ func _dm_tools() -> void:
 	if dirty:
 		row.add_child(UITheme.button("Zahodit změny", func():
 			dirty = false
+			_image_error = ""
 			_src_ver = ""
 			refresh()))
-	row.add_child(UITheme.button("Nový terén…", func(): _regen_dialog()))
 	side.add_child(row)
+	var images := HFlowContainer.new()
+	images.add_child(UITheme.button("Vyměnit obrázek…" if has_image else "Nahrát obrázek…",
+		func(): _pick_image(int(w["width"]), int(w["height"]))))
+	if has_image:
+		images.add_child(UITheme.button("Vrátit terén", _remove_background, "Piny i původní terén zůstanou zachované"))
+	else:
+		images.add_child(UITheme.button("Nový terén…", _regen_dialog))
+	side.add_child(images)
+	if has_image:
+		side.add_child(UITheme.para("Hráči vidí okolí odkrytých pinů. Po odkrytí prvního pinu stáhnou celý obrázek.", 13))
 
 
 func _regen_dialog() -> void:
@@ -277,7 +361,7 @@ func _mark() -> void:
 
 
 func _on_press(cell: Vector2i, _button: int) -> void:
-	if not map.in_bounds(cell):
+	if _uploading or not map.in_bounds(cell):
 		return
 	if not cs.is_dm() or tool == "select":
 		map.selected_pin = _pin_at(cell)
@@ -301,7 +385,7 @@ func _on_press(cell: Vector2i, _button: int) -> void:
 
 
 func _on_drag(cell: Vector2i) -> void:
-	if cs.is_dm() and tool == "paint":
+	if not _uploading and cs.is_dm() and tool == "paint":
 		_paint(cell)
 
 

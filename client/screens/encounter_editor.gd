@@ -112,7 +112,7 @@ func _build() -> void:
 	save_b.theme_type_variation = "Primary"
 	top.add_child(save_b)
 	root.add_child(UITheme.bar(top, "Bar"))
-	var mid := HBoxContainer.new()
+	var mid := BoxContainer.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(mid)
 	left = VBoxContainer.new()
@@ -143,6 +143,24 @@ func _build() -> void:
 	var rp := UITheme.bar(rsc, "Drawer")
 	rp.custom_minimum_size = Vector2(320, 0)
 	mid.add_child(rp)
+	# Na telefonu je místo pod mapou vždy pro jeden z obou panelů.
+	var panel := OptionButton.new()
+	panel.add_item("Monstra")
+	panel.add_item("Družina a obtížnost")
+	panel.visible = false
+	top.add_child(panel)
+	var layout := func():
+		var narrow := size.x < 1000
+		panel.visible = narrow
+		mid.vertical = narrow
+		mid.move_child(grid, 0 if narrow else 1)
+		lp.visible = not narrow or panel.selected == 0
+		rp.visible = not narrow or panel.selected == 1
+		lp.custom_minimum_size = Vector2(0, size.y * 0.4) if narrow else Vector2(290, 0)
+		rp.custom_minimum_size = Vector2(0, size.y * 0.4) if narrow else Vector2(320, 0)
+	panel.item_selected.connect(layout.unbind(1))
+	resized.connect(layout)
+	layout.call_deferred()
 	notes_e = TextEdit.new()
 	notes_e.text = str(en.get("notes", ""))
 	notes_e.placeholder_text = "Taktika, kdy utečou, odměny…"
@@ -151,7 +169,7 @@ func _build() -> void:
 	notes_e.text_changed.connect(func():
 		en["notes"] = notes_e.text
 		dirty = true)
-	status_l = UITheme.label("Vyber monstrum vlevo a klikni na mapu. Táhni = přesun, pravé tlačítko = odebrat.", 14, UISkin.TEXT_DIM)
+	status_l = UITheme.label("Vyber monstrum a klikni na mapu. Táhni = přesun, pravé tlačítko = odebrat.", 14, UISkin.TEXT_DIM)
 	root.add_child(UITheme.bar(status_l, "BarBottom"))
 
 

@@ -280,11 +280,23 @@ func asset_allowed(uid: String, asset_id: String) -> bool:
 			continue
 		if camp.is_dm(uid):
 			return true
+		var world: Dictionary = camp.state.get("world", {})
+		if WestMarches.player_background(world).get("asset_id") == asset_id:
+			return true
 		var cmid := str(camp.combat.data.get("map_id", "")) if camp.combat.is_active() else ""
 		for mid in AssetStore.map_ids_using(camp.state, asset_id):
 			if AssetStore.player_may_see_map(camp.state, mid, cmid):
 				return true
 	return false
+
+
+func map_background(uid: String, campaign_id: String, aid: String) -> Dictionary:
+	# Bitevní mapa i svět používají ověřené rozměry a typ obrázku z indexu.
+	if not assets.has(aid) or not asset_allowed(uid, aid):
+		return {}
+	var ai := assets.info(aid)
+	assets.link_campaign(aid, campaign_id)
+	return {"asset_id": aid, "mime": ai["mime"], "width_px": int(ai["width_px"]), "height_px": int(ai["height_px"])}
 
 
 func queue_download(conn_id: int, asset_id: String, from: int, rid: String) -> void:

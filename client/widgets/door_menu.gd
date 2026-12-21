@@ -39,7 +39,7 @@ static func open(owner: Control, wd: Dictionary, on_pick: Callable) -> void:
 	m.popup(Rect2i(owner.get_global_mouse_position(), Vector2i(10, 10)))
 
 
-static func view_toggles(grid: GridView, is_dm: bool) -> Array:
+static func view_toggles(grid: GridView, is_dm: bool, allow_player_view: bool = true) -> Array:
 	# Přepínače zobrazení mapy: mřížka (každý pro sebe), DM navíc zdi barevně a pohled hráčů.
 	var out: Array = []
 	out.append(UITheme.chip("Mřížka", grid.show_grid, func(v):
@@ -49,6 +49,7 @@ static func view_toggles(grid: GridView, is_dm: bool) -> Array:
 		out.append(UITheme.chip("Zdi", grid.show_walls, func(v):
 			grid.show_walls = v
 			grid.queue_redraw(), "Zdi, dveře, okna a terén barevně (hráči je nevidí)"))
+	if is_dm and allow_player_view:
 		out.append(UITheme.chip("Pohled hráčů", grid.player_view, func(v):
 			grid.player_view = v
 			grid.queue_redraw(), "Mlha přesně tak, jak ji vidí hráči"))

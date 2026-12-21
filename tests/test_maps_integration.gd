@@ -31,11 +31,11 @@ func test_image_map_end_to_end() -> void:
 	dmc.conn = dm
 	var plc := AssetCache.new(dir.path_join("cache_pl"))
 	plc.conn = pl
+	pl.message.connect(plc.on_message.unbind(1))
 	pl.message.connect(func(t, p, _id):
-		plc.on_message(t, p)
 		if t == Protocol.STATE_PATCH:
 			patches.append(p))
-	dm.message.connect(func(t, p, _id): dmc.on_message(t, p))
+	dm.message.connect(dmc.on_message.unbind(1))
 	_pump([dm, pl], [], 2)
 	# 1) DM: obrázek 24 × 16 políček po 120 px s okrajem → zmenší se na 100 px/políčko, WebP.
 	var img := Image.create(24 * 120 + 40, 16 * 120 + 30, false, Image.FORMAT_RGB8)
@@ -116,3 +116,7 @@ func test_image_map_end_to_end() -> void:
 	assert_true(names_pl.has("Goblin venku"), str(names_pl))
 	assert_false(names_pl.has("Goblin za dveřmi"), "mimo výhled ho hráč nedostane")
 	assert_true(names_pl.has("Pip") or names_pl.size() >= 2)
+	dmc.conn = null
+	plc.conn = null
+	dm.close()
+	pl.close()
