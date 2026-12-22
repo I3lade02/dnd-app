@@ -3,5 +3,6 @@
 # Build: docker buildx build --platform linux/arm64 -f deploy/Dockerfile.web -t ghcr.io/i3lade02/dnd-web:<verze> .
 FROM nginx:alpine
 COPY build/web/ /usr/share/nginx/html/
-COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+RUN cd /usr/share/nginx/html && for f in index.wasm index.js; do gzip -c "$f" > "$f.gz"; done
+COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
 EXPOSE 8080

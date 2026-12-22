@@ -1,6 +1,5 @@
-# Jeden Pod: „web“ (nginx se statickým klientem, proxy /ws) + „server“ (headless Godot, data na PVC).
-# Strategie Recreate – PVC local-path je ReadWriteOnce a server drží stav kampaní v paměti.
-# Tagy image nastavuje deploy.sh (IMAGE_TAG = git short sha); nepoužívej :latest.
+# Jeden Pod: „web“ (nginx s klientem, proxy /ws) + „server“ (headless Godot, data na PVC).
+# Tag image doplní deploy.sh místo IMAGE_TAG.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,17 +19,27 @@ spec:
       labels:
         app: dnd
     spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: node4
       securityContext:
         fsGroup: 1000
       containers:
         - name: web
           image: ghcr.io/i3lade02/dnd-web:IMAGE_TAG
+          imagePullPolicy: Never
+          env:
+            - name: VSTUP_KOD
+              valueFrom:
+                secretKeyRef:
+                  name: dnd-vstup
+                  key: VSTUP_KOD
           ports:
             - containerPort: 8080
               name: http
           readinessProbe:
             httpGet:
-              path: /
+              path: /zdravi
               port: 8080
             initialDelaySeconds: 3
             periodSeconds: 10
@@ -43,8 +52,11 @@ spec:
               memory: 128Mi
         - name: server
           image: ghcr.io/i3lade02/dnd-server:IMAGE_TAG
-          # NIKDY nepřidávej --dev (účty bez hesel)!
-          args: []
+          imagePullPolicy: Never
+          env:
+            # Godot si sem píše logy, /app je jen pro čtení
+            - name: HOME
+              value: /tmp
           ports:
             - containerPort: 9080
               name: ws
