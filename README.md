@@ -61,7 +61,7 @@ scripts/test.sh --no-integration # jen jednotkové
 ```
 
 UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui_bot.gd` (DM/hráč přes server),
-`tools/ui_classes.gd` (povolání), `tools/ui_light.gd` (osvětlení), `tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
+`tools/ui_classes.gd` (povolání), `tools/ui_light.gd` (osvětlení), `tools/ui_zones.gd` (oblasti kouzel), `tools/ui_handout.gd` (handouty), `tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
 
 ## Struktura
 
@@ -73,4 +73,4 @@ UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui
 - `tests/` – testy (`test_*.gd`, `integration/`)
 - `scripts/` – spouštění, export, nasazení
 - `deploy/` – Dockerfile, nginx, k8s manifesty
-- `tools/` – kontrola skriptů, validátor obsahu, UI testy
+- `tools/` – kontrola skriptů, validátor obsahu, UI testy, zátěžový test soubojů (`fuzz_combat.gd`)

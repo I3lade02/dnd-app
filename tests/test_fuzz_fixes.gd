@@ -64,6 +64,39 @@ func test_interrupted_passage_leaves_free_space() -> void:
 	assert_ne(st.creature("m")["pos"], [8, 8], "nezůstane v políčku spojence")
 
 
+func test_sudden_death_ends_concentration() -> void:
+	var eng := F.engine()
+	var w := F.pc("sorcerer", "w", [1, 1], 1)
+	w["spells"].append("fog_cloud")
+	var st := F.start(eng, [w, F.monster("bandit", "b", [6, 6])], F.grid())
+	assert_true(F.act(eng, st, "w", {"type": "cast", "spell_id": "fog_cloud", "slot_level": 1, "point": [6, 6]})["ok"])
+	assert_eq(st.data["zones"].size(), 1)
+	var ctx := ResolutionContext.new()
+	eng._step_damage(st, ctx, {"target": "w", "source": "b", "parts": [{"amount": 200, "type": "fire"}]})
+	assert_true(Creature.is_dead(st.creature("w")), "zranění přes celé maximum zabije hned")
+	assert_eq(st.data["zones"].size(), 0, "mlha zmizí se sesilatelem")
+
+
+func test_dm_sets_zero_hp_and_removes_caster() -> void:
+	var core := ServerCore.new(OS.get_user_data_dir().path_join("test_ff_%d" % Time.get_ticks_usec()), true, func(_c, _t): pass)
+	core.log_enabled = false
+	core.connect_client(1)
+	core.handle(1, {"t": Protocol.AUTH_DEV, "p": {"username": "dm"}, "id": "q"})
+	core.handle(1, {"t": Protocol.CAMPAIGN_OPEN, "p": {"campaign_id": "demo", "last_seq": 0}, "id": "q"})
+	core.handle(1, {"t": "dm.start_combat", "p": {"encounter_id": "enc_goblins", "character_ids": ["ch_mara", "ch_elarin"], "reveal_hidden": true}, "id": "q"})
+	var cs: CombatState = core.get_campaign("demo").combat
+	for id in ["pc_ch_mara", "pc_ch_elarin"]:
+		cs.creature(id)["concentration"] = {"spell_id": "bless", "name": "Bless"}
+	core.handle(1, {"t": "dm.set_hp", "p": {"creature_id": "pc_ch_mara", "hp": 0}, "id": "q"})
+	assert_true(Conditions.has(cs.creature("pc_ch_mara"), "unconscious"))
+	assert_true(cs.creature("pc_ch_mara")["concentration"].is_empty(), "DM srazil na 0 HP → koncentrace končí")
+	core.handle(1, {"t": "dm.set_hp", "p": {"creature_id": "m1", "hp": 0}, "id": "q"})
+	assert_true(Creature.is_dead(cs.creature("m1")))
+	core.handle(1, {"t": "dm.remove_combatant", "p": {"creature_id": "pc_ch_elarin"}, "id": "q"})
+	assert_false(cs.has_creature("pc_ch_elarin"))
+	assert_true(core.get_campaign("demo").combat_events.any(func(e): return e["type"] == "concentration_ended" and e["data"]["creature_id"] == "pc_ch_elarin"))
+
+
 func test_short_fuzz() -> void:
 	var fz: SceneTree = load("res://tools/fuzz_combat.gd").new()
 	fz.db = F.db()

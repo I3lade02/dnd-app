@@ -176,7 +176,7 @@ Poslední aktualizace: 2026-12-21
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
 - Úrovně nad 5, jiné featy než zvýšení vlastností, přivolaní tvorové (Find Familiar, Find Steed) jako tokeny.
-- Portréty pro 4 nové druhy a 57 nových monster (Meshy, stojí kredity).
+- Portréty pro 4 nové druhy a 103 nových monster (Meshy, stojí kredity).
 
 ## Obsah do 5. úrovně, světlo, zálohy (28. 12. 2026) – větev `obsah-uroven-5`, nenasazeno
 
@@ -190,6 +190,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Hody z chatu (`/r 2d6+3`, `/rs` jen pro DM, `/s` šepot) a tlačítko „Kostky“.
 - [x] Změna přípravy po dlouhém odpočinku (kouzla, Weapon Mastery, krajina druida) – tlačítko na kartě postavy.
 - [x] Handouty s obrázkem (mapa k pokladu, dopis, podoba NPC), i v režimu stolu.
+- [x] Zvířata: 46 nových statbloků (CR 0–2) pro setkání i Wild Shape, rozběh, hejna.
+- [x] Zátěžový test náhodných soubojů (`tools/fuzz_combat.gd`) a opravy toho, co našel.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

@@ -147,7 +147,7 @@ func occupancy_for(mover: Dictionary) -> Dictionary:
 			continue
 		var cs := Ability.size_index(str(c.get("size", "medium")))
 		var passable := false
-		if not Creature.is_hostile(mover, c):
+		if not Creature.is_hostile(mover, c) or Creature.has_feature(mover, "swarm") or Creature.has_feature(c, "swarm"):
 			passable = true
 		elif Conditions.is_incapacitated(c) or Creature.is_down(c):
 			passable = true

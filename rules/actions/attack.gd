@@ -277,11 +277,14 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	eng.set_flag(state, ctx, a["id"], "attacked")
 	if Creature.is_hostile(a, t):
 		eng.set_flag(state, ctx, a["id"], "rage_keep")
+	var charged := charge_ready(a, t, atk)
 	eng.emit(state, ctx, EventTypes.ATTACK_DECLARED, {"attacker_id": a["id"], "target_id": t["id"],
 		"attack_id": atk.get("id", ""), "name": atk.get("name", ""), "mode": mode, "variant": variant,
 		"kind": atk.get("kind", "melee")})
 	var common := {"attacker": a["id"], "target": t["id"], "atk": atk, "mode": mode, "variant": variant, "aid": aid,
 		"riders": step.get("riders", [])}
+	if charged:
+		common["charged"] = true
 	if variant == "grapple" or variant == "shove":
 		var gmod := Creature.amod(a, "str")
 		if bool(a.get("martial", false)):
@@ -387,6 +390,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 				adv = true
 				reasons.append("+Pack Tactics")
 				break
+	if Creature.has_feature(a, "bloodied_fury") and Creature.is_bloodied(a):
+		adv = true
+		reasons.append("+Bloodied Fury")
 	if Creature.has_feature(a, "bloodied_frenzy") and Creature.is_bloodied(a):
 		adv = true
 		reasons.append("+Bloodied Frenzy")
@@ -734,9 +740,21 @@ static func _hp_max_drain(eng, state: CombatState, ctx: ResolutionContext, step:
 	eng.emit(state, ctx, EventTypes.HP_MAX_CHANGED, {"target_id": t["id"], "hp_max_before": before, "hp_max_after": maxi(1, after),
 		"hp_before": int(t.get("hp", 0)), "hp_after": mini(int(t.get("hp", 0)), maxi(1, after)), "amount": -dealt, "reason": "life_drain"})
 	if after <= 0:
-		eng.end_concentration(state, ctx, t["id"], "death")
-		eng.emit(state, ctx, EventTypes.DIED, {"creature_id": t["id"], "reason": "hp_max_zero"})
+		eng.die(state, ctx, t["id"], "hp_max_zero")
 	return CONT
+
+
+static func charge_ready(a: Dictionary, t: Dictionary, atk: Dictionary) -> bool:
+	# Rozběh (Gore, Ram, Hooves): aspoň N stop rovně přímo k cíli těsně před útokem, cíl do dané velikosti.
+	var ch: Dictionary = atk.get("charge", {})
+	var run: Dictionary = a.get("turn", {}).get("run", {})
+	if ch.is_empty() or int(run.get("n", 0)) * 5 < int(ch.get("ft", 20)) or not on_hit_applies(ch, t):
+		return false
+	var dir := Vector2(float(run["dir"][0]), float(run["dir"][1])).normalized()
+	var half_a := Vector2.ONE * Creature.size_cells(a) * 0.5
+	var half_t := Vector2.ONE * Creature.size_cells(t) * 0.5
+	var to := (Vector2(Creature.pos(t)) + half_t) - (Vector2(Creature.pos(a)) + half_a)
+	return to.length() > 0.01 and dir.dot(to.normalized()) >= 0.7
 
 
 static func on_hit_applies(oh: Dictionary, t: Dictionary) -> bool:
@@ -903,7 +921,10 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	var r: Dictionary = ctx.vars.get("atk_%d" % int(step["aid"]), {})
 	var crit := bool(r.get("crit", false))
 	var mode: String = r.get("mode", "none")
-	var parts: Array = atk.get("damage", []).duplicate(true)
+	var parts: Array = (atk["damage_bloodied"] if atk.has("damage_bloodied") and Creature.is_bloodied(a) else atk.get("damage", [])).duplicate(true)
+	if bool(step.get("charged", false)):
+		for cd in atk["charge"].get("damage", []):
+			parts.append({"dice": cd.get("dice", ""), "bonus": 0, "type": cd.get("type", "")})
 	var is_weapon: bool = str(atk.get("source", "weapon")) in ["weapon", "natural", "unarmed"]
 	# Lehká zbraň druhou rukou / Cleave: bez modifikátoru vlastnosti (pokud není záporný).
 	var strip_mod: bool = (step["mode"] == "offhand" and not Creature.has_feature(a, "fighting_style_two_weapon")) or step["mode"] == "cleave"
@@ -1083,6 +1104,8 @@ static func _mastery(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	var next: Array = []
 	# Efekty při zásahu ze statblocku (např. Wolf: Prone, pokud je cíl Medium nebo menší).
 	next.append_array(on_hit_steps(eng, state, a, t, atk, atk.get("on_hit", [])))
+	if bool(step.get("charged", false)) and bool(atk["charge"].get("prone", false)):
+		next.append_array(on_hit_steps(eng, state, a, t, atk, [{"type": "add_condition", "condition": "prone"}]))
 	if not Creature.is_dead(t):
 		next.append_array(Riders.after_steps(eng, state, a, t, ctx.vars.get("riders_%d" % int(step["aid"]), [])))
 	# Další efekty kouzla při zásahu (Ray of Frost, Shocking Grasp, Guiding Bolt…).

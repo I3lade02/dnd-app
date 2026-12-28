@@ -537,3 +537,10 @@ Pro změny map vznikla větev `maps-v2`.
 - **HAN-1 – handout s obrázkem.** DM ho vybere ze souboru, klient ho zmenší na 1600 px (WebP) a nahraje stejnou cestou jako
   mapy. Stáhnout ho smí DM a hráči, kterým byl handout poslaný. Text může chybět. Na TV (režim stolu) se ukáže, jen když
   je pro všechny.
+- **TST-1 – zátěžový test (`tools/fuzz_combat.gd`).** Náhodné postavy proti náhodným monstrům s náhodnými akcemi; hlídá chyby
+  skriptů, meze HP, slotů a zdrojů, pozice, koncentraci, pohled hráče a shodu s přehráním logu. Krátký běh je i v testech.
+  Po větší změně pravidel stojí za to pustit `--runs=200`. Našel mimo jiné, že Sleep nikdy neskončil bezvědomím.
+- **PHB-1 – nikdo nezůstane stát v cizím prostoru.** Kdo při průchodu uvázne (pavučina, příležitostný útok) nebo se zvětší
+  při Wild Shape, uhne na nejbližší volné místo. Velkou podobu nejde zvolit, když se nevejde.
+- **ZVR-1 – zvířata.** Rozběh (Gore, Hooves, Ram) = poslední rovný úsek pohybu aspoň dané délky směrem k cíli, platí pro jeden
+  útok. Hejna projdou cizím prostorem, ale nekončí v něm. Swallow a podobné zvláštnosti řeší DM (jsou v popisu).

@@ -66,11 +66,24 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				c["turn"]["ready_window"] = false
 		EventTypes.MOVED:
 			var path: Array = d.get("path", [])
+			# Rovný úsek na konci pohybu (rozběh pro útoky jako Gore): směr a počet políček.
+			var run: Dictionary = c["turn"].get("run", {})
+			var prev := TacticalGrid.v2i(c.get("pos", [0, 0]))
+			for p in path:
+				var nx := TacticalGrid.v2i(p)
+				var dv := [nx.x - prev.x, nx.y - prev.y]
+				run = {"dir": dv, "n": int(run.get("n", 0)) + 1} if run.get("dir", []) == dv else {"dir": dv, "n": 1}
+				prev = nx
 			if path.size() > 0:
 				c["pos"] = path[path.size() - 1].duplicate()
+				c["turn"]["run"] = run
 			if d.has("move_left"):
 				c["turn"]["move_left"] = int(d["move_left"])
 			c["turn"]["moved"] = true
+		EventTypes.ATTACK_DECLARED:
+			var att := state.creature(str(d.get("attacker_id", "")))
+			if att.get("turn") is Dictionary:
+				att["turn"].erase("run")      # rozběh platí jen pro útok hned po něm
 		EventTypes.FORCED_MOVEMENT:
 			c["pos"] = d.get("to", c.get("pos", [0, 0])).duplicate()
 		EventTypes.HP_MAX_CHANGED:

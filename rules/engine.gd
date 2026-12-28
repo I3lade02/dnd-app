@@ -319,7 +319,7 @@ func add_condition(state: CombatState, ctx: ResolutionContext, target_id: String
 		if str(state.creature(target_id).get("shape", "")) != "":
 			emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": target_id, "form": "", "name": "", "fields": {}})
 	if cond == "exhaustion" and int(d["level"]) >= 6:
-		emit(state, ctx, EventTypes.DIED, {"creature_id": target_id, "reason": "exhaustion"})
+		die(state, ctx, target_id, "exhaustion")
 	return true
 
 
@@ -367,6 +367,14 @@ func flag_value(state: CombatState, cid: String, key: String, default_value = nu
 	if int(f.get("turn_id", -1)) != state.turn_id():
 		return default_value
 	return f.get(key, default_value)
+
+
+func die(state: CombatState, ctx: ResolutionContext, cid: String, reason: String) -> void:
+	# Smrt: koncentrace (a s ní oblasti a efekty na ostatních) končí, zvířecí podoba také.
+	end_concentration(state, ctx, cid, "death")
+	if str(state.creature(cid).get("shape", "")) != "":
+		emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": cid, "form": "", "name": "", "fields": {}})
+	emit(state, ctx, EventTypes.DIED, {"creature_id": cid, "reason": reason})
 
 
 func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, reason: String) -> void:
@@ -618,7 +626,7 @@ func _regenerate(state: CombatState, ctx: ResolutionContext, cid: String) -> voi
 		return
 	if Creature.has_effect(c, "no_regeneration"):
 		if Creature.is_down(c):
-			emit(state, ctx, EventTypes.DIED, {"creature_id": cid, "reason": "hp_zero"})
+			die(state, ctx, cid, "hp_zero")
 		return
 	if int(c.get("hp", 0)) < int(c.get("hp_max", 1)):
 		_step_heal(state, ctx, {"target": cid, "amount": int(rg.get("amount", 10)), "source": cid, "reason": "regeneration"})
@@ -812,12 +820,12 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	# Postava
 	if was_down:
 		if overflow >= int(t.get("hp_max", 1)) or rest >= int(t.get("hp_max", 1)):
-			emit(state, ctx, EventTypes.DIED, {"creature_id": tid, "reason": "massive_damage"})
+			die(state, ctx, tid, "massive_damage")
 			return CONT
 		var fails := int(t.get("death", {}).get("f", 0)) + (2 if bool(step.get("crit", false)) else 1)
 		if fails >= 3:
 			emit(state, ctx, EventTypes.DEATH_SAVE_RECORDED, {"creature_id": tid, "successes": int(t["death"].get("s", 0)), "failures": 3, "from_damage": true})
-			emit(state, ctx, EventTypes.DIED, {"creature_id": tid, "reason": "death_saves"})
+			die(state, ctx, tid, "death_saves")
 		else:
 			emit(state, ctx, EventTypes.DEATH_SAVE_RECORDED, {"creature_id": tid, "successes": int(t["death"].get("s", 0)),
 				"failures": fails, "from_damage": true, "stable": false})
@@ -826,7 +834,7 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 					"after": {"s": 0, "f": fails, "stable": false, "dead": false}, "auto": true})
 		return CONT
 	if overflow >= int(t.get("hp_max", 1)):
-		emit(state, ctx, EventTypes.DIED, {"creature_id": tid, "reason": "massive_damage"})
+		die(state, ctx, tid, "massive_damage")
 		end_concentration(state, ctx, tid, "death")
 		return CONT
 	emit(state, ctx, EventTypes.DROPPED_TO_ZERO, {"creature_id": tid, "failures": 0})
@@ -853,8 +861,7 @@ func _monster_down(state: CombatState, ctx: ResolutionContext, tid: String) -> v
 		emit(state, ctx, EventTypes.DROPPED_TO_ZERO, {"creature_id": tid, "failures": 0})
 		add_condition(state, ctx, tid, "unconscious", "", {}, {"tag": "dying"})
 		return
-	end_concentration(state, ctx, tid, "death")
-	emit(state, ctx, EventTypes.DIED, {"creature_id": tid, "reason": "hp_zero"})
+	die(state, ctx, tid, "hp_zero")
 
 
 func _step_undead_fortitude(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
@@ -883,8 +890,8 @@ func _step_heal(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	var t := state.creature(tid)
 	if t.is_empty() or Creature.is_dead(t):
 		return CONT
-	if Creature.has_effect(t, "no_healing"):
-		return CONT
+	if Creature.has_effect(t, "no_healing") or Creature.has_feature(t, "swarm"):
+		return CONT      # hejno se léčit nedá
 	var before := int(t.get("hp", 0))
 	var after := mini(int(t.get("hp_max", 0)), before + maxi(0, int(step.get("amount", 0))))
 	emit(state, ctx, EventTypes.HEALED, {"target_id": tid, "amount": after - before, "hp_before": before, "hp_after": after,
@@ -1173,7 +1180,7 @@ func _step_death_save(state: CombatState, ctx: ResolutionContext, step: Dictiona
 		f += 1
 	if f >= 3:
 		emit(state, ctx, EventTypes.DEATH_SAVE_RECORDED, {"creature_id": cid, "successes": s, "failures": 3})
-		emit(state, ctx, EventTypes.DIED, {"creature_id": cid, "reason": "death_saves"})
+		die(state, ctx, cid, "death_saves")
 	elif s >= 3:
 		emit(state, ctx, EventTypes.STABILIZED, {"creature_id": cid, "reason": "death_saves"})
 	else:

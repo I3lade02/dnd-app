@@ -151,6 +151,8 @@ static func _check_monster_extras(errs: Array, db: ContentDB, m: Dictionary) -> 
 			if not ids.has(str(k)):
 				errs.append("monsters/%s: multiattack odkazuje na neznámou akci %s" % [mid, k])
 	for act in m.get("actions", []):
+		if act.has("charge") and (int(act["charge"].get("ft", 0)) < 10 or not act["charge"].has("max_size")):
+			errs.append("monsters/%s/%s: charge potřebuje ft a max_size" % [mid, act.get("id", "")])
 		for oh in act.get("on_hit", []):
 			if not ON_HIT_TYPES.has(str(oh.get("type", ""))):
 				errs.append("monsters/%s/%s: neznámý efekt při zásahu %s" % [mid, act.get("id"), oh.get("type")])

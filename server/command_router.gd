@@ -543,7 +543,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 	var cid := str(p.get("creature_id", ""))
 	var needs_combat := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token",
 		"move_token", "end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "reveal_token",
-		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital"]
+		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital", "remove_zone"]
 	if needs_combat.has(cmd) and not in_combat:
 		_err(conn_id, "no_combat", "Neprobíhá souboj.", rid)
 		return
@@ -569,14 +569,17 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 		"set_hp":
 			var c := cs.creature(cid)
 			var hp := clampi(int(p.get("hp", 0)), 0, maxi(int(c.get("hp_max", 1)), int(p.get("hp", 0))))
-			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "hp", "target_id": cid, "before": c.get("hp", 0), "after": hp}, "all", g))
+			var hp_was := int(c.get("hp", 0))      # c je živý stav – po události už má novou hodnotu
+			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "hp", "target_id": cid, "before": hp_was, "after": hp}, "all", g))
 			if hp > 0 and Conditions.has(c, "unconscious"):
 				evs.append(camp.emit(EventTypes.CONDITION_REMOVED, {"target_id": cid, "condition": "unconscious", "reason": "dm"}, "all", g))
-			elif hp == 0 and int(c.get("hp", 0)) > 0:
+			elif hp == 0 and hp_was > 0:
+				var ctx0 := camp.engine.manual(g)
 				if c.get("kind", "") == "pc":
-					evs.append(camp.emit(EventTypes.CONDITION_ADDED, {"target_id": cid, "condition": "unconscious", "source_id": "dm", "ends": {}, "tag": "dying"}, "all", g))
+					camp.engine.add_condition(cs, ctx0, cid, "unconscious", "dm", {}, {"tag": "dying"})
 				else:
-					evs.append(camp.emit(EventTypes.DIED, {"creature_id": cid, "reason": "dm"}, "all", g))
+					camp.engine.die(cs, ctx0, cid, "dm")
+				evs.append_array(camp.record(camp.engine.take_events()))
 		"set_temp_hp":
 			var c2 := cs.creature(cid)
 			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "temp_hp", "target_id": cid, "before": c2.get("temp_hp", 0), "after": maxi(0, int(p.get("temp_hp", 0)))}, "all", g))
@@ -639,6 +642,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				evs.append_array(camp.record(r2["events"]))
 				if r2["pending"] != null:
 					_set_pending(camp, r2["pending"])
+			camp.engine.end_concentration(cs, camp.engine.manual(g), cid, "removed")
+			evs.append_array(camp.record(camp.engine.take_events()))
 			evs.append(camp.emit(EventTypes.COMBATANT_REMOVED, {"creature_id": cid}, "all", g))
 		"reveal_token":
 			evs.append(camp.emit(EventTypes.HIDDEN_CHANGED, {"creature_id": cid, "hidden": bool(p.get("hidden", false))}, "all", g))

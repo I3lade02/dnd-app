@@ -218,6 +218,12 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 			"damage": parts, "properties": a.get("properties", []).duplicate(), "mastery": "", "weapon_id": "",
 			"source": "natural", "bonus_if_advantage": a.get("bonus_if_advantage", []).duplicate(true),
 			"on_hit": a.get("on_hit", []).duplicate(true), "ability_mod": 0}
+		if a.has("charge"):
+			atk["charge"] = a["charge"].duplicate(true)      # rozběh: {ft, damage[], max_size, prone}
+		if a.has("damage_bloodied"):
+			atk["damage_bloodied"] = a["damage_bloodied"].map(func(x):
+				var sx := split_damage(str(x.get("dice", "")))
+				return {"dice": sx["dice"], "bonus": sx["bonus"], "type": x.get("type", "bludgeoning")})      # hejno pod polovinou HP
 		attacks.append(atk)
 	c["attacks"] = attacks
 	c["bonus_actions"] = m.get("bonus_actions", []).duplicate(true)
