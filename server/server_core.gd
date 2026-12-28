@@ -152,7 +152,7 @@ func handle(conn_id: int, msg: Dictionary) -> void:
 	if not conns.has(conn_id):
 		connect_client(conn_id)
 	var t: String = msg["t"]
-	var p: Dictionary = msg["p"]
+	var p: Dictionary = MessageSchema.clean(msg["p"])
 	var rid: String = msg.get("id", "")
 	match t:
 		Protocol.PING:

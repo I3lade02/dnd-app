@@ -73,4 +73,4 @@ UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui
 - `tests/` – testy (`test_*.gd`, `integration/`)
 - `scripts/` – spouštění, export, nasazení
 - `deploy/` – Dockerfile, nginx, k8s manifesty
-- `tools/` – kontrola skriptů, validátor obsahu, UI testy, zátěžový test soubojů (`fuzz_combat.gd`)
+- `tools/` – kontrola skriptů, validátor obsahu, UI testy, zátěžové testy soubojů a serveru (`fuzz_combat.gd`, `fuzz_server.gd`)

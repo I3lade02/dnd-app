@@ -439,7 +439,7 @@ func _explore_move(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Di
 	if why != "":
 		_err(conn_id, "cannot_move", why, rid)
 		return
-	var to_a: Array = p.get("to", [0, 0])
+	var to_a: Array = p["to"] if p.get("to") is Array else [0, 0]
 	var to := Vector2i(int(to_a[0]), int(to_a[1]))
 	var res := Exploration.find_path(camp.state, tid, to, not is_dm)
 	if not res["ok"]:
@@ -609,8 +609,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				return
 			evs.append(camp.emit(EventTypes.UNDO, {"group": grp}, "all", g))
 		"move_any_token", "move_token":
-			var to: Array = p.get("to", [])
-			var cell := TacticalGrid.v2i(to)
+			var to: Array = p["to"] if p.get("to") is Array else []
+			var cell := TacticalGrid.v2i(to) if to.size() == 2 else Vector2i(-1, -1)
 			if to.size() != 2 or not cs.grid().in_bounds(cell):
 				_err(conn_id, "bad_cell", "Neplatné pole.", rid)
 				return

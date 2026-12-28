@@ -544,3 +544,9 @@ Pro změny map vznikla větev `maps-v2`.
   při Wild Shape, uhne na nejbližší volné místo. Velkou podobu nejde zvolit, když se nevejde.
 - **ZVR-1 – zvířata.** Rozběh (Gore, Hooves, Ram) = poslední rovný úsek pohybu aspoň dané délky směrem k cíli, platí pro jeden
   útok. Hejna projdou cizím prostorem, ale nekončí v něm. Swallow a podobné zvláštnosti řeší DM (jsou v popisu).
+- **BEZ-1 – očista zpráv ze sítě (`net/message_schema.gd`).** Každá zpráva projde kontrolou typů a mezí dřív, než ji dostane router;
+  špatná hodnota se zahodí a platí výchozí. Důvod: jedna zpráva s číslem místo seznamu (`"prepared": 999999999`) dokázala
+  server zaseknout na minuty. U tvorby postavy projdou jen volby – vybavení, zlaťáky ani XP si hráč poslat nemůže.
+  Nový klíč ve zprávě = přidat ho do `TOP` (jinak projde bez kontroly typu).
+- **BEZ-2 – `tools/fuzz_server.gd`** posílá serveru tisíce rozbitých zpráv od hráčů i DM a hlídá chyby, pomalé zprávy a to, že se
+  uložená kampaň znovu načte. Krátký běh je v testech.
