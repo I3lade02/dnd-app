@@ -196,6 +196,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Vybavení: nasazování a ladění na kartě postavy, 10 kouzelných úprav zbraní a zbrojí, přes 50 předmětů a lektvarů ze SRD,
   svitky všech kouzel do 3. kruhu, předávání mezi postavami, opisování svitků do knihy.
 - [x] Telefon: karta postavy, tvorba postavy, postup na úroveň, příprava kouzel a handouty se vejdou na úzkou obrazovku.
+- [x] Dotykové ovládání mapy: posun prstem, přiblížení dvěma, potvrzení tahu a míření kouzel tlačítky, „Konec tahu“ nahoře,
+  mapa startuje zblízka u vlastní postavy (test `tools/ui_phone.gd`).
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení
@@ -217,6 +219,7 @@ Poslední aktualizace: 2026-12-21
 - **Jedno okno bez serveru:** spusť klienta (`"$GODOT" --path .`) → „Hrát na tomto počítači“ (DM ovládá vše).
 - **Ovládání mapy:** pravé tlačítko táhnout / WASD / šipky = posun, kolečko = zoom; klik na pole = náhled cesty,
   druhý klik = pohyb; Esc nebo pravý klik = zrušit výběr cíle.
+- **Na telefonu:** prst posouvá mapu, dva prsty přibližují, klepnutí vybírá; potvrzení a zrušení je v pruhu dole na mapě.
 - Nasazení: [DEPLOY.md](DEPLOY.md).
 
 ## Jak spustit testy

@@ -528,6 +528,18 @@ static func fit(w: float, h: float = 0.0, margin: float = 28.0) -> Vector2:
 	return Vector2(minf(w, s.x - margin), minf(h, s.y - margin - 60.0) if h > 0.0 else 0.0)
 
 
+static func place_toast(l: Label, area: Vector2, y: float) -> void:
+	# Hláška uprostřed ve výšce y; delší než obrazovka se zalomí.
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size = Vector2.ZERO
+	l.reset_size()
+	if l.size.x > area.x - 32.0:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(area.x - 32.0, 0)
+		l.reset_size()
+	l.position = Vector2((area.x - l.size.x) / 2.0, y)
+
+
 static func expand(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c

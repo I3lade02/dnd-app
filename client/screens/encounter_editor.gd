@@ -125,6 +125,7 @@ func _build() -> void:
 	lp.custom_minimum_size = Vector2(290, 0)
 	mid.add_child(lp)
 	grid = GridView.new()
+	grid.touch.enabled = false      # editor: prst kreslí a tahá jako myš
 	grid.cs = cs
 	grid.show_dm_fog = false
 	grid.extra_draw = _draw_extra

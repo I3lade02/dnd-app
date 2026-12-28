@@ -56,6 +56,13 @@ var _drag_from := Vector2.ZERO
 var _time := 0.0
 var _centered_map := ""
 var user_moved := false          # hráč posunul nebo přiblížil mapu – automaticky už necentrovat
+var touch := TouchNav.new()           # telefon a tablet: posun, přiblížení, klepnutí (editory vypínají)
+var comfort_px := 0.0                 # nejmenší políčko při vystředění (telefon); 0 = vždy celá mapa
+var focus_cid := ""                   # koho mapa ukáže, když se celá nevejde v rozumné velikosti
+var whole_map := false                # hráč si na telefonu přepnul na celou mapu
+var _cam_goal := Vector2.ZERO
+var _cam_moving := false
+var _fit_btn: Button = null
 var show_grid := true                 # mřížka (hráč si ji může lokálně vypnout)
 var show_walls := false               # DM: zdi barevně podle druhu
 var player_view := false              # DM: „Pohled hráčů“ – mlha přesně jako u hráčů
@@ -76,6 +83,10 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_CLICK
+	touch.on_tap = _tap
+	touch.on_pan = _pan_by
+	touch.on_zoom = _zoom_at
+	visibility_changed.connect(touch.reset)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # obrázek mapy se při oddálení nemihotá
 	var ac := AssetCache.get_shared()
 	ac.asset_ready.connect(func(_id): queue_redraw())
@@ -141,8 +152,59 @@ func center_map() -> void:
 	var h := int(g.get("h", 10))
 	if size.x <= 10:
 		return
+	_cam_moving = false
 	zoom = clampf(minf(size.x / (w * CELL + 40.0), size.y / (h * CELL + 40.0)), MIN_ZOOM, 1.3)
-	cam = (size - Vector2(w, h) * CELL * zoom) / 2.0
+	var small := comfort_px > 0.0 and zoom * CELL < comfort_px
+	if small and not whole_map and vis_pos.has(focus_cid):
+		zoom = comfort_px / CELL
+		cam = _cam_for(vis_pos[focus_cid])
+	else:
+		cam = (size - Vector2(w, h) * CELL * zoom) / 2.0
+	_refresh_fit_button(small)
+	queue_redraw()
+
+
+func _cam_for(cell: Vector2) -> Vector2:
+	# Kamera na políčko, ale ne dál za okraj mapy, než je nutné.
+	var g := grid_data()
+	var px := Vector2(int(g.get("w", 10)), int(g.get("h", 10))) * CELL * zoom
+	var want := size / 2.0 - (cell + Vector2(0.5, 0.5)) * CELL * zoom
+	for i in 2:
+		want[i] = (size[i] - px[i]) / 2.0 if px[i] <= size[i] else clampf(want[i], size[i] - px[i] - 20.0, 20.0)
+	return want
+
+
+func focus_on(cid: String) -> void:
+	# Plynule přejede na tvora (telefon: kdo je na tahu). Hráčův posun prstem jízdu zruší.
+	if not vis_pos.has(cid) or whole_map or touch.busy():
+		return
+	_cam_goal = _cam_for(vis_pos[cid])
+	_cam_moving = true
+
+
+func set_comfort(px: float) -> void:
+	if comfort_px == px:
+		return
+	comfort_px = px
+	if _centered_map != "" and not user_moved:
+		center_map()
+
+
+func _refresh_fit_button(needed: bool) -> void:
+	# Telefon: přepínač „celá mapa / zblízka“ v rohu mapy.
+	if _fit_btn == null:
+		if not needed:
+			return
+		_fit_btn = UITheme.button("Celá mapa", func():
+			whole_map = not whole_map
+			user_moved = false
+			_fit_btn.text = "Zblízka" if whole_map else "Celá mapa"
+			center_map(), "Přepnout mezi celou mapou a pohledem zblízka")
+		_fit_btn.add_theme_font_size_override("font_size", 14)
+		_fit_btn.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 6)
+		_fit_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		add_child(_fit_btn)
+	_fit_btn.visible = needed
 
 
 # --- Stav tokenů ---------------------------------------------------------------------------
@@ -277,7 +339,35 @@ func clear_fx() -> void:
 
 # --- Vstup ---------------------------------------------------------------------------------
 
+func _tap(at: Vector2) -> void:
+	if is_inside_tree():
+		grab_focus()
+	var c := screen_to_cell(at)
+	hover = c
+	cell_hovered.emit(c)
+	_click(at)
+	queue_redraw()
+
+
+func _pan_by(d: Vector2) -> void:
+	cam += d
+	user_moved = true
+	_cam_moving = false
+	queue_redraw()
+
+
+func _click(at: Vector2) -> void:
+	if doors_clickable:
+		var did := door_at(at)
+		if did != "":
+			door_clicked.emit(did, MOUSE_BUTTON_LEFT)
+			return
+	cell_clicked.emit(screen_to_cell(at), MOUSE_BUTTON_LEFT)
+
+
 func _gui_input(ev: InputEvent) -> void:
+	if touch.handle(ev):
+		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -299,18 +389,11 @@ func _gui_input(ev: InputEvent) -> void:
 			_dragging = false
 		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			grab_focus()
-			if doors_clickable:
-				var did := door_at(mb.position)
-				if did != "":
-					door_clicked.emit(did, MOUSE_BUTTON_LEFT)
-					return
-			cell_clicked.emit(screen_to_cell(mb.position), MOUSE_BUTTON_LEFT)
+			_click(mb.position)
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
 		if _dragging:
-			cam += mm.relative
-			user_moved = true
-			queue_redraw()
+			_pan_by(mm.relative)
 		var c := screen_to_cell(mm.position)
 		if c != hover:
 			hover = c
@@ -319,15 +402,14 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMagnifyGesture:
 		_zoom_at(get_local_mouse_position(), (ev as InputEventMagnifyGesture).factor)
 	elif ev is InputEventPanGesture:
-		cam -= (ev as InputEventPanGesture).delta * 12.0
-		user_moved = true
-		queue_redraw()
+		_pan_by(-(ev as InputEventPanGesture).delta * 12.0)
 
 
 func _zoom_at(p: Vector2, f: float) -> void:
 	var old := zoom
 	zoom = clampf(zoom * f, MIN_ZOOM, 2.5)
 	user_moved = true
+	_cam_moving = false
 	cam = p - (p - cam) * (zoom / old)
 	queue_redraw()
 
@@ -350,7 +432,14 @@ func _process(delta: float) -> void:
 		if v != Vector2.ZERO:
 			cam += v * 600.0 * delta
 			user_moved = true
+			_cam_moving = false
 			dirty = true
+	if _cam_moving:
+		cam = cam.lerp(_cam_goal, 1.0 - exp(-9.0 * delta)) if Juice.speed() > 0.0 else _cam_goal
+		if cam.distance_to(_cam_goal) < 0.5:
+			cam = _cam_goal
+			_cam_moving = false
+		dirty = true
 	# Překreslit i poslední snímek po vypršení efektu, posun kamery má reálný čas.
 	if fx_active():
 		_tick_fx(delta * Juice.speed())

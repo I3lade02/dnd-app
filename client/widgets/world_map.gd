@@ -29,6 +29,7 @@ var hover := Vector2i(-1, -1)
 var brush := 0                 # poloměr štětce terénu (0 = 1 buňka), -1 = žádný náhled
 var cam := Vector2(20, 20)
 var zoom := 1.0
+var touch := TouchNav.new()     # hráč na telefonu: posun a přiblížení prsty (DM prstem kreslí jako myší)
 var _pan := false
 var _painting := false
 var _centered := false
@@ -48,6 +49,10 @@ static func scaled_cell_size(data: Dictionary) -> Vector2:
 
 
 func _ready() -> void:
+	touch.on_tap = _touch_tap
+	touch.on_pan = _touch_pan
+	touch.on_zoom = _zoom_at
+	visibility_changed.connect(touch.reset)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var ac := AssetCache.get_shared()
 	ac.asset_ready.connect(func(_id): queue_redraw())
@@ -85,7 +90,23 @@ func in_bounds(c: Vector2i) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < int(world.get("width", 0)) and c.y < int(world.get("height", 0))
 
 
+func _touch_tap(at: Vector2) -> void:
+	var c := to_cell(at)
+	hover = c
+	cell_pressed.emit(c, MOUSE_BUTTON_LEFT)
+	cell_released.emit(c)
+	queue_redraw()
+
+
+func _touch_pan(d: Vector2) -> void:
+	cam += d
+	queue_redraw()
+
+
 func _gui_input(ev: InputEvent) -> void:
+	touch.enabled = not dm
+	if touch.handle(ev):
+		return
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:

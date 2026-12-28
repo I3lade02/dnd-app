@@ -127,6 +127,7 @@ func _build() -> void:
 	top.add_child(UITheme.button("Import .zip", func(): FilePicker.open(self, ".zip", PackedStringArray(["*.zip ; Balíček mapy"]), import_file),
 		"Nahrát balíček mapy (.zip) – nahradí obsah editoru"))
 	grid = GridView.new()
+	grid.touch.enabled = false      # editor: prst kreslí a tahá jako myš
 	grid.cs = cs
 	grid.show_dm_fog = false
 	grid.show_walls = true

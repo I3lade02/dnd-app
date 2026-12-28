@@ -52,6 +52,19 @@ var _log_box: PanelContainer
 var _chat_toggle: Button
 var _playback: Control
 var _show_chat := false
+var _init_scroll: ScrollContainer
+var _end_btn: Button
+var _touch_bar: PanelContainer
+var _touch_row: HFlowContainer
+
+
+func _compact() -> bool:
+	return _mid != null and _mid.vertical
+
+
+func _touch_ui() -> bool:
+	# Telefon nebo dotyk: potvrzení a zrušení tlačítky nad mapou místo pravého tlačítka myši.
+	return _compact() or grid.touch.used
 
 
 func _layout() -> void:
@@ -62,6 +75,8 @@ func _layout() -> void:
 	_mid.vertical = compact
 	_chat_toggle.visible = compact
 	_playback.visible = not compact
+	grid.set_comfort(44.0 if compact else 0.0)
+	_refresh_touch_bar()
 	if compact:
 		_mid.move_child(grid, 0)
 		_left_panel.custom_minimum_size = Vector2(0, size.y * 0.42)
@@ -90,13 +105,17 @@ func _build() -> void:
 	init_bar = InitiativeBar.new()
 	init_bar.cs = cs
 	init_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	init_bar.creature_clicked.connect(func(cid): _select(cid))
+	init_bar.creature_clicked.connect(func(cid):
+		_select(cid)
+		if _compact():
+			grid.focus_on(cid))
 	init_bar.reorder.connect(func(o): send.emit("dm.reorder_initiative", {"order": o}))
 	var scroll_init := ScrollContainer.new()
 	scroll_init.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_init.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_init.custom_minimum_size = Vector2(0, 46)
 	scroll_init.add_child(init_bar)
+	_init_scroll = scroll_init
 	header.add_child(scroll_init)
 	header.add_child(top)
 	var layout_header := func(): header.vertical = size.x < 720
@@ -133,7 +152,7 @@ func _build() -> void:
 	actions.begin_help.connect(func(): _set_mode("help", {}))
 	actions.begin_class.connect(func(a, targets):
 		_set_mode("attack", {"action": a, "targets": targets, "attack_id": ""})
-		show_toast("Vyber cíl (pravé tlačítko = zrušit)"))
+		_hint("Vyber cíl"))
 	actions.do_action.connect(_do_action)
 	side.add_child(actions)
 	grid = GridView.new()
@@ -145,6 +164,13 @@ func _build() -> void:
 	grid.doors_clickable = true
 	grid.door_clicked.connect(_on_door_clicked)
 	mid.add_child(grid)
+	_touch_row = HFlowContainer.new()
+	_touch_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	_touch_bar = UITheme.panel(_touch_row, 6)
+	_touch_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 6)
+	_touch_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_touch_bar.visible = false
+	grid.add_child(_touch_bar)
 	for t in DoorMenu.view_toggles(grid, cs.is_dm()):
 		top.add_child(t)
 		top.move_child(t, _playback.get_index())
@@ -158,6 +184,10 @@ func _build() -> void:
 		_show_chat = v
 		_layout(), "Zobrazit hody a chat")
 	top.add_child(_chat_toggle)
+	# Telefon: konec tahu po ruce, v panelu akcí je až úplně dole
+	_end_btn = UITheme.primary("Konec tahu", func(): _do_action({"type": "end_turn"}))
+	_end_btn.visible = false
+	top.add_child(_end_btn)
 	resized.connect(_layout)
 	_layout.call_deferred()
 	# Spodní lišta DM
@@ -205,9 +235,10 @@ func _on_changed() -> void:
 	_flush_log()
 	if cs.combat.is_empty():
 		return
+	var cur := cs.current_id()
+	grid.focus_cid = cur if cs.can_control(cur) or cs.my_creature_ids().is_empty() else str(cs.my_creature_ids()[0])
 	grid.sync_from_state()
 	init_bar.rebuild()
-	var cur := cs.current_id()
 	if cs.can_control(cur):
 		actor_id = cur
 	elif actor_id == "" or not cs.can_control(actor_id):
@@ -216,6 +247,9 @@ func _on_changed() -> void:
 	if int(cs.combat.get("turn_id", 0)) != _last_turn_id:
 		_last_turn_id = int(cs.combat.get("turn_id", 0))
 		_set_mode("", {})
+		_show_current_in_bar()
+		if _compact():
+			grid.focus_on(cur)
 		if cs.can_control(cur):
 			grid.selected_cid = cur
 			if not cs.is_dm() or cs.creature(cur).get("kind", "") != "pc":
@@ -226,6 +260,17 @@ func _on_changed() -> void:
 	_refresh_overlays()
 	_build_dm_bar()
 	_update_prompt()
+	_end_btn.visible = _compact() and not cs.is_dm() and cs.can_control(cur) and cs.prompt.is_empty()
+
+
+func _show_current_in_bar() -> void:
+	# Lišta iniciativy se posune na toho, kdo je na tahu (až po rozložení nových tlačítek).
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(init_bar.current_button) and init_bar.current_button.is_inside_tree():
+		_init_scroll.ensure_control_visible(init_bar.current_button)
 
 
 func _on_events(evs: Array) -> void:
@@ -375,12 +420,74 @@ func _refresh_overlays() -> void:
 			var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
 			grid.range_ft = MagicAction.range_ft(sp, actor, mode_data.get("action", {}))
 		"dm_move":
-			grid.dm_mode_text = "DM: klikni na pole, kam přesunout %s (pravé tlačítko = zrušit)" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
+			if not _touch_ui():
+				grid.dm_mode_text = "DM: klikni na pole, kam přesunout %s (pravé tlačítko = zrušit)" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
 		"dm_place":
-			grid.dm_mode_text = "DM: klikni na pole pro %s (pravé tlačítko = zrušit)" % str(mode_data.get("name", ""))
+			if not _touch_ui():
+				grid.dm_mode_text = "DM: klikni na pole pro %s (pravé tlačítko = zrušit)" % str(mode_data.get("name", ""))
 	if mode != "spell":
 		grid.chosen_ids = []
+	elif mode_data.has("aim"):
+		_on_cell_hovered(mode_data["aim"])
+	_refresh_touch_bar()
 	grid.queue_redraw()
+
+
+func _refresh_touch_bar() -> void:
+	# Pruh dole na mapě: co se právě vybírá, potvrzení a zrušení (jen dotyk a úzká obrazovka).
+	if _touch_bar == null:
+		return
+	UITheme.clear(_touch_row)
+	var text := ""
+	var ok_text := ""
+	var ok := Callable()
+	match mode:
+		"":
+			if pending_move.x >= 0 and grid.path.size() > 0:
+				text = "Pohyb %d ft" % grid.path_cost
+				if grid.path_warn != "":
+					text += " – " + grid.path_warn
+				ok_text = "Jít"
+				var to := pending_move
+				ok = func(): _act({"type": "move", "to": [to.x, to.y]})
+		"attack", "help":
+			text = "Klepni na cíl"
+		"spell":
+			if mode_data.has("aim"):
+				text = "Sem?"
+				ok_text = "Seslat"
+				var aim: Vector2i = mode_data["aim"]
+				ok = func(): _cast_at(aim)
+			elif bool(mode_data.get("area", false)):
+				text = "Klepni, kam kouzlo míří"
+			else:
+				var n: int = mode_data.get("chosen", []).size()
+				text = "Klepni na cíl (%d / %d)" % [n, int(mode_data.get("max", 1))]
+				if n > 0:
+					ok_text = "Seslat"
+					ok = func(): _cast_now()
+		"dm_move":
+			text = "Klepni, kam přesunout: %s" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
+		"dm_place":
+			text = "Klepni, kam postavit: %s" % str(mode_data.get("name", ""))
+	_touch_bar.visible = text != "" and _touch_ui()
+	if not _touch_bar.visible:
+		return
+	var l := UITheme.label(text, 15)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF if text.length() < 34 else TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+		l.custom_minimum_size = Vector2(minf(grid.size.x - 40.0, 420.0), 0)
+	_touch_row.add_child(l)
+	if ok.is_valid():
+		_touch_row.add_child(UITheme.primary(ok_text, ok))
+	_touch_row.add_child(UITheme.button("Zrušit", func(): _set_mode("", {})))
+
+
+func _hint(t: String) -> void:
+	# Nápověda k cílení; při dotyku ji nahrazuje pruh s tlačítky.
+	if not _touch_ui():
+		show_toast(t + " (pravé tlačítko = zrušit)")
 
 
 func _set_mode(m: String, data: Dictionary) -> void:
@@ -433,7 +540,7 @@ func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dic
 		show_toast("Žádný platný cíl.", true)
 		return
 	_set_mode("attack", {"action": base, "targets": targets, "attack_id": attack_id})
-	show_toast("Vyber cíl (pravé tlačítko = zrušit)")
+	_hint("Vyber cíl")
 
 
 func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false, dtype: String = "") -> void:
@@ -464,11 +571,11 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 		return
 	if tmode == "area":
 		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "targets": []})
-		show_toast("Zamiř oblast kouzla a klikni (pravé tlačítko = zrušit)")
+		_hint("Zamiř oblast kouzla a klikni")
 		return
 	if tmode == "point":
 		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "point": true, "targets": []})
-		show_toast("Klikni na volné pole v dosahu %d ft (pravé tlačítko = zrušit)" % int(sp.get("target", {}).get("range_ft", sp.get("range_ft", 0))))
+		_hint("Klikni na volné pole v dosahu %d ft" % int(sp.get("target", {}).get("range_ft", sp.get("range_ft", 0))))
 		return
 	var targets := actions.targets_for(cs.combat_state(), base, "targets")
 	if targets.is_empty():
@@ -479,7 +586,8 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 	if not is_mm:
 		maxn = MagicAction.max_targets(sp, maxi(slot, int(sp.get("level", 0))), actor, base)
 	_set_mode("spell", {"action": base, "spell_id": spell_id, "targets": targets, "chosen": [], "max": maxn, "mm": is_mm})
-	show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
+	if not _touch_ui():
+		show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
 
 
 func _choose_damage_type(types: Array, cb: Callable) -> void:
@@ -510,6 +618,12 @@ func _spell_mode_controls() -> void:
 	side.add_child(box)
 	side.move_child(box, 2)
 	_spell_box = box
+
+
+func _cast_at(cell: Vector2i) -> void:
+	var a: Dictionary = mode_data["action"].duplicate()
+	a["point"] = [cell.x, cell.y]
+	_act(a)
 
 
 func _cast_now() -> void:
@@ -593,9 +707,12 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			return
 		"spell":
 			if bool(mode_data.get("area", false)):
-				var a3: Dictionary = mode_data["action"].duplicate()
-				a3["point"] = [cell.x, cell.y]
-				_act(a3)
+				# Prst nemá náhled pod kurzorem: první klepnutí zamíří, druhé na totéž pole (nebo „Seslat“) kouzlo sešle
+				if grid.touch.used and mode_data.get("aim") != cell:
+					mode_data["aim"] = cell
+					_refresh_overlays()
+				else:
+					_cast_at(cell)
 				return
 			if clicked != "" and mode_data.get("targets", []).has(clicked):
 				var chosen: Array = mode_data.get("chosen", [])
@@ -631,7 +748,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 			return
 		pending_move = cell
 		_preview_path(cell)
-		show_toast("Klikni znovu pro potvrzení pohybu (%d ft)." % grid.path_cost)
+		_refresh_touch_bar()
+		if not _touch_ui():
+			show_toast("Klikni znovu pro potvrzení pohybu (%d ft)." % grid.path_cost)
 		return
 	if clicked != "":
 		_select(clicked)
@@ -880,7 +999,7 @@ func show_banner(t: String) -> void:
 	banner.modulate.a = 1.0
 	_banner_t = 1.6
 	banner.reset_size()
-	banner.position = Vector2((size.x - banner.size.x) / 2.0, 70)
+	banner.position = Vector2((size.x - banner.size.x) / 2.0, _mid.position.y + 44.0 if _compact() else 70.0)
 
 
 func show_toast(t: String, err: bool = false) -> void:
@@ -888,8 +1007,7 @@ func show_toast(t: String, err: bool = false) -> void:
 	toast.add_theme_color_override("font_color", Color(1, 0.55, 0.5) if err else UISkin.TEXT)
 	toast.modulate.a = 1.0
 	_toast_t = 3.0
-	toast.reset_size()
-	toast.position = Vector2((size.x - toast.size.x) / 2.0, size.y - 120)
+	UITheme.place_toast(toast, size, grid.get_rect().end.y + grid.get_parent().position.y - 90.0 if _compact() else size.y - 120.0)
 
 
 func _process(delta: float) -> void:

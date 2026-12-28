@@ -561,3 +561,7 @@ Pro změny map vznikla větev `maps-v2`.
 - **KZL-9 – škálují jen skutečné cantripy.** Dřív se na 5. úrovni zdvojnásobil i Divine Spark a Land's Aid.
 - **TEL-1 – úzké obrazovky.** Dialogy berou velikost z `UITheme.fit()` a mřížky voleb počet sloupců z `UITheme.screen_size()`
   (1 sloupec na 260 jednotek). Řádky, které by se nevešly, se lámou přes `HFlowContainer`.
+- **TEL-2 – dotyk (`client/widgets/touch_nav.gd`).** Klik se počítá až zvednutím prstu, který se neposunul; myš, kterou Godot
+  z dotyku dopočítává, mapa ignoruje. V editorech je vypnutý (prst tam kreslí jako myš), u štětce mlhy taky.
+- **TEL-3 – míření prstem.** Plošné kouzlo se prvním klepnutím jen zamíří (prst nemá náhled pod kurzorem), sešle ho tlačítko
+  nebo druhé klepnutí na totéž pole. Na úzké obrazovce mapa sama jede za tím, kdo je na tahu.

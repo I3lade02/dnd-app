@@ -8,6 +8,7 @@ signal reorder(order: Array)
 
 var cs: ClientState
 var selected := ""
+var current_button: Button = null       # kdo je na tahu (obrazovka k němu lištu posune)
 
 
 func _ready() -> void:
@@ -16,6 +17,7 @@ func _ready() -> void:
 
 func rebuild() -> void:
 	UITheme.clear(self)
+	current_button = null
 	if cs == null or not cs.in_combat():
 		return
 	var rl := UITheme.title("Kolo %d" % int(cs.combat.get("round", 0)), UITheme.SIZE_H3)
@@ -58,6 +60,7 @@ func rebuild() -> void:
 			b.add_theme_color_override("font_color", UISkin.TEXT if current else UISkin.TEXT_DIM.lightened(0.2))
 		b.add_theme_color_override("font_hover_color", Color.WHITE)
 		if current:
+			current_button = b
 			b.add_theme_font_override("font", UITheme.heading_font())
 		if bool(c.get("hidden", false)):
 			sb.bg_color.a = 0.45

@@ -24,6 +24,7 @@ var _area_sel := ""
 var _npc: Dictionary = {}     # NPC čekající na umístění
 var _paint: Dictionary = {}   # buňky štětce k odeslání
 var _paint_t := 0.0
+var _last_at := ""            # kde stála vybraná postava (telefon: posun mapy za ní)
 var _pending_log: Array = []
 
 
@@ -53,6 +54,7 @@ func _layout() -> void:
 	if compact != _mid.vertical:
 		_mid.vertical = compact
 		_refresh_top()
+	grid.set_comfort(44.0 if compact else 0.0)
 	if compact:
 		_mid.move_child(grid, 0)
 		_left_panel.custom_minimum_size = Vector2(0, size.y * 0.4)
@@ -136,8 +138,7 @@ func show_toast(t: String, err: bool = false) -> void:
 	toast.add_theme_color_override("font_color", Color(1, 0.55, 0.5) if err else UISkin.TEXT)
 	toast.modulate.a = 1.0
 	_toast_t = 3.0
-	toast.reset_size()
-	toast.position = Vector2((size.x - toast.size.x) / 2.0, size.y - 80)
+	UITheme.place_toast(toast, size, grid.get_rect().end.y + _mid.position.y - 60.0 if _mid.vertical else size.y - 80.0)
 
 
 func _process(delta: float) -> void:
@@ -156,8 +157,6 @@ func _on_changed() -> void:
 	_flush_log()
 	if not cs.exploring():
 		return
-	grid.source = cs.explore_view()
-	grid.sync_from_state()
 	var toks: Dictionary = cs.explore.get("tokens", {})
 	if selected != "" and not toks.has(selected):
 		selected = ""
@@ -166,6 +165,15 @@ func _on_changed() -> void:
 		if mine.size() > 0:
 			selected = str(mine[0])
 	grid.selected_cid = selected
+	grid.focus_cid = selected if selected != "" or toks.is_empty() else str(toks.keys()[0])
+	grid.source = cs.explore_view()
+	grid.sync_from_state()
+	# Telefon: mapa jede za vybranou postavou, když se pohnula
+	var at := str(toks.get(selected, {}).get("pos", ""))
+	if at != _last_at:
+		_last_at = at
+		if _mid.vertical and selected != "":
+			grid.focus_on(selected)
 	_refresh_top()
 	_refresh_side()
 
@@ -228,7 +236,8 @@ func _refresh_side() -> void:
 		if lrow != null:
 			side.add_child(lrow)
 	var help := UITheme.label("Klikni na mapu – postava tam dojde. Klik na dveře vedle postavy je otevře / zavře. "
-		+ "Pravé tlačítko / WASD = posun mapy, kolečko = zoom.", 13, UISkin.TEXT_DIM)
+		+ ("Mapu posuneš prstem, přiblížíš dvěma." if _mid.vertical else "Pravé tlačítko / WASD = posun mapy, kolečko = zoom."),
+		13, UISkin.TEXT_DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(help)
 	var others: Array = []
@@ -353,6 +362,7 @@ func _area_panel(a: Dictionary, seen: bool) -> Control:
 
 
 func _update_mode_text() -> void:
+	grid.touch.enabled = not (mode in ["reveal", "hide"])      # štětcem mlhy se kreslí i prstem
 	match mode:
 		"reveal":
 			grid.dm_mode_text = "Štětec: odkrývání mlhy (táhni levým tlačítkem)"
