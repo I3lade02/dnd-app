@@ -15,6 +15,16 @@ static func spell_def(eng, spell_id: String) -> Dictionary:
 	return eng.content.spell(spell_id)
 
 
+static func attack_key(sp: Dictionary) -> String:
+	# Klíč zvláštní akce v Multiattacku (id "<monstrum>:<akce>" → "<akce>").
+	return str(sp.get("id", "")).get_slice(":", 1) if str(sp.get("id", "")).contains(":") else str(sp.get("id", ""))
+
+
+static func save_dc(sp: Dictionary, caster: Dictionary) -> int:
+	# Zvláštní akce monster mají DC ve statblocku, kouzla podle sesilatele.
+	return int(sp["save_dc"]) if sp.has("save_dc") else int(caster.get("spellcasting", {}).get("dc", 10))
+
+
 static func range_ft(sp: Dictionary) -> int:
 	var t: Dictionary = sp.get("target", {})
 	if t.has("range_ft"):
@@ -56,6 +66,10 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			return "Nejsi na tahu."
 	elif ct == "bonus" and int(turn.get("bonus", 0)) <= 0:
 		return "Nemáš bonusovou akci."
+	elif ct == "action" and bool(sp.get("replaces_attack", false)):
+		var why := AttackAction.main_attack_block(eng, state, actor, attack_key(sp))
+		if why != "":
+			return why
 	elif ct == "action" and int(turn.get("action", 0)) <= 0:
 		return "Nemáš akci."
 	var lvl := int(sp.get("level", 0))
@@ -294,6 +308,8 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		eng.restore(state, ctx, cid, "ready_window", 0)
 	elif ct == "bonus":
 		eng.spend(state, ctx, cid, "bonus")
+	elif bool(sp.get("replaces_attack", false)):
+		AttackAction.spend_main_attack(eng, state, ctx, c, attack_key(sp))
 	else:
 		eng.spend(state, ctx, cid, "action")
 	if str(sp.get("resource_cost", "")) != "":
@@ -420,11 +436,18 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				var extra := {}
 				if e.has("repeat_save"):
 					extra["repeat_save"] = {"ability": str(e["repeat_save"].get("ability", "wis")),
-						"dc": int(caster.get("spellcasting", {}).get("dc", 10)), "label": str(sp.get("name", sid))}
+						"dc": save_dc(sp, caster), "label": str(sp.get("name", sid))}
+				if e.has("escape_dc"):
+					extra["escape_dc"] = int(e["escape_dc"])
 				if e.has("tag"):
 					extra["tag"] = str(e["tag"])
-				out.append({"op": "cond.add", "target": tid, "condition": e.get("condition", ""), "source": cid,
-					"ends": convert_ends(eng, state, e.get("ends", {}), cid, tid), "extra": extra})
+				var ca := {"op": "cond.add", "target": tid, "condition": e.get("condition", ""), "source": cid,
+					"ends": convert_ends(eng, state, e.get("ends", {}), cid, tid), "extra": extra}
+				if e.has("max_size"):
+					ca["max_size"] = str(e["max_size"])
+				out.append(ca)
+			"hp_max_drain":
+				out.append({"op": "attack.hp_max_drain", "target": tid})
 			"hp_max_bonus":
 				var lv := int(sp.get("level", 0))
 				var amount := int(e.get("value", 5)) + int(sp.get("upcast", {}).get("value_per_level", 0)) * maxi(0, slot - lv)
@@ -585,9 +608,13 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 	else:
 		on_fail = _outcome_steps(eng, state, ctx, sp, c, t["id"], e.get("on_fail", []), slot, shared)
 		on_succ = _outcome_steps(eng, state, ctx, sp, c, t["id"], e.get("on_success", []), slot, shared)
+	var vs := ""
+	for fe2 in e.get("on_fail", []):
+		if str(fe2.get("type", "")) == "add_condition" and vs == "":
+			vs = str(fe2.get("condition", ""))
 	ctx.push_front([{"op": "save.roll", "cid": t["id"], "ability": str(e.get("ability", "dex")),
-		"dc": int(c.get("spellcasting", {}).get("dc", 10)), "source": c["id"], "label": sp.get("name", ""),
-		"cover": cover, "ignore_cover": bool(e.get("ignore_cover", false)), "on_fail": on_fail, "on_success": on_succ}])
+		"dc": save_dc(sp, c), "source": c["id"], "label": sp.get("name", ""), "vs_condition": vs,
+		"magic": not bool(sp.get("monster_action", false)), "cover": cover, "ignore_cover": bool(e.get("ignore_cover", false)), "on_fail": on_fail, "on_success": on_succ}])
 	return CONT
 
 

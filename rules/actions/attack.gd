@@ -40,8 +40,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	match mode:
 		"main":
 			if on_turn:
-				if int(turn.get("attacks_left", 0)) <= 0 and int(turn.get("action", 0)) <= 0:
-					return "Nemáš akci."
+				var why := main_attack_block(eng, state, actor, str(atk.get("id", "")))
+				if why != "":
+					return why
 			elif not bool(turn.get("ready_window", false)) or int(turn.get("reaction", 0)) <= 0:
 				return "Nemáš připravenou akci."
 		"offhand":
@@ -82,6 +83,52 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	return ""
 
 
+# --- Více útoků jednou akcí (Extra Attack, Multiattack) ----------------------------------------
+# attacks_per_action = počet útoků za akci Attack. Monstra mají navíc multiattack.attacks = {id: nejvýš kolikrát};
+# útok, který tam není, je samostatná akce (jeden útok). Postavy (prázdné omezení) útoky kombinují libovolně.
+
+static func multi_caps(c: Dictionary) -> Dictionary:
+	return c.get("multiattack", {}).get("attacks", {})
+
+
+static func _multi_used(eng, state: CombatState, c: Dictionary) -> Dictionary:
+	var u = eng.flag_value(state, c["id"], "multi_used", {})
+	return u if u is Dictionary else {}
+
+
+static func continues_multi(eng, state: CombatState, c: Dictionary, key: String) -> bool:
+	# Navazuje útok na už rozehranou akci Attack (bez utracení další akce)?
+	if int(c.get("turn", {}).get("attacks_left", 0)) <= 0:
+		return false
+	var caps := multi_caps(c)
+	return caps.is_empty() or int(_multi_used(eng, state, c).get(key, 0)) < int(caps.get(key, 0))
+
+
+static func main_attack_block(eng, state: CombatState, c: Dictionary, key: String) -> String:
+	if continues_multi(eng, state, c, key) or int(c.get("turn", {}).get("action", 0)) > 0:
+		return ""
+	if int(c.get("turn", {}).get("attacks_left", 0)) > 0:
+		return "Tenhle útok už v Multiattacku použít nejde."
+	return "Nemáš akci."
+
+
+static func spend_main_attack(eng, state: CombatState, ctx: ResolutionContext, c: Dictionary, key: String) -> void:
+	var used := {}
+	if continues_multi(eng, state, c, key):
+		used = _multi_used(eng, state, c).duplicate()
+		eng.spend(state, ctx, c["id"], "attacks_left")
+	else:
+		var caps := multi_caps(c)
+		var per := int(c.get("attacks_per_action", 1)) if caps.is_empty() or caps.has(key) else 1
+		var before := int(c.get("turn", {}).get("attacks_left", 0))
+		eng.spend(state, ctx, c["id"], "action")
+		if per > 1 or before > 0:
+			eng.restore(state, ctx, c["id"], "attacks_left", per - 1)
+	if not multi_caps(c).is_empty():
+		used[key] = int(used.get(key, 0)) + 1
+		eng.set_flag(state, ctx, c["id"], "multi_used", used)
+
+
 static func nick_available(eng, state: CombatState, actor: Dictionary, atk: Dictionary, first_wid: String) -> bool:
 	if eng.flag(state, actor["id"], "nick_used"):
 		return false
@@ -114,6 +161,10 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			return _roll(eng, state, ctx, step)
 		"attack.shield":
 			return _shield(eng, state, ctx, step)
+		"attack.parry":
+			return _parry(eng, state, ctx, step)
+		"attack.hp_max_drain":
+			return _hp_max_drain(eng, state, ctx, step)
 		"attack.resolve":
 			return _resolve(eng, state, ctx, step)
 		"attack.damage":
@@ -148,13 +199,7 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	match mode:
 		"main":
 			if on_turn:
-				if int(a["turn"].get("attacks_left", 0)) > 0:
-					eng.spend(state, ctx, a["id"], "attacks_left")
-				else:
-					eng.spend(state, ctx, a["id"], "action")
-					var per := int(a.get("attacks_per_action", 1))
-					if per > 1:
-						eng.restore(state, ctx, a["id"], "attacks_left", per - 1)
+				spend_main_attack(eng, state, ctx, a, str(atk.get("id", "")))
 			else:
 				eng.spend(state, ctx, a["id"], "reaction")
 				eng.restore(state, ctx, a["id"], "ready_window", 0)
@@ -225,7 +270,7 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 		reasons.append("-Grappled")
 	for e in Creature.effects_of(a, "dis_next_attack"):
 		dis = true
-		reasons.append("-Sap")
+		reasons.append("-" + str(e.get("name", "Sap")))
 		consume.append([a["id"], int(e["eid"])])
 	for e in Creature.effects_of(a, "adv_next_attack_vs"):
 		if str(e.get("vs", "")) == t["id"]:
@@ -254,6 +299,12 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 				adv = true
 				reasons.append("+Pack Tactics")
 				break
+	if Creature.has_feature(a, "bloodied_frenzy") and Creature.is_bloodied(a):
+		adv = true
+		reasons.append("+Bloodied Frenzy")
+	if state.in_authority_aura(a):
+		adv = true
+		reasons.append("+Aura of Authority")
 	# Cíl
 	if Conditions.has(t, "invisible") and not state.can_see(a, t):
 		pass  # už pokryto "nevidí cíl"
@@ -353,11 +404,105 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		var s := base.duplicate(true)
 		s["op"] = "attack.shield"
 		next.append(s)
+	if hit and nat < crit_on and can_parry(t, atk) and total < ac + int(t.get("parry", 0)):
+		var pr := base.duplicate(true)
+		pr["op"] = "attack.parry"
+		next.append(pr)
 	var r2 := base.duplicate(true)
 	r2["op"] = "attack.resolve"
 	next.append(r2)
 	ctx.push_front(next)
 	return CONT
+
+
+static func can_parry(t: Dictionary, atk: Dictionary) -> bool:
+	return int(t.get("parry", 0)) > 0 and str(atk.get("kind", "melee")) == "melee" and Creature.has_reaction(t)
+
+
+static func _parry(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Parry (statblok): reakce po zásahu na blízko, +N k AC proti tomuto útoku.
+	var t := state.creature(step["target"])
+	var key := "atk_%d" % int(step["aid"])
+	var r: Dictionary = ctx.vars.get(key, {})
+	if t.is_empty() or not bool(r.get("hit", false)) or not can_parry(t, step["atk"]):
+		return CONT
+	var bonus := int(t.get("parry", 0))
+	if step.get("_asked", false):
+		var ans: Dictionary = eng.take_answer(ctx)
+		if str(ans.get("choice", "no")) == "yes":
+			eng.spend(state, ctx, t["id"], "reaction")
+			r["ac"] = int(r.get("ac", 0)) + bonus
+			if int(r.get("total", 0)) < int(r["ac"]):
+				r["hit"] = false
+				r["crit"] = false
+				r["parried"] = true
+			ctx.vars[key] = r
+		return CONT
+	step["_asked"] = true
+	var a := state.creature(step["attacker"])
+	return eng.ask(state, ctx, "parry", t["id"], {"attacker": a.get("name", ""), "attacker_id": a.get("id", ""),
+		"total": int(r.get("total", 0)), "ac": int(r.get("ac", 0)),
+		"text": "%s zasahuje %s (%d proti AC %d). Odrazit reakcí (Parry, +%d AC)?" % [a.get("name", ""), t.get("name", ""),
+			int(r.get("total", 0)), int(r.get("ac", 0)), bonus]})
+
+
+static func _hp_max_drain(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Life Drain: maximum HP klesne o právě utržené zranění. Na nule cíl umírá.
+	var t := state.creature(step["target"])
+	var dealt := int(ctx.vars.get("dealt_" + str(step["target"]), 0))
+	if t.is_empty() or Creature.is_dead(t) or dealt <= 0:
+		return CONT
+	var before := int(t.get("hp_max", 1))
+	var after := maxi(0, before - dealt)
+	eng.emit(state, ctx, EventTypes.HP_MAX_CHANGED, {"target_id": t["id"], "hp_max_before": before, "hp_max_after": maxi(1, after),
+		"hp_before": int(t.get("hp", 0)), "hp_after": mini(int(t.get("hp", 0)), maxi(1, after)), "amount": -dealt, "reason": "life_drain"})
+	if after <= 0:
+		eng.end_concentration(state, ctx, t["id"], "death")
+		eng.emit(state, ctx, EventTypes.DIED, {"creature_id": t["id"], "reason": "hp_max_zero"})
+	return CONT
+
+
+static func on_hit_applies(oh: Dictionary, t: Dictionary) -> bool:
+	# Omezení efektu při zásahu: velikost cíle a typ tvora (např. Ghoul: ne na nemrtvé a elfy).
+	if oh.has("max_size") and Ability.size_index(str(t.get("size", "medium"))) > Ability.size_index(str(oh["max_size"])):
+		return false
+	if (oh.get("not_types", []) as Array).has(str(t.get("creature_type", "humanoid"))):
+		return false
+	return not (oh.get("not_species", []) as Array).has(str(t.get("species", "")))
+
+
+static func on_hit_steps(eng, state: CombatState, a: Dictionary, t: Dictionary, atk: Dictionary, effs: Array) -> Array:
+	# Efekty při zásahu ze statblocku → kroky.
+	var out: Array = []
+	for oh in effs:
+		if not on_hit_applies(oh, t):
+			continue
+		var ends: Dictionary = MagicAction.convert_ends(eng, state, oh.get("ends", {}), a["id"], t["id"])
+		match str(oh.get("type", "")):
+			"add_condition":
+				var s := {"op": "cond.add", "target": t["id"], "condition": oh.get("condition", ""), "source": a["id"], "ends": ends}
+				if oh.has("escape_dc"):
+					s["extra"] = {"escape_dc": int(oh["escape_dc"])}
+				out.append(s)
+			"save":
+				var conds: Array = []
+				for x in oh.get("on_fail", []):
+					if str(x.get("type", "")) == "add_condition":
+						conds.append(str(x.get("condition", "")))
+				out.append({"op": "save.roll", "cid": t["id"], "ability": oh.get("ability", "con"), "dc": int(oh.get("dc", 10)),
+					"source": a["id"], "label": atk.get("name", ""), "vs_condition": conds[0] if conds.size() > 0 else "",
+					"on_fail": on_hit_steps(eng, state, a, t, atk, oh.get("on_fail", []))})
+			"push":
+				out.append({"op": "move.forced", "cid": t["id"], "from": a["id"], "cells": int(int(oh.get("distance_ft", 10)) / 5), "reason": "push"})
+			"hp_max_drain":
+				out.append({"op": "attack.hp_max_drain", "target": t["id"]})
+			"next_attack_advantage":
+				out.append({"op": "effect.add", "target": t["id"], "kind": "adv_next_attack_against",
+					"fields": {"name": str(atk.get("name", "")), "source_id": a["id"], "ends": ends}})
+			"next_attack_disadvantage":
+				out.append({"op": "effect.add", "target": t["id"], "kind": "dis_next_attack",
+					"fields": {"name": str(atk.get("name", "")), "source_id": a["id"], "ends": ends}})
+	return out
 
 
 static func can_cast_shield(state: CombatState, t: Dictionary) -> bool:
@@ -421,7 +566,7 @@ static func _resolve(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	eng.emit(state, ctx, EventTypes.ATTACK_RESOLVED, {"attacker_id": step["attacker"], "target_id": step["target"],
 		"source_id": atk.get("id", ""), "source": atk.get("source", "weapon"), "name": atk.get("name", ""), "hit": bool(r.get("hit", false)),
 		"crit": bool(r.get("crit", false)), "total": int(r.get("total", 0)), "ac": int(r.get("ac", 0)),
-		"shielded": bool(r.get("shielded", false)), "kind": atk.get("kind", "melee")})
+		"shielded": bool(r.get("shielded", false)), "parried": bool(r.get("parried", false)), "kind": atk.get("kind", "melee")})
 	var next: Array = []
 	var base := step.duplicate(true)
 	if bool(r.get("hit", false)):
@@ -590,21 +735,7 @@ static func _mastery(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	var dealt := int(ctx.vars.get("dealt_" + str(t["id"]), 0))
 	var next: Array = []
 	# Efekty při zásahu ze statblocku (např. Wolf: Prone, pokud je cíl Medium nebo menší).
-	for oh in atk.get("on_hit", []):
-		if oh.get("type", "") == "add_condition":
-			var s := {"op": "cond.add", "target": t["id"], "condition": oh.get("condition", ""), "source": a["id"]}
-			if oh.has("max_size"):
-				s["max_size"] = oh["max_size"]
-			if oh.has("ends"):
-				s["ends"] = oh["ends"]
-			next.append(s)
-		elif oh.get("type", "") == "save":
-			var f: Array = []
-			for x in oh.get("on_fail", []):
-				if x.get("type", "") == "add_condition":
-					f.append({"op": "cond.add", "target": t["id"], "condition": x.get("condition", ""), "source": a["id"]})
-			next.append({"op": "save.roll", "cid": t["id"], "ability": oh.get("ability", "con"), "dc": int(oh.get("dc", 10)),
-				"source": a["id"], "label": atk.get("name", ""), "on_fail": f})
+	next.append_array(on_hit_steps(eng, state, a, t, atk, atk.get("on_hit", [])))
 	# Další efekty kouzla při zásahu (Ray of Frost, Shocking Grasp, Guiding Bolt…).
 	if atk.get("spell_effects", []).size() > 0:
 		next.append_array(MagicAction.effect_steps(eng, state, ctx, MagicAction.spell_def(eng, str(atk.get("spell_id", ""))),

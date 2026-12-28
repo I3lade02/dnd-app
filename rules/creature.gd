@@ -7,7 +7,8 @@
 #   save_bonus{}, skill_bonus{}, skill_prof[], initiative_bonus, speed, attacks[], spellcasting{}, spells[],
 #   free_casts{}, slots{"1":{max,current}}, resources{}, features[], resist[], vuln[], immune[], cond_immune[],
 #   conditions[], effects[], concentration{}, death{s,f,stable,dead}, turn{}, turns_taken, flags{},
-#   hidden, stealth, masteries[], inspiration, xp, cr
+#   hidden, stealth, masteries[], inspiration, xp, cr, attacks_per_action, multiattack{count, attacks{id: max}},
+#   recharge{zdroj: nejnižší hod d6}, parry, regeneration{amount, stopped_by[]}, species
 class_name Creature
 extends RefCounted
 
@@ -64,6 +65,11 @@ static func is_down(c: Dictionary) -> bool:
 static func is_active(c: Dictionary) -> bool:
 	# Stojí na nohou a může jednat (ne mrtvý, ne na 0 HP).
 	return not is_dead(c) and not is_down(c)
+
+
+static func is_bloodied(c: Dictionary) -> bool:
+	var hp := int(c.get("hp", 0))
+	return hp > 0 and hp * 2 <= int(c.get("hp_max", 1))
 
 
 static func blocks_space(c: Dictionary) -> bool:

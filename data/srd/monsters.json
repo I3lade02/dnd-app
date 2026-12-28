@@ -1,347 +1,5 @@
 [
  {
-  "id": "goblin_warrior",
-  "name": "Goblin Warrior",
-  "source": "SRD 5.2.1",
-  "size": "small",
-  "type": "fey (goblinoid)",
-  "ac": 15,
-  "hp": {
-   "avg": 10,
-   "dice": "3d6"
-  },
-  "speed": {
-   "walk": 30
-  },
-  "abilities": {
-   "str": 8,
-   "dex": 15,
-   "con": 10,
-   "int": 10,
-   "wis": 8,
-   "cha": 8
-  },
-  "saves": {},
-  "skills": {
-   "stealth": 6
-  },
-  "senses": {
-   "darkvision": 60,
-   "passive_perception": 9
-  },
-  "languages": "Common, Goblin",
-  "cr": "1/4",
-  "xp": 50,
-  "pb": 2,
-  "initiative": 2,
-  "resistances": [],
-  "vulnerabilities": [],
-  "immunities": [],
-  "condition_immunities": [],
-  "gear": [
-   "leather_armor",
-   "scimitar",
-   "shield",
-   "shortbow"
-  ],
-  "traits": [],
-  "features": [
-   "nimble_escape"
-  ],
-  "actions": [
-   {
-    "id": "scimitar",
-    "name": "Scimitar",
-    "kind": "melee_weapon",
-    "to_hit": 4,
-    "reach_ft": 5,
-    "damage": [
-     {
-      "dice": "1d6+2",
-      "type": "slashing"
-     }
-    ],
-    "bonus_if_advantage": [
-     {
-      "dice": "1d4",
-      "type": "slashing"
-     }
-    ],
-    "properties": [
-     "finesse",
-     "light"
-    ]
-   },
-   {
-    "id": "shortbow",
-    "name": "Shortbow",
-    "kind": "ranged_weapon",
-    "to_hit": 4,
-    "range": [
-     80,
-     320
-    ],
-    "damage": [
-     {
-      "dice": "1d6+2",
-      "type": "piercing"
-     }
-    ],
-    "bonus_if_advantage": [
-     {
-      "dice": "1d4",
-      "type": "piercing"
-     }
-    ]
-   }
-  ],
-  "bonus_actions": [
-   {
-    "id": "nimble_escape",
-    "name": "Nimble Escape",
-    "text": "Goblin provede Disengage nebo Hide jako bonusovou akci.",
-    "effect": {
-     "choose": [
-      "disengage",
-      "hide"
-     ]
-    }
-   }
-  ],
-  "reactions": []
- },
- {
-  "id": "wolf",
-  "name": "Wolf",
-  "source": "SRD 5.2.1",
-  "size": "medium",
-  "type": "beast",
-  "ac": 12,
-  "hp": {
-   "avg": 11,
-   "dice": "2d8+2"
-  },
-  "speed": {
-   "walk": 40
-  },
-  "abilities": {
-   "str": 14,
-   "dex": 15,
-   "con": 12,
-   "int": 3,
-   "wis": 12,
-   "cha": 6
-  },
-  "saves": {},
-  "skills": {
-   "perception": 5,
-   "stealth": 4
-  },
-  "senses": {
-   "darkvision": 60,
-   "passive_perception": 15
-  },
-  "languages": "",
-  "cr": "1/4",
-  "xp": 50,
-  "pb": 2,
-  "initiative": 2,
-  "resistances": [],
-  "vulnerabilities": [],
-  "immunities": [],
-  "condition_immunities": [],
-  "traits": [
-   {
-    "id": "pack_tactics",
-    "name": "Pack Tactics",
-    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec vlka, který není Incapacitated."
-   }
-  ],
-  "features": [
-   "pack_tactics"
-  ],
-  "actions": [
-   {
-    "id": "bite",
-    "name": "Bite",
-    "kind": "melee_weapon",
-    "to_hit": 4,
-    "reach_ft": 5,
-    "damage": [
-     {
-      "dice": "1d6+2",
-      "type": "piercing"
-     }
-    ],
-    "on_hit": [
-     {
-      "type": "add_condition",
-      "condition": "prone",
-      "max_size": "medium"
-     }
-    ]
-   }
-  ],
-  "bonus_actions": [],
-  "reactions": []
- },
- {
-  "id": "skeleton",
-  "name": "Skeleton",
-  "source": "SRD 5.2.1",
-  "size": "medium",
-  "type": "undead",
-  "ac": 14,
-  "hp": {
-   "avg": 13,
-   "dice": "2d8+4"
-  },
-  "speed": {
-   "walk": 30
-  },
-  "abilities": {
-   "str": 10,
-   "dex": 16,
-   "con": 15,
-   "int": 6,
-   "wis": 8,
-   "cha": 5
-  },
-  "saves": {},
-  "skills": {},
-  "senses": {
-   "darkvision": 60,
-   "passive_perception": 9
-  },
-  "languages": "Understands Common plus one other language but can't speak",
-  "cr": "1/4",
-  "xp": 50,
-  "pb": 2,
-  "initiative": 3,
-  "resistances": [],
-  "vulnerabilities": [
-   "bludgeoning"
-  ],
-  "immunities": [
-   "poison"
-  ],
-  "condition_immunities": [
-   "exhaustion",
-   "poisoned"
-  ],
-  "traits": [],
-  "features": [],
-  "actions": [
-   {
-    "id": "shortsword",
-    "name": "Shortsword",
-    "kind": "melee_weapon",
-    "to_hit": 5,
-    "reach_ft": 5,
-    "damage": [
-     {
-      "dice": "1d6+3",
-      "type": "piercing"
-     }
-    ],
-    "properties": [
-     "finesse",
-     "light"
-    ]
-   },
-   {
-    "id": "shortbow",
-    "name": "Shortbow",
-    "kind": "ranged_weapon",
-    "to_hit": 5,
-    "range": [
-     80,
-     320
-    ],
-    "damage": [
-     {
-      "dice": "1d6+3",
-      "type": "piercing"
-     }
-    ]
-   }
-  ],
-  "bonus_actions": [],
-  "reactions": []
- },
- {
-  "id": "zombie",
-  "name": "Zombie",
-  "source": "SRD 5.2.1",
-  "size": "medium",
-  "type": "undead",
-  "ac": 8,
-  "hp": {
-   "avg": 15,
-   "dice": "2d8+6"
-  },
-  "speed": {
-   "walk": 20
-  },
-  "abilities": {
-   "str": 13,
-   "dex": 6,
-   "con": 16,
-   "int": 3,
-   "wis": 6,
-   "cha": 5
-  },
-  "saves": {
-   "wis": 0
-  },
-  "skills": {},
-  "senses": {
-   "darkvision": 60,
-   "passive_perception": 8
-  },
-  "languages": "Understands Common plus one other language but can't speak",
-  "cr": "1/4",
-  "xp": 50,
-  "pb": 2,
-  "initiative": -2,
-  "resistances": [],
-  "vulnerabilities": [],
-  "immunities": [
-   "poison"
-  ],
-  "condition_immunities": [
-   "exhaustion",
-   "poisoned"
-  ],
-  "traits": [
-   {
-    "id": "undead_fortitude",
-    "name": "Undead Fortitude",
-    "text": "Když ho zranění srazí na 0 HP, hází záchranu Con DC 5 + zranění (ne proti zářivému zranění a kritickým zásahům); při úspěchu zůstane na 1 HP."
-   }
-  ],
-  "features": [
-   "undead_fortitude"
-  ],
-  "actions": [
-   {
-    "id": "slam",
-    "name": "Slam",
-    "kind": "melee_weapon",
-    "to_hit": 3,
-    "reach_ft": 5,
-    "damage": [
-     {
-      "dice": "1d8+1",
-      "type": "bludgeoning"
-     }
-    ]
-   }
-  ],
-  "bonus_actions": [],
-  "reactions": []
- },
- {
   "id": "bandit",
   "name": "Bandit",
   "source": "SRD 5.2.1",
@@ -421,85 +79,6 @@
   ],
   "bonus_actions": [],
   "reactions": []
- },
- {
-  "source": "SRD 5.2.1",
-  "saves": {},
-  "skills": {
-   "perception": 2
-  },
-  "resistances": [],
-  "vulnerabilities": [],
-  "immunities": [],
-  "condition_immunities": [],
-  "traits": [],
-  "features": [],
-  "bonus_actions": [],
-  "reactions": [],
-  "pb": 2,
-  "id": "guard",
-  "name": "Guard",
-  "size": "medium",
-  "type": "humanoid",
-  "ac": 16,
-  "hp": {
-   "avg": 11,
-   "dice": "2d8+2"
-  },
-  "speed": {
-   "walk": 30
-  },
-  "abilities": {
-   "str": 13,
-   "dex": 12,
-   "con": 12,
-   "int": 10,
-   "wis": 11,
-   "cha": 10
-  },
-  "senses": {
-   "passive_perception": 12
-  },
-  "languages": "Common",
-  "cr": "1/8",
-  "xp": 25,
-  "initiative": 1,
-  "gear": [
-   "chain_shirt",
-   "shield",
-   "spear"
-  ],
-  "actions": [
-   {
-    "id": "spear",
-    "name": "Spear",
-    "kind": "melee_weapon",
-    "to_hit": 3,
-    "reach_ft": 5,
-    "damage": [
-     {
-      "dice": "1d6+1",
-      "type": "piercing"
-     }
-    ]
-   },
-   {
-    "id": "spear_throw",
-    "name": "Spear (hod)",
-    "kind": "ranged_weapon",
-    "to_hit": 3,
-    "range": [
-     20,
-     60
-    ],
-    "damage": [
-     {
-      "dice": "1d6+1",
-      "type": "piercing"
-     }
-    ]
-   }
-  ]
  },
  {
   "source": "SRD 5.2.1",
@@ -641,6 +220,1058 @@
   ]
  },
  {
+  "id": "goblin_minion",
+  "name": "Goblin Minion",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "fey (goblinoid)",
+  "ac": 12,
+  "hp": {
+   "avg": 7,
+   "dice": "2d6"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 8,
+   "dex": 15,
+   "con": 10,
+   "int": 10,
+   "wis": 8,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 6
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "Common, Goblin",
+  "cr": "1/8",
+  "xp": 25,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "nimble_escape"
+  ],
+  "traits": [],
+  "actions": [
+   {
+    "id": "dagger",
+    "name": "Dagger",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "dagger_throw",
+    "name": "Dagger (hod)",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     20,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "nimble_escape",
+    "name": "Nimble Escape",
+    "text": "Disengage nebo Hide bonusovou akcí.",
+    "effect": {
+     "choose": [
+      "disengage",
+      "hide"
+     ]
+    }
+   }
+  ],
+  "reactions": []
+ },
+ {
+  "source": "SRD 5.2.1",
+  "saves": {},
+  "skills": {
+   "perception": 2
+  },
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "traits": [],
+  "features": [],
+  "bonus_actions": [],
+  "reactions": [],
+  "pb": 2,
+  "id": "guard",
+  "name": "Guard",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 16,
+  "hp": {
+   "avg": 11,
+   "dice": "2d8+2"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 13,
+   "dex": 12,
+   "con": 12,
+   "int": 10,
+   "wis": 11,
+   "cha": 10
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "Common",
+  "cr": "1/8",
+  "xp": 25,
+  "initiative": 1,
+  "gear": [
+   "chain_shirt",
+   "shield",
+   "spear"
+  ],
+  "actions": [
+   {
+    "id": "spear",
+    "name": "Spear",
+    "kind": "melee_weapon",
+    "to_hit": 3,
+    "reach_ft": 5,
+    "damage": [
+     {
+      "dice": "1d6+1",
+      "type": "piercing"
+     }
+    ]
+   },
+   {
+    "id": "spear_throw",
+    "name": "Spear (hod)",
+    "kind": "ranged_weapon",
+    "to_hit": 3,
+    "range": [
+     20,
+     60
+    ],
+    "damage": [
+     {
+      "dice": "1d6+1",
+      "type": "piercing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "kobold_warrior",
+  "name": "Kobold Warrior",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "dragon",
+  "ac": 14,
+  "hp": {
+   "avg": 7,
+   "dice": "3d6-3"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 7,
+   "dex": 15,
+   "con": 9,
+   "int": 8,
+   "wis": 7,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 8
+  },
+  "languages": "Common, Draconic",
+  "cr": "1/8",
+  "xp": 25,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   },
+   {
+    "id": "sunlight",
+    "name": "Sunlight Sensitivity",
+    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "dagger",
+    "name": "Dagger",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "dagger_throw",
+    "name": "Dagger (hod)",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     20,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "warrior_infantry",
+  "name": "Warrior Infantry",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 13,
+  "hp": {
+   "avg": 9,
+   "dice": "2d8"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 13,
+   "dex": 11,
+   "con": 11,
+   "int": 8,
+   "wis": 11,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "passive_perception": 10
+  },
+  "languages": "Common",
+  "cr": "1/8",
+  "xp": 25,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "spear",
+    "name": "Spear",
+    "to_hit": 3,
+    "damage": [
+     {
+      "dice": "1d6+1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "spear_throw",
+    "name": "Spear (hod)",
+    "to_hit": 3,
+    "damage": [
+     {
+      "dice": "1d6+1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     20,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "giant_wolf_spider",
+  "name": "Giant Wolf Spider",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "beast",
+  "ac": 13,
+  "hp": {
+   "avg": 11,
+   "dice": "2d8+2"
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 40
+  },
+  "abilities": {
+   "str": 12,
+   "dex": 16,
+   "con": 13,
+   "int": 3,
+   "wis": 12,
+   "cha": 4
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 7
+  },
+  "senses": {
+   "blindsight": 10,
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě bez ověření."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d4",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "goblin_warrior",
+  "name": "Goblin Warrior",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "fey (goblinoid)",
+  "ac": 15,
+  "hp": {
+   "avg": 10,
+   "dice": "3d6"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 8,
+   "dex": 15,
+   "con": 10,
+   "int": 10,
+   "wis": 8,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 6
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "Common, Goblin",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "gear": [
+   "leather_armor",
+   "scimitar",
+   "shield",
+   "shortbow"
+  ],
+  "traits": [],
+  "features": [
+   "nimble_escape"
+  ],
+  "actions": [
+   {
+    "id": "scimitar",
+    "name": "Scimitar",
+    "kind": "melee_weapon",
+    "to_hit": 4,
+    "reach_ft": 5,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "slashing"
+     }
+    ],
+    "bonus_if_advantage": [
+     {
+      "dice": "1d4",
+      "type": "slashing"
+     }
+    ],
+    "properties": [
+     "finesse",
+     "light"
+    ]
+   },
+   {
+    "id": "shortbow",
+    "name": "Shortbow",
+    "kind": "ranged_weapon",
+    "to_hit": 4,
+    "range": [
+     80,
+     320
+    ],
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     }
+    ],
+    "bonus_if_advantage": [
+     {
+      "dice": "1d4",
+      "type": "piercing"
+     }
+    ]
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "nimble_escape",
+    "name": "Nimble Escape",
+    "text": "Goblin provede Disengage nebo Hide jako bonusovou akci.",
+    "effect": {
+     "choose": [
+      "disengage",
+      "hide"
+     ]
+    }
+   }
+  ],
+  "reactions": []
+ },
+ {
+  "id": "priest_acolyte",
+  "name": "Priest Acolyte",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid (cleric)",
+  "ac": 13,
+  "hp": {
+   "avg": 11,
+   "dice": "2d8+2"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 10,
+   "con": 12,
+   "int": 10,
+   "wis": 14,
+   "cha": 11
+  },
+  "saves": {},
+  "skills": {
+   "medicine": 4,
+   "religion": 2
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "Common",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "mace",
+    "name": "Mace",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "bludgeoning"
+     },
+     {
+      "dice": "1d4",
+      "type": "radiant"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "radiant_flame",
+    "name": "Radiant Flame",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d6",
+      "type": "radiant"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     60,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "spellcasting": {
+   "ability": "wis",
+   "at_will": [
+    "light",
+    "thaumaturgy"
+   ],
+   "per_day": {
+    "bless": 1,
+    "healing_word": 1
+   }
+  }
+ },
+ {
+  "id": "skeleton",
+  "name": "Skeleton",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 14,
+  "hp": {
+   "avg": 13,
+   "dice": "2d8+4"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 10,
+   "dex": 16,
+   "con": 15,
+   "int": 6,
+   "wis": 8,
+   "cha": 5
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "Understands Common plus one other language but can't speak",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [
+   "bludgeoning"
+  ],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "traits": [],
+  "features": [],
+  "actions": [
+   {
+    "id": "shortsword",
+    "name": "Shortsword",
+    "kind": "melee_weapon",
+    "to_hit": 5,
+    "reach_ft": 5,
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "piercing"
+     }
+    ],
+    "properties": [
+     "finesse",
+     "light"
+    ]
+   },
+   {
+    "id": "shortbow",
+    "name": "Shortbow",
+    "kind": "ranged_weapon",
+    "to_hit": 5,
+    "range": [
+     80,
+     320
+    ],
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "piercing"
+     }
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "wolf",
+  "name": "Wolf",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 11,
+   "dice": "2d8+2"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 15,
+   "con": 12,
+   "int": 3,
+   "wis": 12,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5,
+   "stealth": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec vlka, který není Incapacitated."
+   }
+  ],
+  "features": [
+   "pack_tactics"
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "kind": "melee_weapon",
+    "to_hit": 4,
+    "reach_ft": 5,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "medium"
+     }
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "zombie",
+  "name": "Zombie",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 8,
+  "hp": {
+   "avg": 15,
+   "dice": "2d8+6"
+  },
+  "speed": {
+   "walk": 20
+  },
+  "abilities": {
+   "str": 13,
+   "dex": 6,
+   "con": 16,
+   "int": 3,
+   "wis": 6,
+   "cha": 5
+  },
+  "saves": {
+   "wis": 0
+  },
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 8
+  },
+  "languages": "Understands Common plus one other language but can't speak",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": -2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "traits": [
+   {
+    "id": "undead_fortitude",
+    "name": "Undead Fortitude",
+    "text": "Když ho zranění srazí na 0 HP, hází záchranu Con DC 5 + zranění (ne proti zářivému zranění a kritickým zásahům); při úspěchu zůstane na 1 HP."
+   }
+  ],
+  "features": [
+   "undead_fortitude"
+  ],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "kind": "melee_weapon",
+    "to_hit": 3,
+    "reach_ft": 5,
+    "damage": [
+     {
+      "dice": "1d8+1",
+      "type": "bludgeoning"
+     }
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "ape",
+  "name": "Ape",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 19,
+   "dice": "3d8+6"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 14,
+   "con": 14,
+   "int": 6,
+   "wis": 12,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "athletics": 5,
+   "perception": 3
+  },
+  "senses": {
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "fist",
+    "name": "Fist",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "fist": 2
+   },
+   "text": "Dva útoky Fist."
+  }
+ },
+ {
+  "id": "black_bear",
+  "name": "Black Bear",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "beast",
+  "ac": 11,
+  "hp": {
+   "avg": 19,
+   "dice": "3d8+6"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30,
+   "swim": 30
+  },
+  "abilities": {
+   "str": 15,
+   "dex": 12,
+   "con": 14,
+   "int": 2,
+   "wis": 12,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  }
+ },
+ {
+  "id": "gnoll_warrior",
+  "name": "Gnoll Warrior",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "fiend",
+  "ac": 15,
+  "hp": {
+   "avg": 27,
+   "dice": "6d8"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 12,
+   "con": 11,
+   "int": 6,
+   "wis": 10,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Gnoll",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "bone_bow",
+    "name": "Bone Bow",
+    "to_hit": 3,
+    "damage": [
+     {
+      "dice": "1d10+1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     150,
+     600
+    ]
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "rampage",
+    "name": "Rampage (1/den)",
+    "text": "Hned po zranění zkrvaveného tvora: pohyb o polovinu rychlosti a jeden útok Rend (řeší DM)."
+   }
+  ],
+  "reactions": []
+ },
+ {
   "source": "SRD 5.2.1",
   "saves": {},
   "skills": {},
@@ -732,6 +1363,182 @@
   ]
  },
  {
+  "id": "scout",
+  "name": "Scout",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 13,
+  "hp": {
+   "avg": 16,
+   "dice": "3d8+3"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 11,
+   "dex": 14,
+   "con": 12,
+   "int": 11,
+   "wis": 13,
+   "cha": 11
+  },
+  "saves": {},
+  "skills": {
+   "nature": 4,
+   "perception": 5,
+   "stealth": 6,
+   "survival": 5
+  },
+  "senses": {
+   "passive_perception": 15
+  },
+  "languages": "Common plus one other language",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "shortsword",
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "longbow",
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     150,
+     600
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "shortsword": 2,
+    "longbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Shortsword, Longbow."
+  }
+ },
+ {
+  "id": "shadow",
+  "name": "Shadow",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 12,
+  "hp": {
+   "avg": 27,
+   "dice": "5d8+5"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 14,
+   "con": 13,
+   "int": 6,
+   "wis": 10,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 6
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [
+   "acid",
+   "cold",
+   "fire",
+   "lightning",
+   "thunder"
+  ],
+  "vulnerabilities": [
+   "radiant"
+  ],
+  "immunities": [
+   "necrotic",
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "frightened",
+   "grappled",
+   "paralyzed",
+   "petrified",
+   "poisoned",
+   "prone",
+   "restrained",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "strength_drain",
+    "name": "Draining Swipe",
+    "text": "Zásah sníží cíli Sílu o 1d4; na nule cíl umírá (řeší DM)."
+   },
+   {
+    "id": "shadow_stealth",
+    "name": "Shadow Stealth",
+    "text": "V přítmí nebo tmě Hide bonusovou akcí (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "draining_swipe",
+    "name": "Draining Swipe",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "source": "SRD 5.2.1",
   "saves": {},
   "skills": {},
@@ -815,6 +1622,301 @@
     ]
    }
   ]
+ },
+ {
+  "id": "warhorse_skeleton",
+  "name": "Warhorse Skeleton",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "undead",
+  "ac": 13,
+  "hp": {
+   "avg": 22,
+   "dice": "3d10+6"
+  },
+  "speed": {
+   "walk": 60
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 12,
+   "con": 15,
+   "int": 2,
+   "wis": 8,
+   "cha": 5
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [
+   "bludgeoning"
+  ],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "hooves",
+    "name": "Hooves",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d6+4",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "worg",
+  "name": "Worg",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "fey",
+  "ac": 13,
+  "hp": {
+   "avg": 26,
+   "dice": "4d10+4"
+  },
+  "speed": {
+   "walk": 50
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 13,
+   "con": 13,
+   "int": 7,
+   "wis": 11,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 14
+  },
+  "languages": "Goblin, Worg",
+  "cr": "1/2",
+  "xp": 100,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "next_attack_advantage",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "caster"
+      }
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "animated_armor",
+  "name": "Animated Armor",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "construct",
+  "ac": 18,
+  "hp": {
+   "avg": 33,
+   "dice": "6d8+6"
+  },
+  "speed": {
+   "walk": 25
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 11,
+   "con": 13,
+   "int": 1,
+   "wis": 3,
+   "cha": 1
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 60,
+   "passive_perception": 6
+  },
+  "languages": "",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison",
+   "psychic"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "deafened",
+   "exhaustion",
+   "frightened",
+   "paralyzed",
+   "petrified",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "slam": 2
+   },
+   "text": "Dva útoky Slam."
+  }
+ },
+ {
+  "id": "brown_bear",
+  "name": "Brown Bear",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 11,
+  "hp": {
+   "avg": 22,
+   "dice": "3d10+6"
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 12,
+   "con": 15,
+   "int": 2,
+   "wis": 13,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "bite": 1,
+    "claw": 1
+   },
+   "text": "Jeden Bite a jeden Claw."
+  }
  },
  {
   "source": "SRD 5.2.1",
@@ -998,6 +2100,1554 @@
   ]
  },
  {
+  "id": "ghoul",
+  "name": "Ghoul",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 12,
+  "hp": {
+   "avg": 22,
+   "dice": "5d8"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 13,
+   "dex": 15,
+   "con": 10,
+   "int": 7,
+   "wis": 10,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Common",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d6",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "save",
+      "ability": "con",
+      "dc": 10,
+      "not_types": [
+       "undead"
+      ],
+      "not_species": [
+       "elf"
+      ],
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "paralyzed",
+        "ends": {
+         "type": "end_of_turn",
+         "of": "target"
+        }
+       }
+      ]
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "bite": 2
+   },
+   "text": "Dva útoky Bite."
+  }
+ },
+ {
+  "id": "giant_spider",
+  "name": "Giant Spider",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 14,
+  "hp": {
+   "avg": 26,
+   "dice": "4d10+4"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 16,
+   "con": 12,
+   "int": 2,
+   "wis": 11,
+   "cha": 4
+  },
+  "saves": {},
+  "skills": {
+   "perception": 4,
+   "stealth": 7
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 14
+  },
+  "languages": "",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě bez ověření."
+   },
+   {
+    "id": "web_walker",
+    "name": "Web Walker",
+    "text": "Pavučiny ho neomezují a vnímá, kdo se jich dotýká."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "specials": [
+   {
+    "id": "web",
+    "name": "Web",
+    "casting_time": "action",
+    "save_dc": 13,
+    "range_ft": 60,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 60
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "restrained"
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 60 stop, záchrana DEX DC 13, jinak Restrained, dokud někdo pavučinu nezničí (AC 10, 5 HP, zranitelná ohněm) – stav pak odebere DM. Obnova 5–6.",
+    "recharge": 5
+   }
+  ]
+ },
+ {
+  "id": "goblin_boss",
+  "name": "Goblin Boss",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "fey (goblinoid)",
+  "ac": 17,
+  "hp": {
+   "avg": 21,
+   "dice": "6d6"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 10,
+   "dex": 15,
+   "con": 10,
+   "int": 10,
+   "wis": 8,
+   "cha": 10
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 6
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "Common, Goblin",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "nimble_escape"
+  ],
+  "traits": [],
+  "actions": [
+   {
+    "id": "scimitar",
+    "name": "Scimitar",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "slashing"
+     }
+    ],
+    "bonus_if_advantage": [
+     {
+      "dice": "1d4",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "shortbow",
+    "name": "Shortbow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     }
+    ],
+    "bonus_if_advantage": [
+     {
+      "dice": "1d4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     80,
+     320
+    ]
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "nimble_escape",
+    "name": "Nimble Escape",
+    "text": "Disengage nebo Hide bonusovou akcí.",
+    "effect": {
+     "choose": [
+      "disengage",
+      "hide"
+     ]
+    }
+   }
+  ],
+  "reactions": [
+   {
+    "id": "redirect_attack",
+    "name": "Redirect Attack",
+    "text": "Reakce na útok: prohodí si místo s malým nebo středním spojencem do 5 stop a cílem se stane ten (řeší DM)."
+   }
+  ],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "scimitar": 2,
+    "shortbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Scimitar, Shortbow."
+  }
+ },
+ {
+  "id": "lion",
+  "name": "Lion",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 22,
+   "dice": "4d10"
+  },
+  "speed": {
+   "walk": 50
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 15,
+   "con": 11,
+   "int": 3,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2,
+    "roar": 1
+   },
+   "text": "Dva útoky Rend; jeden může nahradit Roar."
+  },
+  "specials": [
+   {
+    "id": "roar",
+    "name": "Roar",
+    "casting_time": "action",
+    "save_dc": 11,
+    "range_ft": 15,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 15
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "wis",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "frightened",
+        "ends": {
+         "type": "start_of_turn",
+         "of": "caster"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Jeden tvor do 15 stop, záchrana WIS DC 11, jinak Frightened do začátku dalšího tahu lva.",
+    "replaces_attack": true
+   }
+  ]
+ },
+ {
+  "id": "pirate",
+  "name": "Pirate",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 14,
+  "hp": {
+   "avg": 33,
+   "dice": "6d8+6"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 10,
+   "dex": 16,
+   "con": 12,
+   "int": 8,
+   "wis": 12,
+   "cha": 14
+  },
+  "saves": {
+   "dex": 5,
+   "cha": 4
+  },
+  "skills": {},
+  "senses": {
+   "passive_perception": 11
+  },
+  "languages": "Common plus one other language",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 5,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "dagger",
+    "name": "Dagger",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "dagger_throw",
+    "name": "Dagger (hod)",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     20,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "dagger": 2,
+    "dagger_throw": 2,
+    "enthralling_panache": 1
+   },
+   "text": "Dva útoky Dagger; jeden může nahradit Enthralling Panache."
+  },
+  "specials": [
+   {
+    "id": "enthralling_panache",
+    "name": "Enthralling Panache",
+    "casting_time": "action",
+    "save_dc": 12,
+    "range_ft": 30,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 30
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "wis",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "charmed",
+        "ends": {
+         "type": "start_of_turn",
+         "of": "caster"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 30 stop, záchrana WIS DC 12, jinak Charmed do začátku dalšího tahu piráta.",
+    "replaces_attack": true
+   }
+  ]
+ },
+ {
+  "id": "specter",
+  "name": "Specter",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 12,
+  "hp": {
+   "avg": 22,
+   "dice": "5d8"
+  },
+  "speed": {
+   "walk": 30,
+   "fly": 50
+  },
+  "abilities": {
+   "str": 1,
+   "dex": 14,
+   "con": 11,
+   "int": 10,
+   "wis": 10,
+   "cha": 11
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Understands Common plus one other language but can't speak",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [
+   "acid",
+   "bludgeoning",
+   "cold",
+   "fire",
+   "lightning",
+   "piercing",
+   "slashing",
+   "thunder"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "necrotic",
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "grappled",
+   "paralyzed",
+   "petrified",
+   "poisoned",
+   "prone",
+   "restrained",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "incorporeal",
+    "name": "Incorporeal Movement",
+    "text": "Projde tvory i předměty jako obtížným terénem; skončí-li tah v předmětu, utrží 1d10 silového zranění (řeší DM)."
+   },
+   {
+    "id": "sunlight",
+    "name": "Sunlight Sensitivity",
+    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "life_drain",
+    "name": "Life Drain",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d6",
+      "type": "necrotic"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "hp_max_drain"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "spy",
+  "name": "Spy",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 12,
+  "hp": {
+   "avg": 27,
+   "dice": "6d8"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 10,
+   "dex": 15,
+   "con": 10,
+   "int": 12,
+   "wis": 14,
+   "cha": 16
+  },
+  "saves": {},
+  "skills": {
+   "deception": 5,
+   "insight": 4,
+   "investigation": 5,
+   "perception": 6,
+   "sleight_of_hand": 4,
+   "stealth": 6
+  },
+  "senses": {
+   "passive_perception": 16
+  },
+  "languages": "Common plus one other language",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 4,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "cunning_action"
+  ],
+  "traits": [
+   {
+    "id": "cunning_action",
+    "name": "Cunning Action",
+    "text": "Dash, Disengage nebo Hide bonusovou akcí."
+   }
+  ],
+  "actions": [
+   {
+    "id": "shortsword",
+    "name": "Shortsword",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "hand_crossbow",
+    "name": "Hand Crossbow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     30,
+     120
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "tiger",
+  "name": "Tiger",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 13,
+  "hp": {
+   "avg": 30,
+   "dice": "4d10+8"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 16,
+   "con": 14,
+   "int": 3,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 7
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "nimble_escape"
+  ],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d6+3",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "nimble_escape",
+    "name": "Nimble Escape",
+    "text": "Disengage nebo Hide bonusovou akcí.",
+    "effect": {
+     "choose": [
+      "disengage",
+      "hide"
+     ]
+    }
+   }
+  ],
+  "reactions": []
+ },
+ {
+  "id": "bandit_captain",
+  "name": "Bandit Captain",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 15,
+  "hp": {
+   "avg": 52,
+   "dice": "8d8+16"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 15,
+   "dex": 16,
+   "con": 14,
+   "int": 14,
+   "wis": 11,
+   "cha": 14
+  },
+  "saves": {
+   "str": 4,
+   "dex": 5,
+   "wis": 2
+  },
+  "skills": {
+   "athletics": 4,
+   "deception": 4
+  },
+  "senses": {
+   "passive_perception": 10
+  },
+  "languages": "Common, Thieves' Cant",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "scimitar",
+    "name": "Scimitar",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "pistol",
+    "name": "Pistol",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d10+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     30,
+     90
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [
+   {
+    "id": "parry",
+    "name": "Parry",
+    "value": 2,
+    "text": "Reakce po zásahu na blízko: +2 k AC proti tomu útoku."
+   }
+  ],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "scimitar": 2,
+    "pistol": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Scimitar, Pistol."
+  }
+ },
+ {
+  "id": "berserker",
+  "name": "Berserker",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 13,
+  "hp": {
+   "avg": 67,
+   "dice": "9d8+27"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 12,
+   "con": 17,
+   "int": 9,
+   "wis": 11,
+   "cha": 9
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "passive_perception": 10
+  },
+  "languages": "Common",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "bloodied_frenzy"
+  ],
+  "traits": [
+   {
+    "id": "bloodied_frenzy",
+    "name": "Bloodied Frenzy",
+    "text": "Pokud má nejvýš polovinu HP, má výhodu na útoky a záchrany."
+   }
+  ],
+  "actions": [
+   {
+    "id": "greataxe",
+    "name": "Greataxe",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d12+3",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "cultist_fanatic",
+  "name": "Cultist Fanatic",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 13,
+  "hp": {
+   "avg": 44,
+   "dice": "8d8+8"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 11,
+   "dex": 14,
+   "con": 12,
+   "int": 10,
+   "wis": 14,
+   "cha": 13
+  },
+  "saves": {
+   "wis": 4
+  },
+  "skills": {
+   "deception": 3,
+   "persuasion": 3,
+   "religion": 2
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "Common",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "pact_blade",
+    "name": "Pact Blade",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "slashing"
+     },
+     {
+      "dice": "2d6",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "spellcasting": {
+   "ability": "wis",
+   "dc": 12,
+   "attack": 4,
+   "at_will": [
+    "light",
+    "thaumaturgy"
+   ],
+   "per_day": {
+    "hold_person": 1
+   }
+  }
+ },
+ {
+  "id": "ettercap",
+  "name": "Ettercap",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "monstrosity",
+  "ac": 13,
+  "hp": {
+   "avg": 44,
+   "dice": "8d8+8"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 15,
+   "con": 13,
+   "int": 7,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 4,
+   "survival": 3
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě bez ověření."
+   },
+   {
+    "id": "web_walker",
+    "name": "Web Walker",
+    "text": "Pavučiny ho neomezují a vnímá, kdo se jich dotýká."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d6+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d4",
+      "type": "poison"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "poisoned",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "caster"
+      }
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d4+2",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "bite": 1,
+    "claw": 1
+   },
+   "text": "Jeden Bite a jeden Claw."
+  },
+  "specials": [
+   {
+    "id": "web_strand",
+    "name": "Web Strand",
+    "casting_time": "action",
+    "save_dc": 12,
+    "range_ft": 30,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 30
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "restrained",
+        "max_size": "large"
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 30 stop (Large a menší), záchrana DEX DC 12, jinak Restrained, dokud někdo síť nezničí (AC 10, 5 HP) – stav pak odebere DM. Obnova 5–6.",
+    "recharge": 5
+   }
+  ]
+ },
+ {
+  "id": "gargoyle",
+  "name": "Gargoyle",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "elemental",
+  "ac": 15,
+  "hp": {
+   "avg": 67,
+   "dice": "9d8+27"
+  },
+  "speed": {
+   "walk": 30,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 15,
+   "dex": 11,
+   "con": 16,
+   "int": 6,
+   "wis": 11,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Primordial (Terran)",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "petrified",
+   "poisoned"
+  ],
+  "features": [
+   "flyby"
+  ],
+  "traits": [
+   {
+    "id": "flyby",
+    "name": "Flyby",
+    "text": "Když odlétá z dosahu nepřítele, nevyvolá příležitostný útok."
+   }
+  ],
+  "actions": [
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d4+2",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "claw": 2
+   },
+   "text": "Dva útoky Claw."
+  }
+ },
+ {
+  "id": "ghast",
+  "name": "Ghast",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 13,
+  "hp": {
+   "avg": 36,
+   "dice": "8d8"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 17,
+   "con": 10,
+   "int": 11,
+   "wis": 10,
+   "cha": 8
+  },
+  "saves": {
+   "wis": 2
+  },
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Common",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [
+   "necrotic"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "stench",
+    "name": "Stench",
+    "text": "Kdo začne tah do 5 stop, hází záchranu Con DC 10, jinak je do začátku svého dalšího tahu Poisoned (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d8",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d6+3",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "save",
+      "ability": "con",
+      "dc": 10,
+      "not_types": [
+       "undead"
+      ],
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "paralyzed",
+        "ends": {
+         "type": "end_of_turn",
+         "of": "target"
+        }
+       }
+      ]
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "griffon",
+  "name": "Griffon",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "monstrosity",
+  "ac": 12,
+  "hp": {
+   "avg": 59,
+   "dice": "7d10+21"
+  },
+  "speed": {
+   "walk": 30,
+   "fly": 80
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 15,
+   "con": 16,
+   "int": 2,
+   "wis": 13,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d8+4",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "grappled",
+      "max_size": "medium",
+      "escape_dc": 14
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  }
+ },
+ {
+  "id": "minotaur_skeleton",
+  "name": "Minotaur Skeleton",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "undead",
+  "ac": 12,
+  "hp": {
+   "avg": 45,
+   "dice": "6d10+12"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 11,
+   "con": 15,
+   "int": 6,
+   "wis": 8,
+   "cha": 5
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 9
+  },
+  "languages": "Understands Abyssal but can't speak",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [
+   "bludgeoning"
+  ],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "gore_charge",
+    "name": "Gore – rozběh",
+    "text": "Po rozběhu aspoň 20 stop rovně k cíli (Large a menší): +2d8 bodného zranění a Prone (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "gore",
+    "name": "Gore",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d10+4",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "source": "SRD 5.2.1",
   "saves": {},
   "skills": {},
@@ -1086,5 +3736,2705 @@
     ]
    }
   ]
+ },
+ {
+  "id": "ogre_zombie",
+  "name": "Ogre Zombie",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "undead",
+  "ac": 8,
+  "hp": {
+   "avg": 85,
+   "dice": "9d10+36"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 19,
+   "dex": 6,
+   "con": 18,
+   "int": 3,
+   "wis": 6,
+   "cha": 5
+  },
+  "saves": {
+   "wis": 0
+  },
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 8
+  },
+  "languages": "Understands Common and Giant but can't speak",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": -2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [
+   "undead_fortitude"
+  ],
+  "traits": [
+   {
+    "id": "undead_fortitude",
+    "name": "Undead Fortitude",
+    "text": "Když ho zranění srazí na 0 HP, hází záchranu Con DC 5 + zranění (ne proti zářivému zranění a kritickým zásahům); při úspěchu zůstane na 1 HP."
+   }
+  ],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d8+4",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "polar_bear",
+  "name": "Polar Bear",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 42,
+   "dice": "5d10+15"
+  },
+  "speed": {
+   "walk": 40,
+   "swim": 40
+  },
+  "abilities": {
+   "str": 20,
+   "dex": 14,
+   "con": 16,
+   "int": 2,
+   "wis": 13,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5,
+   "stealth": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [
+   "cold"
+  ],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "1d8+5",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  }
+ },
+ {
+  "id": "priest",
+  "name": "Priest",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid (cleric)",
+  "ac": 13,
+  "hp": {
+   "avg": 38,
+   "dice": "7d8+7"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 10,
+   "con": 12,
+   "int": 13,
+   "wis": 16,
+   "cha": 13
+  },
+  "saves": {},
+  "skills": {
+   "medicine": 7,
+   "perception": 5,
+   "religion": 5
+  },
+  "senses": {
+   "passive_perception": 15
+  },
+  "languages": "Common plus one other language",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "mace",
+    "name": "Mace",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "bludgeoning"
+     },
+     {
+      "dice": "2d4",
+      "type": "radiant"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "radiant_flame",
+    "name": "Radiant Flame",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d10",
+      "type": "radiant"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     60,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "mace": 2,
+    "radiant_flame": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Mace, Radiant Flame."
+  },
+  "spellcasting": {
+   "ability": "wis",
+   "dc": 13,
+   "at_will": [
+    "light",
+    "thaumaturgy"
+   ],
+   "per_day": {
+    "bless": 1,
+    "healing_word": 1,
+    "lesser_restoration": 1
+   }
+  }
+ },
+ {
+  "id": "white_dragon_wyrmling",
+  "name": "White Dragon Wyrmling",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "dragon (chromatic)",
+  "ac": 16,
+  "hp": {
+   "avg": 32,
+   "dice": "5d8+10"
+  },
+  "speed": {
+   "walk": 30,
+   "burrow": 15,
+   "fly": 60,
+   "swim": 30
+  },
+  "abilities": {
+   "str": 14,
+   "dex": 10,
+   "con": 14,
+   "int": 5,
+   "wis": 10,
+   "cha": 11
+  },
+  "saves": {
+   "dex": 2,
+   "wis": 2
+  },
+  "skills": {
+   "perception": 4,
+   "stealth": 2
+  },
+  "senses": {
+   "blindsight": 10,
+   "darkvision": 60,
+   "passive_perception": 14
+  },
+  "languages": "Draconic",
+  "cr": "2",
+  "xp": 450,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "cold"
+  ],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "slashing"
+     },
+     {
+      "dice": "1d4",
+      "type": "cold"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  },
+  "specials": [
+   {
+    "id": "cold_breath",
+    "name": "Cold Breath",
+    "casting_time": "action",
+    "recharge": 5,
+    "save_dc": 12,
+    "range_ft": 0,
+    "target": {
+     "mode": "area",
+     "shape": "cone",
+     "size_ft": 15,
+     "origin": "self"
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "con",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "5d8",
+        "damage_type": "cold"
+       }
+      ],
+      "on_success": [
+       {
+        "type": "damage",
+        "dice": "5d8",
+        "damage_type": "cold",
+        "multiplier": 0.5
+       }
+      ]
+     }
+    ],
+    "desc": "Kužel 15 stop, záchrana CON DC 12, 5d8, úspěch polovina. Obnova 5–6."
+   }
+  ]
+ },
+ {
+  "id": "bugbear_stalker",
+  "name": "Bugbear Stalker",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "fey (goblinoid)",
+  "ac": 15,
+  "hp": {
+   "avg": 65,
+   "dice": "10d8+20"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 14,
+   "con": 14,
+   "int": 11,
+   "wis": 12,
+   "cha": 11
+  },
+  "saves": {
+   "con": 4,
+   "wis": 3
+  },
+  "skills": {
+   "stealth": 6,
+   "survival": 3
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 11
+  },
+  "languages": "Common, Goblin",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "abduct",
+    "name": "Abduct",
+    "text": "Při přesunu chyceného tvora neutrácí pohyb navíc (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "javelin",
+    "name": "Javelin",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "3d6+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   },
+   {
+    "id": "javelin_throw",
+    "name": "Javelin (hod)",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "3d6+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     30,
+     120
+    ]
+   },
+   {
+    "id": "morningstar",
+    "name": "Morningstar",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d8+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "javelin": 2,
+    "javelin_throw": 2,
+    "morningstar": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Javelin, Morningstar."
+  },
+  "specials": [
+   {
+    "id": "quick_grapple",
+    "name": "Quick Grapple",
+    "casting_time": "bonus",
+    "save_dc": 13,
+    "range_ft": 10,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 10
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "grappled",
+        "max_size": "medium",
+        "escape_dc": 13
+       }
+      ]
+     }
+    ],
+    "desc": "Bonusová akce: tvor do 10 stop (Medium a menší), záchrana DEX DC 13, jinak Grappled (únik DC 13)."
+   }
+  ]
+ },
+ {
+  "id": "giant_scorpion",
+  "name": "Giant Scorpion",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "beast",
+  "ac": 15,
+  "hp": {
+   "avg": 52,
+   "dice": "7d10+14"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 13,
+   "con": 15,
+   "int": 1,
+   "wis": 9,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 60,
+   "passive_perception": 9
+  },
+  "languages": "",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "grappled",
+      "max_size": "large",
+      "escape_dc": 13
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "sting",
+    "name": "Sting",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d10",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "claw": 2,
+    "sting": 1
+   },
+   "text": "Dva útoky Claw a jeden Sting."
+  }
+ },
+ {
+  "id": "hell_hound",
+  "name": "Hell Hound",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "fiend",
+  "ac": 15,
+  "hp": {
+   "avg": 58,
+   "dice": "9d8+18"
+  },
+  "speed": {
+   "walk": 50
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 12,
+   "con": 14,
+   "int": 6,
+   "wis": 13,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "Understands Infernal but can't speak",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "fire"
+  ],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d6",
+      "type": "fire"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "bite": 2
+   },
+   "text": "Dva útoky Bite."
+  },
+  "specials": [
+   {
+    "id": "fire_breath",
+    "name": "Fire Breath",
+    "casting_time": "action",
+    "recharge": 5,
+    "save_dc": 12,
+    "range_ft": 0,
+    "target": {
+     "mode": "area",
+     "shape": "cone",
+     "size_ft": 15,
+     "origin": "self"
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "5d6",
+        "damage_type": "fire"
+       }
+      ],
+      "on_success": [
+       {
+        "type": "damage",
+        "dice": "5d6",
+        "damage_type": "fire",
+        "multiplier": 0.5
+       }
+      ]
+     }
+    ],
+    "desc": "Kužel 15 stop, záchrana DEX DC 12, 5d6, úspěch polovina. Obnova 5–6."
+   }
+  ]
+ },
+ {
+  "id": "hobgoblin_captain",
+  "name": "Hobgoblin Captain",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "fey (goblinoid)",
+  "ac": 17,
+  "hp": {
+   "avg": 58,
+   "dice": "9d8+18"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 15,
+   "dex": 14,
+   "con": 14,
+   "int": 12,
+   "wis": 10,
+   "cha": 13
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Common, Goblin",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 4,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "aura_of_authority"
+  ],
+  "traits": [
+   {
+    "id": "aura_of_authority",
+    "name": "Aura of Authority",
+    "text": "On a spojenci do 10 stop mají výhodu na útoky a záchrany, pokud není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "greatsword",
+    "name": "Greatsword",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d6+2",
+      "type": "slashing"
+     },
+     {
+      "dice": "1d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "longbow",
+    "name": "Longbow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d4",
+      "type": "poison"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     150,
+     600
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "greatsword": 2,
+    "longbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Greatsword, Longbow."
+  }
+ },
+ {
+  "id": "knight",
+  "name": "Knight",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 18,
+  "hp": {
+   "avg": 52,
+   "dice": "8d8+16"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 11,
+   "con": 14,
+   "int": 11,
+   "wis": 11,
+   "cha": 15
+  },
+  "saves": {
+   "con": 4,
+   "wis": 2
+  },
+  "skills": {},
+  "senses": {
+   "passive_perception": 10
+  },
+  "languages": "Common plus one other language",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [
+   "frightened"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "greatsword",
+    "name": "Greatsword",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d6+3",
+      "type": "slashing"
+     },
+     {
+      "dice": "1d8",
+      "type": "radiant"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "heavy_crossbow",
+    "name": "Heavy Crossbow",
+    "to_hit": 2,
+    "damage": [
+     {
+      "dice": "2d10",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d8",
+      "type": "radiant"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     100,
+     400
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [
+   {
+    "id": "parry",
+    "name": "Parry",
+    "value": 2,
+    "text": "Reakce po zásahu na blízko: +2 k AC proti tomu útoku."
+   }
+  ],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "greatsword": 2,
+    "heavy_crossbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Greatsword, Heavy Crossbow."
+  }
+ },
+ {
+  "id": "manticore",
+  "name": "Manticore",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "monstrosity",
+  "ac": 14,
+  "hp": {
+   "avg": 68,
+   "dice": "8d10+24"
+  },
+  "speed": {
+   "walk": 30,
+   "fly": 50
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 16,
+   "con": 17,
+   "int": 7,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 11
+  },
+  "languages": "Common",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "tail_spike",
+    "name": "Tail Spike",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d8+3",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     100,
+     200
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "rend": 3,
+    "tail_spike": 3
+   },
+   "text": "Tři útoky v libovolné kombinaci: Rend, Tail Spike."
+  }
+ },
+ {
+  "id": "minotaur",
+  "name": "Minotaur of Baphomet",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "monstrosity",
+  "ac": 14,
+  "hp": {
+   "avg": 85,
+   "dice": "10d10+30"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 11,
+   "con": 16,
+   "int": 6,
+   "wis": 16,
+   "cha": 9
+  },
+  "saves": {},
+  "skills": {
+   "perception": 7,
+   "survival": 7
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 17
+  },
+  "languages": "Abyssal",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "gore",
+    "name": "Gore (obnova 5–6)",
+    "text": "+6 na zásah, 4d6+4 bodné; po rozběhu 10+ stop ještě 3d6 a Prone (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "abyssal_glaive",
+    "name": "Abyssal Glaive",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d12+4",
+      "type": "slashing"
+     },
+     {
+      "dice": "3d6",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "mummy",
+  "name": "Mummy",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 11,
+  "hp": {
+   "avg": 58,
+   "dice": "9d8+18"
+  },
+  "speed": {
+   "walk": 20
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 8,
+   "con": 15,
+   "int": 6,
+   "wis": 12,
+   "cha": 12
+  },
+  "saves": {
+   "wis": 3
+  },
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 11
+  },
+  "languages": "Common plus two other languages",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": -1,
+  "resistances": [],
+  "vulnerabilities": [
+   "fire"
+  ],
+  "immunities": [
+   "necrotic",
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "frightened",
+   "paralyzed",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "mummy_rot",
+    "name": "Kletba mumie",
+    "text": "Zásah Rotting Fist prokleje: cíl se neléčí a maximum HP mu denně klesá o 3d6 (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rotting_fist",
+    "name": "Rotting Fist",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d10+3",
+      "type": "bludgeoning"
+     },
+     {
+      "dice": "3d6",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "rotting_fist": 2,
+    "dreadful_glare": 1
+   },
+   "text": "Dva útoky Rotting Fist a jednou Dreadful Glare."
+  },
+  "specials": [
+   {
+    "id": "dreadful_glare",
+    "name": "Dreadful Glare",
+    "casting_time": "action",
+    "save_dc": 11,
+    "range_ft": 60,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 60
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "wis",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "frightened",
+        "ends": {
+         "type": "end_of_turn",
+         "of": "caster"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 60 stop, záchrana WIS DC 11, jinak Frightened do konce dalšího tahu mumie.",
+    "replaces_attack": true
+   }
+  ]
+ },
+ {
+  "id": "owlbear",
+  "name": "Owlbear",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "monstrosity",
+  "ac": 13,
+  "hp": {
+   "avg": 59,
+   "dice": "7d10+21"
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 40
+  },
+  "abilities": {
+   "str": 20,
+   "dex": 12,
+   "con": 17,
+   "int": 3,
+   "wis": 12,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d8+5",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  }
+ },
+ {
+  "id": "warrior_veteran",
+  "name": "Warrior Veteran",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 17,
+  "hp": {
+   "avg": 65,
+   "dice": "10d8+20"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 13,
+   "con": 14,
+   "int": 10,
+   "wis": 11,
+   "cha": 10
+  },
+  "saves": {},
+  "skills": {
+   "athletics": 5,
+   "perception": 2
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "Common plus one other language",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "greatsword",
+    "name": "Greatsword",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d6+3",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "heavy_crossbow",
+    "name": "Heavy Crossbow",
+    "to_hit": 3,
+    "damage": [
+     {
+      "dice": "2d10+1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     100,
+     400
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [
+   {
+    "id": "parry",
+    "name": "Parry",
+    "value": 2,
+    "text": "Reakce po zásahu na blízko: +2 k AC proti tomu útoku."
+   }
+  ],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "greatsword": 2,
+    "heavy_crossbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Greatsword, Heavy Crossbow."
+  }
+ },
+ {
+  "id": "wight",
+  "name": "Wight",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 14,
+  "hp": {
+   "avg": 82,
+   "dice": "11d8+33"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 15,
+   "dex": 14,
+   "con": 16,
+   "int": 10,
+   "wis": 13,
+   "cha": 15
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "Common plus one other language",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 4,
+  "resistances": [
+   "necrotic"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "sunlight",
+    "name": "Sunlight Sensitivity",
+    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "necrotic_sword",
+    "name": "Necrotic Sword",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "slashing"
+     },
+     {
+      "dice": "1d8",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "necrotic_bow",
+    "name": "Necrotic Bow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d8",
+      "type": "necrotic"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     150,
+     600
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "necrotic_sword": 2,
+    "necrotic_bow": 2,
+    "life_drain": 1
+   },
+   "text": "Dva útoky Necrotic Sword / Necrotic Bow; jeden může nahradit Life Drain."
+  },
+  "specials": [
+   {
+    "id": "life_drain",
+    "name": "Life Drain",
+    "casting_time": "action",
+    "save_dc": 13,
+    "range_ft": 5,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 5
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "con",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "1d8+2",
+        "damage_type": "necrotic"
+       },
+       {
+        "type": "hp_max_drain"
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 5 stop, záchrana CON DC 13, jinak 1d8+2 nekrotického zranění a o tolik nižší maximum HP.",
+    "replaces_attack": true
+   }
+  ]
+ },
+ {
+  "id": "winter_wolf",
+  "name": "Winter Wolf",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "monstrosity",
+  "ac": 13,
+  "hp": {
+   "avg": 75,
+   "dice": "10d10+20"
+  },
+  "speed": {
+   "walk": 50
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 13,
+   "con": 14,
+   "int": 7,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5,
+   "stealth": 5
+  },
+  "senses": {
+   "passive_perception": 15
+  },
+  "languages": "Common, Giant",
+  "cr": "3",
+  "xp": 700,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "cold"
+  ],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d6+4",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "specials": [
+   {
+    "id": "cold_breath",
+    "name": "Cold Breath",
+    "casting_time": "action",
+    "recharge": 5,
+    "save_dc": 12,
+    "range_ft": 0,
+    "target": {
+     "mode": "area",
+     "shape": "cone",
+     "size_ft": 15,
+     "origin": "self"
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "con",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "4d8",
+        "damage_type": "cold"
+       }
+      ],
+      "on_success": [
+       {
+        "type": "damage",
+        "dice": "4d8",
+        "damage_type": "cold",
+        "multiplier": 0.5
+       }
+      ]
+     }
+    ],
+    "desc": "Kužel 15 stop, záchrana CON DC 12, 4d8, úspěch polovina. Obnova 5–6."
+   }
+  ]
+ },
+ {
+  "id": "ettin",
+  "name": "Ettin",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "giant",
+  "ac": 12,
+  "hp": {
+   "avg": 85,
+   "dice": "10d10+30"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 21,
+   "dex": 8,
+   "con": 17,
+   "int": 6,
+   "wis": 10,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {
+   "perception": 4
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 14
+  },
+  "languages": "Giant",
+  "cr": "4",
+  "xp": 1100,
+  "pb": 2,
+  "initiative": -1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [
+   "blinded",
+   "charmed",
+   "deafened",
+   "frightened",
+   "stunned",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "battleaxe",
+    "name": "Battleaxe",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d8+5",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "morningstar",
+    "name": "Morningstar",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d8+5",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "next_attack_disadvantage",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      }
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "battleaxe": 1,
+    "morningstar": 1
+   },
+   "text": "Jeden útok Battleaxe a jeden Morningstar."
+  }
+ },
+ {
+  "id": "guard_captain",
+  "name": "Guard Captain",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 18,
+  "hp": {
+   "avg": 75,
+   "dice": "10d8+30"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 14,
+   "con": 16,
+   "int": 12,
+   "wis": 14,
+   "cha": 13
+  },
+  "saves": {},
+  "skills": {
+   "athletics": 6,
+   "perception": 4
+  },
+  "senses": {
+   "passive_perception": 14
+  },
+  "languages": "Common",
+  "cr": "4",
+  "xp": 1100,
+  "pb": 2,
+  "initiative": 4,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "javelin",
+    "name": "Javelin",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "3d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "javelin_throw",
+    "name": "Javelin (hod)",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "3d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     30,
+     120
+    ]
+   },
+   {
+    "id": "longsword",
+    "name": "Longsword",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d10+4",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "javelin": 2,
+    "javelin_throw": 2,
+    "longsword": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Javelin, Longsword."
+  }
+ },
+ {
+  "id": "red_dragon_wyrmling",
+  "name": "Red Dragon Wyrmling",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "dragon (chromatic)",
+  "ac": 17,
+  "hp": {
+   "avg": 75,
+   "dice": "10d8+30"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 19,
+   "dex": 10,
+   "con": 17,
+   "int": 12,
+   "wis": 11,
+   "cha": 15
+  },
+  "saves": {
+   "dex": 2,
+   "wis": 2
+  },
+  "skills": {
+   "perception": 4,
+   "stealth": 2
+  },
+  "senses": {
+   "blindsight": 10,
+   "darkvision": 60,
+   "passive_perception": 14
+  },
+  "languages": "Draconic",
+  "cr": "4",
+  "xp": 1100,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "fire"
+  ],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d10+4",
+      "type": "slashing"
+     },
+     {
+      "dice": "1d6",
+      "type": "fire"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "rend": 2
+   },
+   "text": "Dva útoky Rend."
+  },
+  "specials": [
+   {
+    "id": "fire_breath",
+    "name": "Fire Breath",
+    "casting_time": "action",
+    "recharge": 5,
+    "save_dc": 13,
+    "range_ft": 0,
+    "target": {
+     "mode": "area",
+     "shape": "cone",
+     "size_ft": 15,
+     "origin": "self"
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "7d6",
+        "damage_type": "fire"
+       }
+      ],
+      "on_success": [
+       {
+        "type": "damage",
+        "dice": "7d6",
+        "damage_type": "fire",
+        "multiplier": 0.5
+       }
+      ]
+     }
+    ],
+    "desc": "Kužel 15 stop, záchrana DEX DC 13, 7d6, úspěch polovina. Obnova 5–6."
+   }
+  ]
+ },
+ {
+  "id": "tough_boss",
+  "name": "Tough Boss",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 16,
+  "hp": {
+   "avg": 82,
+   "dice": "11d8+33"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 14,
+   "con": 16,
+   "int": 11,
+   "wis": 10,
+   "cha": 11
+  },
+  "saves": {
+   "str": 5,
+   "con": 5,
+   "cha": 2
+  },
+  "skills": {},
+  "senses": {
+   "passive_perception": 10
+  },
+  "languages": "Common plus one other language",
+  "cr": "4",
+  "xp": 1100,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "warhammer",
+    "name": "Warhammer",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "2d8+3",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "push",
+      "distance_ft": 10,
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "heavy_crossbow",
+    "name": "Heavy Crossbow",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "2d10+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     100,
+     400
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "warhammer": 2,
+    "heavy_crossbow": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Warhammer, Heavy Crossbow."
+  }
+ },
+ {
+  "id": "earth_elemental",
+  "name": "Earth Elemental",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "elemental",
+  "ac": 17,
+  "hp": {
+   "avg": 147,
+   "dice": "14d10+70"
+  },
+  "speed": {
+   "walk": 30,
+   "burrow": 30
+  },
+  "abilities": {
+   "str": 20,
+   "dex": 8,
+   "con": 20,
+   "int": 5,
+   "wis": 10,
+   "cha": 5
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "tremorsense": 60,
+   "passive_perception": 10
+  },
+  "languages": "Primordial (Terran)",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": -1,
+  "resistances": [],
+  "vulnerabilities": [
+   "thunder"
+  ],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "paralyzed",
+   "petrified",
+   "poisoned",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "earth_glide",
+    "name": "Earth Glide",
+    "text": "Prochází nezpracovanou zemí a kamenem (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 8,
+    "damage": [
+     {
+      "dice": "2d8+5",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   },
+   {
+    "id": "rock_launch",
+    "name": "Rock Launch",
+    "to_hit": 8,
+    "damage": [
+     {
+      "dice": "1d6+5",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     60,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "slam": 2,
+    "rock_launch": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Slam, Rock Launch."
+  }
+ },
+ {
+  "id": "fire_elemental",
+  "name": "Fire Elemental",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "elemental",
+  "ac": 13,
+  "hp": {
+   "avg": 93,
+   "dice": "11d10+33"
+  },
+  "speed": {
+   "walk": 50
+  },
+  "abilities": {
+   "str": 10,
+   "dex": 17,
+   "con": 16,
+   "int": 6,
+   "wis": 10,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Primordial (Ignan)",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": 3,
+  "resistances": [
+   "bludgeoning",
+   "piercing",
+   "slashing"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "fire",
+   "poison"
+  ],
+  "condition_immunities": [
+   "exhaustion",
+   "grappled",
+   "paralyzed",
+   "petrified",
+   "poisoned",
+   "prone",
+   "restrained",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "fire_aura",
+    "name": "Fire Aura",
+    "text": "Na konci jeho tahu utrží každý do 10 stop 1d10 ohnivého zranění a začne hořet (řeší DM)."
+   },
+   {
+    "id": "fire_form",
+    "name": "Fire Form",
+    "text": "Projde škvírou 1 palec i prostorem tvorů; kdo je zasažen poprvé v tahu, utrží 1d10 ohně (řeší DM)."
+   },
+   {
+    "id": "illumination",
+    "name": "Illumination",
+    "text": "Svítí: jasné světlo 30 stop, přítmí dalších 30."
+   }
+  ],
+  "actions": [
+   {
+    "id": "burn",
+    "name": "Burn",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "2d6+3",
+      "type": "fire"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "burn": 2
+   },
+   "text": "Dva útoky Burn."
+  }
+ },
+ {
+  "id": "flesh_golem",
+  "name": "Flesh Golem",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "construct",
+  "ac": 9,
+  "hp": {
+   "avg": 127,
+   "dice": "15d8+60"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 19,
+   "dex": 9,
+   "con": 18,
+   "int": 6,
+   "wis": 10,
+   "cha": 5
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 10
+  },
+  "languages": "Understands Common plus one other language but can't speak",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": -1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "lightning",
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "frightened",
+   "paralyzed",
+   "petrified",
+   "poisoned"
+  ],
+  "features": [
+   "magic_resistance"
+  ],
+  "traits": [
+   {
+    "id": "magic_resistance",
+    "name": "Magic Resistance",
+    "text": "Výhoda na záchrany proti kouzlům a magickým účinkům."
+   }
+  ],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d8+4",
+      "type": "bludgeoning"
+     },
+     {
+      "dice": "1d8",
+      "type": "lightning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "slam": 2
+   },
+   "text": "Dva útoky Slam."
+  }
+ },
+ {
+  "id": "gladiator",
+  "name": "Gladiator",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "humanoid",
+  "ac": 16,
+  "hp": {
+   "avg": 112,
+   "dice": "15d8+45"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 15,
+   "con": 16,
+   "int": 10,
+   "wis": 12,
+   "cha": 15
+  },
+  "saves": {
+   "str": 7,
+   "dex": 5,
+   "con": 6,
+   "wis": 4
+  },
+  "skills": {
+   "athletics": 10,
+   "performance": 5
+  },
+  "senses": {
+   "passive_perception": 11
+  },
+  "languages": "Common",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": 5,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "spear",
+    "name": "Spear",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "spear_throw",
+    "name": "Spear (hod)",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     20,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [
+   {
+    "id": "parry",
+    "name": "Parry",
+    "value": 3,
+    "text": "Reakce po zásahu na blízko: +3 k AC proti tomu útoku."
+   }
+  ],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "spear": 3,
+    "spear_throw": 3,
+    "shield_bash": 1
+   },
+   "text": "Tři útoky Spear; jeden může nahradit Shield Bash."
+  },
+  "specials": [
+   {
+    "id": "shield_bash",
+    "name": "Shield Bash",
+    "casting_time": "action",
+    "save_dc": 15,
+    "range_ft": 5,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 5
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "str",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "2d4+4",
+        "damage_type": "bludgeoning"
+       },
+       {
+        "type": "add_condition",
+        "condition": "prone",
+        "max_size": "medium"
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 5 stop, záchrana STR DC 15, jinak 2d4+4 drtivého zranění a Prone (Medium a menší).",
+    "replaces_attack": true
+   }
+  ]
+ },
+ {
+  "id": "hill_giant",
+  "name": "Hill Giant",
+  "source": "SRD 5.2.1",
+  "size": "huge",
+  "type": "giant",
+  "ac": 13,
+  "hp": {
+   "avg": 105,
+   "dice": "10d12+40"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 21,
+   "dex": 8,
+   "con": 19,
+   "int": 5,
+   "wis": 9,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {
+   "perception": 2
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "Giant",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "tree_club",
+    "name": "Tree Club",
+    "to_hit": 8,
+    "damage": [
+     {
+      "dice": "3d8+5",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "prone",
+      "max_size": "large"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   },
+   {
+    "id": "trash_lob",
+    "name": "Trash Lob",
+    "to_hit": 8,
+    "damage": [
+     {
+      "dice": "2d10+5",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "poisoned",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      }
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     60,
+     240
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "tree_club": 2,
+    "trash_lob": 2
+   },
+   "text": "Dva útoky v libovolné kombinaci: Tree Club, Trash Lob."
+  }
+ },
+ {
+  "id": "troll",
+  "name": "Troll",
+  "source": "SRD 5.2.1",
+  "size": "large",
+  "type": "giant",
+  "ac": 15,
+  "hp": {
+   "avg": 94,
+   "dice": "9d10+45"
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 13,
+   "con": 20,
+   "int": 7,
+   "wis": 9,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "Giant",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "regeneration",
+    "name": "Regeneration",
+    "text": "Na začátku tahu +15 HP. Po zranění kyselinou nebo ohněm regenerace v dalším tahu nefunguje. Umírá, jen když začne tah na 0 HP bez regenerace."
+   },
+   {
+    "id": "loathsome_limbs",
+    "name": "Loathsome Limbs (4/den)",
+    "text": "Zkrvavenému trollovi může sečné zranění 15+ za tah useknout končetinu, která bojuje dál (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "2d6+4",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [
+   {
+    "id": "charge",
+    "name": "Charge",
+    "text": "Pohyb o polovinu rychlosti přímo k nepříteli (řeší DM)."
+   }
+  ],
+  "reactions": [],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "rend": 3
+   },
+   "text": "Tři útoky Rend."
+  },
+  "regeneration": {
+   "amount": 15,
+   "stopped_by": [
+    "acid",
+    "fire"
+   ]
+  }
+ },
+ {
+  "id": "wraith",
+  "name": "Wraith",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "undead",
+  "ac": 13,
+  "hp": {
+   "avg": 67,
+   "dice": "9d8+27"
+  },
+  "speed": {
+   "walk": 5,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 16,
+   "con": 16,
+   "int": 12,
+   "wis": 14,
+   "cha": 15
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 12
+  },
+  "languages": "Common plus two other languages",
+  "cr": "5",
+  "xp": 1800,
+  "pb": 3,
+  "initiative": 3,
+  "resistances": [
+   "acid",
+   "bludgeoning",
+   "cold",
+   "fire",
+   "piercing",
+   "slashing"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "necrotic",
+   "poison"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "grappled",
+   "paralyzed",
+   "petrified",
+   "poisoned",
+   "prone",
+   "restrained",
+   "unconscious"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "incorporeal",
+    "name": "Incorporeal Movement",
+    "text": "Projde tvory i předměty jako obtížným terénem; skončí-li tah v předmětu, utrží 1d10 silového zranění (řeší DM)."
+   },
+   {
+    "id": "sunlight",
+    "name": "Sunlight Sensitivity",
+    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "life_drain",
+    "name": "Life Drain",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "4d8+3",
+      "type": "necrotic"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "hp_max_drain"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
  }
 ]

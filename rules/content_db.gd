@@ -46,6 +46,23 @@ func load_dir(dir: String) -> void:
 				if item is Dictionary and item.has("id"):
 					t[item["id"]] = item
 		tables[kind] = t
+	for mid in tables.get("monsters", {}):
+		_register_specials(tables["monsters"][mid])
+
+
+func _register_specials(m: Dictionary) -> void:
+	# Zvláštní akce monstra (dech, pavučina, řev…) se řeší stejně jako kouzla: definice "<monstrum>:<akce>" s vlastním DC
+	# a zdrojem místo slotu. V nabídkách kouzel se neukazují (viz all).
+	for sp in m.get("specials", []):
+		var s: Dictionary = sp.duplicate(true)
+		s["id"] = "%s:%s" % [m["id"], sp.get("id", "")]
+		s["monster_action"] = true
+		s["level"] = 0
+		s["classes"] = []
+		if sp.has("recharge") or sp.has("uses"):
+			s["resource_cost"] = str(sp.get("id", ""))
+			s["resource_name"] = str(sp.get("name", ""))
+		tables["spells"][s["id"]] = s
 
 
 func merge(homebrew: Dictionary) -> void:
@@ -60,12 +77,16 @@ func merge(homebrew: Dictionary) -> void:
 					var it: Dictionary = item.duplicate(true)
 					it["homebrew"] = true
 					tables[kind][it["id"]] = it
+					if kind == "monsters":
+						_register_specials(it)
 		elif items is Dictionary:
 			for id in items:
 				var it2: Dictionary = items[id].duplicate(true)
 				it2["id"] = id
 				it2["homebrew"] = true
 				tables[kind][id] = it2
+				if kind == "monsters":
+					_register_specials(it2)
 
 
 func get_def(kind: String, id: String) -> Dictionary:
@@ -74,6 +95,8 @@ func get_def(kind: String, id: String) -> Dictionary:
 
 func all(kind: String) -> Array:
 	var arr: Array = tables.get(kind, {}).values()
+	if kind == "spells":
+		arr = arr.filter(func(x): return not bool(x.get("monster_action", false)))
 	arr.sort_custom(func(a, b): return str(a.get("name", a.get("id", ""))) < str(b.get("name", b.get("id", ""))))
 	return arr
 
@@ -161,7 +184,8 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["pb"] = int(m.get("pb", Ability.pb_for_cr(str(m.get("cr", "0")))))
 	c["cr"] = str(m.get("cr", "0"))
 	c["xp"] = int(m.get("xp", Ability.xp_for_cr(m.get("cr", "0"))))
-	c["speed"] = int(m.get("speed", {}).get("walk", 30))
+	# Mřížka je rovinná: létající tvor se pohybuje svou rychlejší rychlostí.
+	c["speed"] = maxi(int(m.get("speed", {}).get("walk", 30)), int(m.get("speed", {}).get("fly", 0)))
 	c["initiative_bonus"] = int(m.get("initiative", Creature.amod(c, "dex")))
 	var sb := {}
 	for ab in Ability.ABILITIES:
@@ -198,6 +222,41 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["attacks"] = attacks
 	c["bonus_actions"] = m.get("bonus_actions", []).duplicate(true)
 	var tt: Array = []
+	var ma: Dictionary = m.get("multiattack", {})
+	if not ma.is_empty():
+		c["multiattack"] = {"count": int(ma.get("count", 1)), "attacks": ma.get("attacks", {}).duplicate()}
+		c["attacks_per_action"] = int(ma.get("count", 1))
+		tt.append({"id": "multiattack", "name": "Multiattack", "text": str(ma.get("text", ""))})
+	for ra in m.get("reactions", []):
+		if str(ra.get("id", "")) == "parry":
+			c["parry"] = int(ra.get("value", 2))
+		tt.append(ra)
+	if m.has("regeneration"):
+		c["regeneration"] = m["regeneration"].duplicate(true)
+	# Zvláštní akce a kouzla ze statblocku
+	var spl: Array = []
+	var recharge := {}
+	for sx in m.get("specials", []):
+		spl.append("%s:%s" % [mid, sx.get("id", "")])
+		if sx.has("recharge") or sx.has("uses"):
+			var n := int(sx.get("uses", 1))
+			c["resources"][str(sx["id"])] = {"max": n, "current": n, "name": str(sx.get("name", ""))}
+		if sx.has("recharge"):
+			recharge[str(sx["id"])] = int(sx["recharge"])
+	if not recharge.is_empty():
+		c["recharge"] = recharge
+	var msc: Dictionary = m.get("spellcasting", {})
+	if not msc.is_empty():
+		var sab := str(msc.get("ability", "wis"))
+		var smod := Ability.mod(int(c["abilities"].get(sab, 10)))
+		c["spellcasting"] = {"ability": sab, "mod": smod, "dc": int(msc.get("dc", 8 + smod + int(c["pb"]))),
+			"attack": int(msc.get("attack", smod + int(c["pb"])))}
+		for s1 in msc.get("at_will", []):
+			spl.append(str(s1))
+		for s2 in msc.get("per_day", {}):
+			spl.append(str(s2))
+			c["free_casts"][str(s2)] = {"max": int(msc["per_day"][s2]), "current": int(msc["per_day"][s2])}
+	c["spells"] = spl
 	for t in m.get("traits", []):
 		tt.append(t)
 	c["traits_text"] = tt

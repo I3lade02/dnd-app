@@ -115,8 +115,9 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				entry["level"] = int(d.get("level", 1))
 			if d.has("tag"):
 				entry["tag"] = d["tag"]
-			if d.has("repeat_save"):
-				entry["repeat_save"] = d["repeat_save"]
+			for k in ["repeat_save", "escape_dc"]:
+				if d.has(k):
+					entry[k] = d[k]
 			conds.append(entry)
 			c["conditions"] = conds
 		EventTypes.CONDITION_REMOVED:

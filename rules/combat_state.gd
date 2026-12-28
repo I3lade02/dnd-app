@@ -213,6 +213,15 @@ func allies_of(c: Dictionary) -> Array:
 	return out
 
 
+func in_authority_aura(c: Dictionary) -> bool:
+	# Aura of Authority (Hobgoblin Captain): velitel a spojenci do 10 stop, pokud není Incapacitated.
+	for o in creatures():
+		if Creature.has_feature(o, "aura_of_authority") and Creature.is_active(o) and not Conditions.is_incapacitated(o) \
+				and (o["id"] == c.get("id") or (Creature.is_ally(o, c) and gap_ft(o, c) <= 10)):
+			return true
+	return false
+
+
 func setting(key: String, default_value = null):
 	return data.get("settings", {}).get(key, default_value)
 

@@ -474,6 +474,8 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				"turn_id": state.turn_id() + 1, "round": int(state.data.get("round", 1)), "move": move,
 				"turns_taken": int(c2.get("turns_taken", 0)) + 1})
 			expire(state, ctx, "start_of_turn", cid2)
+			_regenerate(state, ctx, cid2)
+			_recharge(state, ctx, cid2)
 			# Rychlost se mohla změnit vypršením efektů – přepočítej.
 			var c3 := state.creature(cid2)
 			var move2 := Creature.current_speed(c3)
@@ -525,6 +527,39 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			ctx.push_front([{"op": "turn.start", "index": i}])
 			return CONT
 	return CONT
+
+
+func _regenerate(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Regeneration (Troll): na začátku tahu +N HP, pokud ho od minula nezranil oheň/kyselina. Bez regenerace na 0 HP umírá.
+	var c := state.creature(cid)
+	var rg: Dictionary = c.get("regeneration", {})
+	if rg.is_empty() or Creature.is_dead(c):
+		return
+	if Creature.has_effect(c, "no_regeneration"):
+		if Creature.is_down(c):
+			emit(state, ctx, EventTypes.DIED, {"creature_id": cid, "reason": "hp_zero"})
+		return
+	if int(c.get("hp", 0)) < int(c.get("hp_max", 1)):
+		_step_heal(state, ctx, {"target": cid, "amount": int(rg.get("amount", 10)), "source": cid, "reason": "regeneration"})
+
+
+func _recharge(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Recharge X–6: vyčerpaná schopnost se na začátku tahu obnoví hodem d6. Vidí jen DM.
+	var c := state.creature(cid)
+	if not Creature.is_active(c):
+		return
+	var rc: Dictionary = c.get("recharge", {})
+	for r in rc:
+		var res: Dictionary = c.get("resources", {}).get(r, {})
+		if res.is_empty() or int(res.get("current", 0)) > 0:
+			continue
+		var roll := dice.roll_die(6)
+		var ok := roll >= int(rc[r])
+		emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s – obnova d6 [%d], %s" % [c.get("name", ""),
+			str(res.get("name", r)), roll, "připraveno." if ok else "zatím ne."]}, "dm")
+		if ok:
+			emit(state, ctx, EventTypes.RESOURCE_RESTORED, {"creature_id": cid, "resource": "res:" + str(r),
+				"before": 0, "after": int(res.get("max", 1))}, "dm")
 
 
 func sorted_order(state: CombatState) -> Array:
@@ -658,6 +693,11 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		if str(cond.get("tag", "")) == "turned":
 			remove_condition(state, ctx, tid, cond["id"], "damage")
 	t = state.creature(tid)
+	var regen: Dictionary = t.get("regeneration", {})
+	if not regen.is_empty() and types.any(func(x): return (regen.get("stopped_by", []) as Array).has(x)) \
+			and not Creature.has_effect(t, "no_regeneration"):
+		add_effect(state, ctx, tid, "no_regeneration", {"name": "Bez regenerace", "source_id": str(step.get("source", "")),
+			"ends": ends_end_next(state, tid)})
 	if hp_after > 0:
 		if not t.get("concentration", {}).is_empty():
 			ctx.push_front([{"op": "conc.check", "cid": tid, "dc": mini(30, maxi(10, int(floor(dealt / 2.0))))}])
@@ -667,6 +707,13 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		# Undead Fortitude (Zombie): záchrana Con DC 5 + zranění, ne pro radiant a kritické zásahy.
 		if not was_down and Creature.has_feature(t, "undead_fortitude") and not types.has("radiant") and not bool(step.get("crit", false)):
 			ctx.push_front([{"op": "death.fortitude", "cid": tid, "dc": 5 + dealt, "hp_before": hp_before}])
+			return CONT
+		if not regen.is_empty():
+			# Regenerující tvor na 0 HP neumírá hned – rozhodne se na začátku jeho tahu.
+			if not was_down:
+				end_concentration(state, ctx, tid, "incapacitated")
+				emit(state, ctx, EventTypes.DROPPED_TO_ZERO, {"creature_id": tid, "failures": 0})
+				add_condition(state, ctx, tid, "unconscious", str(step.get("source", "")), {}, {"tag": "dying"})
 			return CONT
 		_monster_down(state, ctx, tid)
 		return CONT
@@ -747,7 +794,7 @@ func _step_heal(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	return CONT
 
 
-func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition: String = "") -> Dictionary:
+func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition: String = "", magic: bool = false) -> Dictionary:
 	var adv := false
 	var dis := false
 	var reasons: Array = []
@@ -766,6 +813,15 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 	if vs_condition == "frightened" and Creature.has_feature(c, "brave"):
 		adv = true
 		reasons.append("Brave")
+	if magic and Creature.has_feature(c, "magic_resistance"):
+		adv = true
+		reasons.append("Magic Resistance")
+	if Creature.has_feature(c, "bloodied_frenzy") and Creature.is_bloodied(c):
+		adv = true
+		reasons.append("Bloodied Frenzy")
+	if state.in_authority_aura(c):
+		adv = true
+		reasons.append("Aura of Authority")
 	for e in Creature.effects_of(c, "save_adv"):
 		if str(e.get("ability", "")) == "" or str(e.get("ability", "")) == ability:
 			adv = true
@@ -789,7 +845,7 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	var ability: String = step["ability"]
 	var dc := int(step["dc"])
 	var auto_fail := Conditions.auto_fail_save(c, ability)
-	var m := save_mode(state, c, ability, str(step.get("vs_condition", "")))
+	var m := save_mode(state, c, ability, str(step.get("vs_condition", "")), bool(step.get("magic", false)))
 	var mode: String = m["mode"]
 	var sides: Array = [] if auto_fail else ([20] if Dice.d20_count(mode) == 1 else [20, 20])
 	if not auto_fail:

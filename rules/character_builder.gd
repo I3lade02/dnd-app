@@ -555,6 +555,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	var init := int(mods["dex"]) + (pb if features.has("alert") else 0)
 	return {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": hp_max_for(c, db), "ac": ac,
 		"ac_mage_armor": ac_mage, "speed": speed, "initiative": init, "saves": saves, "skills": skills,
+		"attacks_per_action": 2 if features.has("extra_attack") else 1,
 		"skill_prof": prof, "passive_perception": 10 + int(skills["perception"]), "attacks": attacks,
 		"spellcasting": spellcasting, "spells": spells, "slots": slots, "free_casts": free_casts,
 		"resources": res_out, "features": features, "sneak_dice": sneak, "size": str(c.get("size", sp.get("size", "medium"))),
@@ -649,6 +650,8 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["ac_mage_armor"] = int(d["ac_mage_armor"])
 	cr["abilities"] = d["abilities"].duplicate()
 	cr["pb"] = int(d["pb"])
+	cr["species"] = str(c.get("species", ""))
+	cr["attacks_per_action"] = int(d["attacks_per_action"])
 	cr["level"] = int(d["level"])
 	cr["class_levels"] = {str(c.get("class", "")): int(d["level"])}
 	cr["save_bonus"] = d["saves"].duplicate()

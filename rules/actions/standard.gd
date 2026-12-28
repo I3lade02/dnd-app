@@ -238,6 +238,7 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 			var gr := Conditions.get_entry(c, "grappled")
 			var src := state.creature(str(gr.get("source", "")))
 			var dc := 8 + Creature.amod(src, "str") + int(src.get("pb", 2)) if not src.is_empty() else 10
+			dc = int(gr.get("escape_dc", dc))
 			var sk4: String = str(a.get("skill", ""))
 			if sk4 == "":
 				sk4 = "athletics" if Creature.skill_bonus(c, "athletics") >= Creature.skill_bonus(c, "acrobatics") else "acrobatics"

@@ -68,7 +68,7 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 				return _b("  KRITICKÝ ZÁSAH!", UISkin.ACCENT)
 			if bool(d.get("hit", false)):
 				return _b("  Zásah!", UISkin.OK)
-			return _b("  Vedle.", UISkin.TEXT_DIM) + (" (Shield)" if bool(d.get("shielded", false)) else "")
+			return _b("  Vedle.", UISkin.TEXT_DIM) + (" (Shield)" if bool(d.get("shielded", false)) else (" (Parry)" if bool(d.get("parried", false)) else ""))
 		"damage_applied":
 			var tn := name_of(cs, str(d.get("target_id", "")))
 			var dt := str(d.get("damage_type", ""))

@@ -123,7 +123,7 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 static func oa_candidates(eng, state: CombatState, mover: Dictionary, from: Vector2i, to: Vector2i, asked: Array) -> Array:
 	# Nepřátelé, jejichž dosah mover opouští krokem from → to a kteří mohou provést příležitostný útok.
 	var out: Array = []
-	if Creature.has_effect(mover, "disengage"):
+	if Creature.has_effect(mover, "disengage") or Creature.has_feature(mover, "flyby"):
 		return out
 	for e in state.enemies_of(mover):
 		if asked.has(e["id"]) or not Creature.is_active(e):

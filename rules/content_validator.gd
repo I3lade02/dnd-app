@@ -6,7 +6,8 @@ extends RefCounted
 const MASTERIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
 const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison",
 	"psychic", "radiant", "slashing", "thunder"]
-const EFFECT_TYPES := ["teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
+const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage"]
+const EFFECT_TYPES := ["hp_max_drain", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
 	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
 	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile"]
 const CASTING_TIMES := ["action", "bonus", "reaction", "minute", "hour"]
@@ -57,6 +58,7 @@ static func validate_db(db: ContentDB) -> Array:
 					errs.append("monsters/%s/%s: neplatný typ zranění" % [m.get("id"), act.get("id")])
 		if int(m.get("xp", 0)) != Ability.xp_for_cr(str(m.get("cr", "0"))):
 			errs.append("monsters/%s: XP neodpovídá CR" % m.get("id"))
+		_check_monster_extras(errs, db, m)
 	for c in db.all("classes"):
 		_req(errs, "classes", c, ["id", "name", "hit_die", "saves", "skill_choices", "equipment_a", "levels"])
 		for ab in c.get("saves", []):
@@ -91,6 +93,39 @@ static func validate_db(db: ContentDB) -> Array:
 	for f in db.all("feats"):
 		_req(errs, "feats", f, ["id", "name", "category"])
 	return errs
+
+
+static func _check_monster_extras(errs: Array, db: ContentDB, m: Dictionary) -> void:
+	# Multiattack, zvláštní akce (dech, pavučina…), kouzla a efekty při zásahu.
+	var mid := str(m.get("id", ""))
+	var ids: Array = m.get("actions", []).map(func(a): return str(a.get("id", "")))
+	for sp in m.get("specials", []):
+		var sid := str(sp.get("id", ""))
+		ids.append(sid)
+		_req(errs, "monsters/%s" % mid, sp, ["id", "name", "casting_time", "target", "effects"])
+		if not CASTING_TIMES.has(str(sp.get("casting_time", ""))):
+			errs.append("monsters/%s/%s: neplatný casting_time" % [mid, sid])
+		if sp.has("recharge") and (int(sp["recharge"]) < 2 or int(sp["recharge"]) > 6):
+			errs.append("monsters/%s/%s: recharge musí být 2–6" % [mid, sid])
+		_check_effects(errs, "monsters/%s/%s" % [mid, sid], sp.get("effects", []))
+	var ma: Dictionary = m.get("multiattack", {})
+	if not ma.is_empty():
+		if int(ma.get("count", 0)) < 2:
+			errs.append("monsters/%s: multiattack.count musí být aspoň 2" % mid)
+		for k in ma.get("attacks", {}):
+			if not ids.has(str(k)):
+				errs.append("monsters/%s: multiattack odkazuje na neznámou akci %s" % [mid, k])
+	for act in m.get("actions", []):
+		for oh in act.get("on_hit", []):
+			if not ON_HIT_TYPES.has(str(oh.get("type", ""))):
+				errs.append("monsters/%s/%s: neznámý efekt při zásahu %s" % [mid, act.get("id"), oh.get("type")])
+			for x in [oh] + oh.get("on_fail", []):
+				if str(x.get("type", "")) == "add_condition" and db.get_def("conditions", str(x.get("condition", ""))).is_empty():
+					errs.append("monsters/%s/%s: neznámý stav %s" % [mid, act.get("id"), x.get("condition")])
+	var sc: Dictionary = m.get("spellcasting", {})
+	for s in (sc.get("at_will", []) as Array) + (sc.get("per_day", {}) as Dictionary).keys():
+		if db.spell(str(s)).is_empty():
+			errs.append("monsters/%s: neznámé kouzlo %s" % [mid, s])
 
 
 static func validate_demo(db: ContentDB, demo_dir: String = "res://data/demo/") -> Array:

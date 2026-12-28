@@ -53,6 +53,11 @@ func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 			_box.add_child(_lbl(str(d.get("text", "")) + ("" if mine else "\n(Výzva pro hráče postavy %s.)" % who), 16))
 			_box.add_child(UITheme.hbox([UITheme.button("Seslat Shield (+5 AC)", func(): _send({"choice": "yes"})),
 				UITheme.button("Ne", func(): _send({"choice": "no"}))]))
+		"parry":
+			_box.add_child(UITheme.title("Parry?", 22))
+			_box.add_child(_lbl(str(d.get("text", "")), 16))
+			_box.add_child(UITheme.hbox([UITheme.button("Odrazit", func(): _send({"choice": "yes"})),
+				UITheme.button("Ne", func(): _send({"choice": "no"}))]))
 		"physical_roll":
 			_box.add_child(UITheme.title("Hoď fyzickou kostkou", 22))
 			_box.add_child(_lbl("%s – %s" % [who, str(d.get("label", ""))] + ("" if mine else "\n(Čeká se na hráče; můžeš hodit digitálně.)"), 16))
