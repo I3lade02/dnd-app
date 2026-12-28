@@ -110,7 +110,13 @@ func _build() -> void:
 				ch["portrait"] = id
 				_portrait_manual = true
 				_portrait_view.set_portrait(id)), "Portrét na žetonu a kartě postavy")
-	left.add_child(UITheme.hbox([UITheme.label("Barva žetonu", 15), _color, UITheme.label("Portrét", 15), _portrait_view, pick_b]))
+	# Na telefonu se řádek zalomí, jinak by roztáhl celou obrazovku za pravý okraj
+	var look := HFlowContainer.new()
+	look.add_theme_constant_override("h_separation", 10)
+	look.add_theme_constant_override("v_separation", 6)
+	for c in [UITheme.label("Barva žetonu", 15), _color, UITheme.label("Portrét", 15), _portrait_view, pick_b]:
+		look.add_child(c)
+	left.add_child(look)
 	_opts = VBoxContainer.new()
 	_opts.add_theme_constant_override("separation", 8)
 	left.add_child(_opts)
@@ -258,7 +264,8 @@ func _rebuild() -> void:
 				cur2 = a
 			else:
 				cur1 = a
-		_opts.add_child(UITheme.hbox([_select("+2", opts2, cur2, func(v):
+		var bonus_row: Container = HBoxContainer.new() if UITheme.screen_size().x >= 700.0 else VBoxContainer.new()
+		bonus_row.add_child(_select("+2", opts2, cur2, func(v):
 			var other := cur1 if cur1 != v else ""
 			if other == "":
 				for a in al:
@@ -266,7 +273,8 @@ func _rebuild() -> void:
 						other = a
 						break
 			ch["background_bonus"] = {v: 2, other: 1}
-			_rebuild()), _select("+1", opts2, cur1, func(v):
+			_rebuild()))
+		bonus_row.add_child(_select("+1", opts2, cur1, func(v):
 			var two := cur2 if cur2 != v else ""
 			if two == "":
 				for a in al:
@@ -274,7 +282,8 @@ func _rebuild() -> void:
 						two = a
 						break
 			ch["background_bonus"] = {two: 2, v: 1}
-			_rebuild())]))
+			_rebuild()))
+		_opts.add_child(bonus_row)
 	# Dovednosti
 	_section("Dovednosti")
 	var sc: Dictionary = cls.get("skill_choices", {})
@@ -492,7 +501,10 @@ func _select(label: String, items: Array, current: String, cb: Callable) -> Cont
 	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var row := HBoxContainer.new()
 	var l := UITheme.label(label, 15)
-	l.custom_minimum_size = Vector2(150, 0)
+	l.custom_minimum_size = Vector2(150 if UITheme.screen_size().x >= 700.0 else 110, 0)
+	# Dlouhá položka nesmí roztáhnout řádek přes okraj
+	ob.clip_text = true
+	ob.fit_to_longest_item = false
 	row.add_child(l)
 	row.add_child(ob)
 	return row

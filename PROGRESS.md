@@ -195,6 +195,7 @@ Poslední aktualizace: 2026-12-21
 - [x] Odolnost serveru proti rozbitým zprávám (očista typů, zátěžový test `tools/fuzz_server.gd`).
 - [x] Vybavení: nasazování a ladění na kartě postavy, 10 kouzelných úprav zbraní a zbrojí, přes 50 předmětů a lektvarů ze SRD,
   svitky všech kouzel do 3. kruhu, předávání mezi postavami, opisování svitků do knihy.
+- [x] Telefon: karta postavy, tvorba postavy, postup na úroveň, příprava kouzel a handouty se vejdou na úzkou obrazovku.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

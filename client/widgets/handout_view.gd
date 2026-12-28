@@ -14,10 +14,10 @@ static func show_handout(parent: Node, h: Dictionary) -> void:
 	v.add_theme_constant_override("separation", 10)
 	if str(h.get("title", "")) != "":
 		v.add_child(UITheme.title(str(h["title"]), 22))
-	var width := 460.0
+	var width := UITheme.fit(460, 0, 60).x
 	if h.get("image") is Dictionary:
-		var im := image_view(h["image"], Vector2(minf(900.0, parent.get_viewport().get_visible_rect().size.x - 80.0),
-			parent.get_viewport().get_visible_rect().size.y * (0.55 if str(h.get("text", "")) != "" else 0.72)))
+		var im := image_view(h["image"], Vector2(UITheme.fit(900, 0, 60).x,
+			UITheme.screen_size().y * (0.55 if str(h.get("text", "")) != "" else 0.72)))
 		width = maxf(width, im.custom_minimum_size.x)
 		v.add_child(im)
 	var body := RichTextLabel.new()
@@ -37,7 +37,7 @@ static func show_handout(parent: Node, h: Dictionary) -> void:
 	d.confirmed.connect(d.queue_free)
 	d.canceled.connect(d.queue_free)
 	parent.add_child(d)
-	d.popup_centered(Vector2i(int(width) + 60, 0))
+	d.popup_centered(Vector2i(int(UITheme.fit(width + 60).x), 0))
 
 
 static func image_view(image: Dictionary, max_size: Vector2) -> TextureRect:
@@ -86,7 +86,7 @@ static func open_send_dialog(parent: Node, cs: ClientState, send: Callable, titl
 	var body := TextEdit.new()
 	body.text = text
 	body.placeholder_text = "Text (u obrázku nemusí být)"
-	body.custom_minimum_size = Vector2(440, 170)
+	body.custom_minimum_size = Vector2(UITheme.fit(440, 0, 60).x, 170)
 	body.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	var ra := CheckBox.new()
 	ra.text = "Text k přečtení (zvýrazněný)"
@@ -99,7 +99,7 @@ static func open_send_dialog(parent: Node, cs: ClientState, send: Callable, titl
 	var thumb := TextureRect.new()
 	thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	thumb.custom_minimum_size = Vector2(440, 150)
+	thumb.custom_minimum_size = Vector2(UITheme.fit(440, 0, 60).x, 150)
 	thumb.visible = false
 	var info := UITheme.expand(UITheme.label("PNG, JPEG nebo WebP", 13, UISkin.TEXT_DIM))
 	var refresh := func():

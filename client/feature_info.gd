@@ -26,7 +26,7 @@ const INFO := {
 	"disciple_of_life": ["Disciple of Life", "Léčivá kouzla ze slotu vyléčí navíc 2 + kruh slotu."],
 	"preserve_life": ["Preserve Life", "Channel Divinity: 5× úroveň HP zkrvaveným spojencům (do poloviny maxima)."],
 	"ritual_adept": ["Ritual Adept", "Rituály z knihy kouzel."],
-	"arcane_recovery": ["Arcane Recovery", "Po krátkém odpočinku obnova slotů (řeší DM)."],
+	"arcane_recovery": ["Arcane Recovery", "Jednou za dlouhý odpočinek vrátí krátký odpočinek část slotů (součet kruhů do poloviny úrovně)."],
 	"scholar": ["Scholar", "Expertise v jedné vědomostní dovednosti."],
 	"evocation_savant": ["Evocation Savant", "2 evokační kouzla do knihy zdarma."],
 	"potent_cantrip": ["Potent Cantrip", "Mine-li cantrip nebo cíl uspěje v záchraně, utrží polovinu zranění."],

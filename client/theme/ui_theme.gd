@@ -516,6 +516,18 @@ static func spacer(h: int = 8) -> Control:
 	return c
 
 
+static func screen_size() -> Vector2:
+	# Velikost okna v jednotkách UI (pro dialogy a karty, které se na telefonu musí zmenšit).
+	var t := Engine.get_main_loop() as SceneTree
+	return t.root.get_visible_rect().size if t != null and t.root != null else Vector2(1600, 900)
+
+
+static func fit(w: float, h: float = 0.0, margin: float = 28.0) -> Vector2:
+	# Požadovaný rozměr, nejvýš ale to, co se vejde na obrazovku.
+	var s := screen_size()
+	return Vector2(minf(w, s.x - margin), minf(h, s.y - margin - 60.0) if h > 0.0 else 0.0)
+
+
 static func expand(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c

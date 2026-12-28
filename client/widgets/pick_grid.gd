@@ -7,7 +7,7 @@ extends RefCounted
 static func make(options: Array, selected: Array, max_n: int, on_change: Callable, cols: int = 3) -> Control:
 	# options: [{id, name, desc}], selected: pole id (mění se přímo), on_change: zavolá se po každé změně
 	var g := GridContainer.new()
-	g.columns = cols
+	g.columns = clampi(int(UITheme.screen_size().x / 260.0), 1, cols)      # telefon: jeden sloupec
 	g.add_theme_constant_override("h_separation", 14)
 	for o in options:
 		var id := str(o["id"])

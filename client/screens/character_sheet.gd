@@ -18,6 +18,7 @@ var in_combat := false     # v souboji se výbava nemění
 
 
 var _scroll: ScrollContainer = null
+var _narrow := false       # telefon: méně sloupců, tlačítka předmětů pod názvem
 
 
 func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res: Dictionary = {}) -> void:
@@ -38,7 +39,8 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(900, 720)
+	sc.custom_minimum_size = UITheme.fit(900, 720, 44)
+	_narrow = sc.custom_minimum_size.x < 700.0
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	center.add_child(UITheme.panel(sc, 18))
 	_scroll = sc
@@ -50,7 +52,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	sc.add_child(v)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
-	var pv := PortraitView.make(CharacterBuilder.portrait_of(ch), 84, UISkin.token_color(ch), str(ch.get("name", "")), true)
+	var pv := PortraitView.make(CharacterBuilder.portrait_of(ch), 56 if _narrow else 84, UISkin.token_color(ch), str(ch.get("name", "")), true)
 	if editable:
 		pv.tooltip_text = "Klikni pro změnu portrétu"
 		pv.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -59,7 +61,9 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 				PortraitPicker.open(self, PortraitPicker.pc_groups(str(ch.get("species", "")), str(ch.get("class", ""))),
 					str(ch.get("portrait", "")), db, func(id): portrait_change.emit(str(ch.get("id", "")), id), true))
 	head.add_child(pv)
-	head.add_child(UITheme.expand(UITheme.title(str(ch.get("name", "")), 28)))
+	var tl := UITheme.title(str(ch.get("name", "")), 20 if _narrow else 28)
+	tl.clip_text = true
+	head.add_child(UITheme.expand(tl))
 	head.add_child(UITheme.button("Zavřít", func(): close.emit()))
 	v.add_child(head)
 	var cls := db.klass(str(ch.get("class", "")))
@@ -98,10 +102,10 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 			else "Hráč to může jednou po každém dlouhém odpočinku.", 13, UISkin.TEXT_DIM))]))
 	# Vlastnosti a záchrany
 	var g := GridContainer.new()
-	g.columns = 6
+	g.columns = 3 if _narrow else 6
 	for a in Ability.ABILITIES:
 		var box := VBoxContainer.new()
-		box.custom_minimum_size = Vector2(130, 0)
+		box.custom_minimum_size = Vector2(130 if not _narrow else (sc.custom_minimum_size.x - 70.0) / 3.0, 0)
 		box.add_child(UITheme.label(Ability.ABILITY_NAMES[a], 13, UISkin.TEXT_DIM))
 		box.add_child(UITheme.label("%d  (%s)" % [int(d["abilities"][a]), Ability.fmt_mod(int(d["mods"][a]))], 22))
 		var save_prof: bool = cls.get("saves", []).has(a)
@@ -111,7 +115,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	# Dovednosti
 	v.add_child(UITheme.subhead("Dovednosti"))
 	var g2 := GridContainer.new()
-	g2.columns = 3
+	g2.columns = 2 if _narrow else 3
 	var keys: Array = Ability.SKILLS.keys()
 	keys.sort()
 	for s in keys:
@@ -199,6 +203,10 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	v.add_child(notes)
 	if editable:
 		v.add_child(UITheme.button("Uložit poznámky", func(): save_notes.emit(str(ch.get("id", "")), notes.text)))
+	if _narrow:
+		for l in v.get_children():
+			if l is Label:
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _item_row(ch: Dictionary, it: Dictionary, can_change: bool) -> Control:
@@ -212,10 +220,10 @@ func _item_row(ch: Dictionary, it: Dictionary, can_change: bool) -> Control:
 		UISkin.ACCENT if d.has("rarity") or item.begins_with("scroll:") else UISkin.TEXT)
 	nm.tooltip_text = PickGrid._wrap(Items.describe(db, item))
 	nm.mouse_filter = Control.MOUSE_FILTER_STOP
-	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var row := UITheme.hbox([UITheme.expand(nm)])
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _narrow else TextServer.AUTOWRAP_OFF
 	if not can_change:
-		return row
+		return UITheme.hbox([UITheme.expand(nm)])
+	var row: Container = HFlowContainer.new() if _narrow else UITheme.hbox([UITheme.expand(nm)])
 	var cid := str(ch.get("id", ""))
 	var act := func(label: String, op: String, tip: String = ""):
 		var b := UITheme.button(label, func(): item_op.emit({"char_id": cid, "item": item, "op": op}), tip)
@@ -246,4 +254,4 @@ func _item_row(ch: Dictionary, it: Dictionary, can_change: bool) -> Control:
 		add_child(m)
 		m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10))))
 	row.add_child(more)
-	return row
+	return UITheme.vbox([nm, row]) if _narrow else row

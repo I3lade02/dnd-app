@@ -559,3 +559,5 @@ Pro změny map vznikla větev `maps-v2`.
   hoří pořád. Healer's Kit nemá deset použití na kus, počet kusů = počet použití. Zbroj bez zdatnosti nejde nasadit.
 - **VYB-4 – opisování svitků.** Kouzelník zaplatí 50 zl za kruh; kouzlo je v knize navíc (`copied_spells`).
 - **KZL-9 – škálují jen skutečné cantripy.** Dřív se na 5. úrovni zdvojnásobil i Divine Spark a Land's Aid.
+- **TEL-1 – úzké obrazovky.** Dialogy berou velikost z `UITheme.fit()` a mřížky voleb počet sloupců z `UITheme.screen_size()`
+  (1 sloupec na 260 jednotek). Řádky, které by se nevešly, se lámou přes `HFlowContainer`.
