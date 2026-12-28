@@ -115,7 +115,7 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				entry["level"] = int(d.get("level", 1))
 			if d.has("tag"):
 				entry["tag"] = d["tag"]
-			for k in ["repeat_save", "escape_dc"]:
+			for k in ["repeat_save", "escape_dc", "ends_on_damage"]:
 				if d.has(k):
 					entry[k] = d[k]
 			conds.append(entry)
@@ -149,6 +149,22 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			c["flags"] = f
 		EventTypes.DM_OVERRIDE:
 			_apply_override(state, c, d)
+		EventTypes.SHAPE_CHANGED:
+			# Wild Shape: fields = nové hodnoty polí; původní se schovají do shape_orig (form "" = návrat).
+			if str(d.get("form", "")) != "":
+				var orig: Dictionary = c.get("shape_orig", {})
+				for k in d.get("fields", {}):
+					if not orig.has(k):
+						orig[k] = c.get(k)
+					c[k] = d["fields"][k]
+				c["shape_orig"] = orig
+				c["shape"] = str(d["form"])
+			else:
+				var back: Dictionary = c.get("shape_orig", {})
+				for k in back:
+					c[k] = back[k]
+				c.erase("shape_orig")
+				c.erase("shape")
 		EventTypes.HIDDEN_CHANGED:
 			c["hidden"] = bool(d.get("hidden", false))
 		EventTypes.DOOR_CHANGED:

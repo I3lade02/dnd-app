@@ -127,6 +127,10 @@ static func current_ac(c: Dictionary) -> int:
 		ac = maxi(ac, int(c["ac_mage_armor"]))
 	for e in effects_of(c, "ac_bonus"):
 		ac += int(e.get("value", 0))
+	for e in effects_of(c, "ac_min"):
+		ac = maxi(ac, int(e.get("value", 0)))
+	if has_effect(c, "slow"):
+		ac -= 2
 	return ac
 
 
@@ -145,6 +149,16 @@ static func current_speed(c: Dictionary) -> int:
 		by_name[n] = maxi(int(by_name.get(n, 0)), int(e.get("value", 0)))
 	for n in by_name:
 		sp -= int(by_name[n])
+	var plus := {}
+	for e in effects_of(c, "speed_bonus"):
+		var n2: String = e.get("name", "x")
+		plus[n2] = maxi(int(plus.get(n2, 0)), int(e.get("value", 0)))
+	for n in plus:
+		sp += int(plus[n])
+	if has_effect(c, "haste"):
+		sp *= 2
+	if has_effect(c, "slow") or has_effect(c, "speed_half"):
+		sp = int(sp / 2)
 	return maxi(0, sp)
 
 
@@ -173,6 +187,9 @@ static func find_attack(c: Dictionary, attack_id: String) -> Dictionary:
 
 static func unarmed_attack(c: Dictionary) -> Dictionary:
 	# Unarmed Strike 2024: útok Str mod + PB, zranění 1 + Str mod (bludgeoning).
+	# Monk (Martial Arts) má vlastní úder s kostkou bojových umění.
+	if not c.get("unarmed", {}).is_empty():
+		return c["unarmed"]
 	var m := amod(c, "str")
 	return {"id": "unarmed", "name": "Unarmed Strike", "kind": "melee", "reach": 5,
 		"to_hit": m + int(c.get("pb", 2)), "ability": "str", "ability_mod": m,
@@ -185,7 +202,7 @@ static func turn_value(c: Dictionary, key: String, default_value = 0):
 
 
 static func has_reaction(c: Dictionary) -> bool:
-	return int(c.get("turn", {}).get("reaction", 1)) > 0 and not Conditions.is_incapacitated(c) and is_active(c)
+	return int(c.get("turn", {}).get("reaction", 1)) > 0 and not Conditions.is_incapacitated(c) and is_active(c) and not has_effect(c, "slow")
 
 
 static func flag(state_turn_id: int, c: Dictionary, key: String) -> bool:

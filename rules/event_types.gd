@@ -38,6 +38,7 @@ const CONDITION_ADDED := "condition_added"
 const CONDITION_REMOVED := "condition_removed"
 const EFFECT_ADDED := "effect_added"
 const EFFECT_REMOVED := "effect_removed"
+const SHAPE_CHANGED := "shape_changed"   # {creature_id, form, name, fields{}} – Wild Shape; form "" = původní podoba
 const CONCENTRATION_STARTED := "concentration_started"
 const CONCENTRATION_ENDED := "concentration_ended"
 # Zdroje

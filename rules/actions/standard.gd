@@ -20,8 +20,16 @@ const SEARCH_SKILLS := ["perception", "insight", "medicine", "survival"]
 const STUDY_SKILLS := ["arcana", "history", "investigation", "nature", "religion"]
 
 
+static func reaction_name(id: String) -> String:
+	return {"uncanny_dodge": "Uncanny Dodge", "deflect_attacks": "Deflect Attacks", "stones_endurance": "Stone's Endurance"}.get(id, id)
+
+
 static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 	# Může tvor tuto akci provést jako bonusovou akci?
+	if t == "dash" and (Creature.has_effect(actor, "expeditious_retreat") or Creature.has_feature(actor, "monks_focus")):
+		return true
+	if t == "disengage" and Creature.has_feature(actor, "monks_focus"):
+		return true
 	if Creature.has_feature(actor, "nimble_escape") and (t == "disengage" or t == "hide"):
 		return true
 	if Creature.has_feature(actor, "cunning_action") and (t == "dash" or t == "disengage" or t == "hide"):
@@ -50,6 +58,12 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			needs = "object_or_action"
 	if as_bonus:
 		needs = "bonus"
+	if bool(action.get("as_haste", false)):
+		if not ["dash", "disengage", "hide", "utilize"].has(t):
+			return "Akce z Haste je jen na útok, Dash, Disengage, Hide nebo Utilize."
+		if int(turn.get("haste", 0)) <= 0:
+			return "Akce z Haste už je pryč."
+		needs = ""
 	if needs == "action" and int(turn.get("action", 0)) <= 0:
 		return "Nemáš akci."
 	if needs == "bonus" and int(turn.get("bonus", 0)) <= 0:
@@ -116,6 +130,12 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 	match step["op"]:
 		"std.do":
 			return _do(eng, state, ctx, step)
+		"std.withdraw":
+			# Pohyb o polovinu rychlosti bez příležitostných útoků (zjednodušeně do konce tahu).
+			var w := state.creature(step["cid"])
+			eng.restore(state, ctx, w["id"], "move_left", int(w["turn"].get("move_left", 0)) + int(Creature.current_speed(w) / 2))
+			eng.add_effect(state, ctx, w["id"], "disengage", {"name": str(step.get("label", "")), "source_id": w["id"], "ends": eng.ends_end_this(state, w["id"])})
+			return CONT
 		"std.hide_result":
 			var c := state.creature(step["cid"])
 			var total := int(ctx.vars.get("hide_total", 0))
@@ -171,7 +191,7 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 		"trigger_ready":
 			pass
 		_:
-			eng.spend(state, ctx, cid, "bonus" if as_bonus else "action")
+			eng.spend(state, ctx, cid, "haste" if bool(a.get("as_haste", false)) else ("bonus" if as_bonus else "action"))
 	eng.emit(state, ctx, EventTypes.ACTION_TAKEN, {"creature_id": cid, "action": t, "name": ACTION_NAMES.get(t, t),
 		"as_bonus": as_bonus, "skill": a.get("skill", ""), "target_id": a.get("target_id", ""),
 		"trigger": a.get("trigger", ""), "mode": a.get("mode", "")})
@@ -222,6 +242,8 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 			eng.spend(state, ctx, cid, "res:second_wind")
 			ctx.push_front([{"op": "std.heal_roll", "cid": cid, "dice": "1d10", "bonus": int(c.get("class_levels", {}).get("fighter", c.get("level", 1))),
 				"label": "Second Wind"}])
+			if Creature.has_feature(c, "tactical_shift"):
+				ctx.push_back([{"op": "std.withdraw", "cid": cid, "label": "Tactical Shift"}])
 		"adrenaline_rush":
 			eng.spend(state, ctx, cid, "res:adrenaline_rush")
 			var sp2 := Creature.current_speed(c)

@@ -101,7 +101,8 @@ func _initialize() -> void:
 			c.queue_free()
 	var prep: Array = ch["prepared"].duplicate()
 	prep.append("thunderwave")
-	cm.send(Protocol.CHAR_LEVEL_UP, {"char_id": "ch_elarin", "changes": {"scholar": "arcana", "prepared": prep}})
+	cm.send(Protocol.CHAR_LEVEL_UP, {"char_id": "ch_elarin", "changes": {"scholar": "arcana", "prepared": prep,
+		"spellbook": ch["spellbook"] + ["find_familiar", "detect_magic"]}})
 	var mprep: Array = cs.campaign["characters"]["ch_mara"]["prepared"].duplicate()
 	mprep.append("shield_of_faith")
 	cm.send(Protocol.CHAR_LEVEL_UP, {"char_id": "ch_mara", "changes": {"prepared": mprep}})

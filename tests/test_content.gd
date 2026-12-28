@@ -17,8 +17,8 @@ func test_content_counts() -> void:
 	assert_eq(db.all("weapons").size(), 38)
 	assert_eq(db.all("conditions").size(), 15)
 	assert_eq(db.all("skills").size(), 18)
-	assert_eq(db.all("classes").size(), 4)
-	assert_eq(db.all("species").size(), 5)
+	assert_eq(db.all("classes").size(), 12)
+	assert_eq(db.all("species").size(), 9)
 	assert_eq(db.all("backgrounds").size(), 4)
 	for sid in ["fire_bolt", "ray_of_frost", "shocking_grasp", "sacred_flame", "spare_the_dying", "guidance",
 			"magic_missile", "shield", "burning_hands", "thunderwave", "mage_armor", "cure_wounds", "healing_word",

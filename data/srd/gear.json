@@ -19,5 +19,12 @@
   {"id": "gaming_set", "name": "Gaming Set"},
   {"id": "potion_of_healing", "name": "Potion of Healing", "desc": "Vyléčí 2d4+2 HP."},
   {"id": "torch", "name": "Torch"},
-  {"id": "rope", "name": "Rope"}
+  {"id": "rope", "name": "Rope"},
+  {"id": "explorers_pack", "name": "Explorer's Pack"},
+  {"id": "entertainers_pack", "name": "Entertainer's Pack"},
+  {"id": "musical_instrument", "name": "Musical Instrument"},
+  {"id": "druidic_focus", "name": "Druidic Focus"},
+  {"id": "arcane_focus", "name": "Arcane Focus"},
+  {"id": "herbalism_kit", "name": "Herbalism Kit"},
+  {"id": "artisans_tools", "name": "Artisan's Tools"}
 ]

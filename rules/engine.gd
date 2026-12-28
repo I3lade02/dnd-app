@@ -58,7 +58,7 @@ func validate(state: CombatState, user_ctx: Dictionary, actor_id: String, action
 		"end_turn":
 			reason = ""
 		_:
-			reason = StandardActions.validate(self, state, actor, action)
+			reason = ClassActions.validate(self, state, actor, action) if ClassActions.has(t) else StandardActions.validate(self, state, actor, action)
 	if reason != "":
 		return _bad(reason)
 	return {"ok": true, "reason": ""}
@@ -84,7 +84,10 @@ func resolve(state: CombatState, actor_id: String, action: Dictionary, dice_obj:
 		"end_turn":
 			ctx.push_back([{"op": "turn.end", "cid": actor_id}])
 		_:
-			StandardActions.begin(self, state, ctx)
+			if ClassActions.has(t):
+				ClassActions.begin(self, state, ctx)
+			else:
+				StandardActions.begin(self, state, ctx)
 	return run(state, ctx)
 
 
@@ -311,6 +314,10 @@ func add_condition(state: CombatState, ctx: ResolutionContext, target_id: String
 	# Incapacitated (a stavy, které ho obsahují) ruší koncentraci.
 	if Conditions.INCAPACITATING.has(cond):
 		end_concentration(state, ctx, target_id, "incapacitated")
+		for e in Creature.effects_of(state.creature(target_id), "rage"):
+			remove_effect(state, ctx, target_id, int(e["eid"]), "incapacitated")
+		if str(state.creature(target_id).get("shape", "")) != "":
+			emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": target_id, "form": "", "name": "", "fields": {}})
 	if cond == "exhaustion" and int(d["level"]) >= 6:
 		emit(state, ctx, EventTypes.DIED, {"creature_id": target_id, "reason": "exhaustion"})
 	return true
@@ -413,6 +420,8 @@ func exec_step(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> 
 			return MagicAction.exec(self, state, ctx, step)
 		"std":
 			return StandardActions.exec(self, state, ctx, step)
+		"class":
+			return ClassActions.exec(self, state, ctx, step)
 		"dmg", "heal", "save", "cond", "effect", "conc", "death", "check", "emit", "temp":
 			return _exec_core(state, ctx, step)
 	push_error("Neznámý krok: " + op)
@@ -476,6 +485,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			expire(state, ctx, "start_of_turn", cid2)
 			_regenerate(state, ctx, cid2)
 			_recharge(state, ctx, cid2)
+			var starts := _turn_start_effects(state, ctx, cid2)
 			# Rychlost se mohla změnit vypršením efektů – přepočítej.
 			var c3 := state.creature(cid2)
 			var move2 := Creature.current_speed(c3)
@@ -486,6 +496,8 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				ctx.push_front([{"op": "turn.end", "cid": cid2, "auto": true}])
 			elif Creature.is_down(c3) and str(c3.get("kind", "")) == "pc" and not bool(c3.get("death", {}).get("stable", false)):
 				ctx.push_front([{"op": "death.save", "cid": cid2}])
+			elif starts.size() > 0:
+				ctx.push_front(starts)
 			return CONT
 		"turn.end":
 			var cid3: String = step["cid"]
@@ -494,12 +506,31 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			# Opakovaná záchrana na konci tahu (např. Hold Person): úspěch stav ukončí.
 			if not bool(step.get("_saves_done", false)):
 				var saves: Array = []
-				for cond in state.creature(cid3).get("conditions", []):
-					var rs: Dictionary = cond.get("repeat_save", {})
-					if not rs.is_empty() and not Creature.is_dead(state.creature(cid3)):
-						saves.append({"op": "save.roll", "cid": cid3, "ability": str(rs.get("ability", "wis")), "dc": int(rs.get("dc", 10)),
-							"source": str(cond.get("source", "")), "label": "%s (opakovaná záchrana)" % str(rs.get("label", "")),
-							"on_success": [{"op": "cond.remove", "target": cid3, "condition": cond["id"], "reason": "save"}]})
+				var me := state.creature(cid3)
+				if not Creature.is_dead(me):
+					for cond in me.get("conditions", []):
+						var rs: Dictionary = cond.get("repeat_save", {})
+						if rs.is_empty():
+							continue
+						var src := state.creature(str(cond.get("source", "")))
+						if bool(rs.get("no_los", false)) and not src.is_empty() and state.has_los_between(me, src):
+							continue   # Fear: záchrana jen bez výhledu na sesilatele
+						var sv := {"op": "save.roll", "cid": cid3, "ability": str(rs.get("ability", "wis")), "dc": int(rs.get("dc", 10)),
+							"source": str(cond.get("source", "")), "label": "%s (opakovaná záchrana)" % str(rs.get("label", "")), "magic": true,
+							"on_success": [{"op": "cond.remove", "target": cid3, "condition": cond["id"], "reason": "save"}]}
+						if rs.has("on_fail"):
+							# Sleep: druhý neúspěch změní stav na horší (Unconscious) a záchrany končí.
+							sv["on_fail"] = [{"op": "cond.remove", "target": cid3, "condition": cond["id"], "reason": "save"},
+								{"op": "cond.add", "target": cid3, "condition": str(rs["on_fail"]), "source": str(cond.get("source", "")),
+									"ends": cond.get("ends", {}), "extra": {"ends_on_damage": true}}]
+						saves.append(sv)
+					for ef in me.get("effects", []):
+						var rs2: Dictionary = ef.get("repeat_save", {})
+						if not rs2.is_empty():
+							saves.append({"op": "save.roll", "cid": cid3, "ability": str(rs2.get("ability", "wis")), "dc": int(rs2.get("dc", 10)),
+								"source": str(ef.get("source_id", "")), "label": "%s (opakovaná záchrana)" % str(ef.get("name", "")), "magic": true,
+								"on_success": [{"op": "effect.remove", "target": cid3, "eid": int(ef["eid"]), "reason": "save"}]})
+					saves.append_array(_aura_steps(state, me))
 				if saves.size() > 0:
 					var again: Dictionary = step.duplicate(true)
 					again["_saves_done"] = true
@@ -507,6 +538,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 					ctx.push_front(saves)
 					return CONT
 			expire(state, ctx, "end_of_turn", cid3)
+			_check_rage(state, ctx, cid3)
 			emit(state, ctx, EventTypes.TURN_ENDED, {"creature_id": cid3})
 			ctx.push_front([{"op": "turn.advance"}])
 			return CONT
@@ -527,6 +559,50 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			ctx.push_front([{"op": "turn.start", "index": i}])
 			return CONT
 	return CONT
+
+
+func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String) -> Array:
+	# Účinky na začátku tahu: Heroism (dočasné HP), Haste (akce navíc), hoření a trny (zranění, případně záchrana).
+	var c := state.creature(cid)
+	var steps: Array = []
+	if Creature.is_dead(c):
+		return steps
+	if Creature.has_effect(c, "haste"):
+		restore(state, ctx, cid, "haste", 1)
+	for e in Creature.effects_of(c, "start_turn_temp"):
+		if int(e.get("value", 0)) > int(c.get("temp_hp", 0)):
+			emit(state, ctx, EventTypes.TEMP_HP_SET, {"target_id": cid, "temp": int(e["value"]), "before": int(c.get("temp_hp", 0))})
+	for e in Creature.effects_of(c, "start_turn_damage"):
+		steps.append({"op": "magic.dice", "kind": "damage", "cid": str(e.get("source_id", cid)), "target": cid, "spell_id": "",
+			"dice": str(e.get("dice", "1d6")), "bonus": 0, "damage_type": str(e.get("damage_type", "fire")), "label": str(e.get("name", ""))})
+		var sv: Dictionary = e.get("save", {})
+		if not sv.is_empty():
+			steps.append({"op": "save.roll", "cid": cid, "ability": str(sv.get("ability", "con")), "dc": int(sv.get("dc", 10)),
+				"source": str(e.get("source_id", "")), "label": str(e.get("name", "")), "magic": true,
+				"on_success": [{"op": "effect.remove", "target": cid, "eid": int(e["eid"]), "reason": "save"}]})
+	return steps
+
+
+func _aura_steps(state: CombatState, c: Dictionary) -> Array:
+	# Spirit Guardians: kdo skončí tah v auře nepřítele, hází záchranu proti zranění.
+	var out: Array = []
+	if not Creature.is_active(c):
+		return out
+	for o in state.enemies_of(c):
+		for e in Creature.effects_of(o, "aura_damage"):
+			if state.gap_ft(o, c) <= int(e.get("radius_ft", 15)):
+				out.append({"op": "magic.aura_save", "cid": o["id"], "target": c["id"], "dice": str(e.get("dice", "3d8")),
+					"damage_type": str(e.get("damage_type", "radiant")), "ability": str(e.get("ability", "wis")), "label": str(e.get("name", ""))})
+	return out
+
+
+func _check_rage(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Rage trvá do konce dalšího tahu; prodlouží ji útok na nepřítele, vynucená záchrana nebo bonusová akce.
+	var c := state.creature(cid)
+	for e in Creature.effects_of(c, "rage"):
+		if int(e.get("started", -1)) != state.turn_id() and not flag(state, cid, "rage_keep"):
+			remove_effect(state, ctx, cid, int(e["eid"]), "end")
+			emit(state, ctx, EventTypes.NOTE, {"text": "%s: Rage vyprchala." % c.get("name", "")})
 
 
 func _regenerate(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
@@ -608,6 +684,9 @@ func _exec_core(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 		"cond.remove":
 			remove_condition(state, ctx, step["target"], step["condition"], str(step.get("reason", "")))
 			return CONT
+		"effect.remove":
+			remove_effect(state, ctx, step["target"], int(step["eid"]), str(step.get("reason", "")))
+			return CONT
 		"effect.add":
 			var t3 := state.creature(step["target"])
 			if t3.is_empty() or Creature.is_dead(t3):
@@ -637,6 +716,11 @@ func damage_after_defenses(t: Dictionary, amount: int, dtype: String) -> int:
 		return 0
 	var v := amount
 	var resist: bool = t.get("resist", []).has(dtype) or Conditions.has(t, "petrified")
+	if Creature.has_effect(t, "rage") and ["bludgeoning", "piercing", "slashing"].has(dtype):
+		resist = true
+	for e in Creature.effects_of(t, "resist"):
+		if (e.get("types", []) as Array).has(dtype):
+			resist = true
 	if resist:
 		v = int(floor(v / 2.0))
 	if t.get("vuln", []).has(dtype):
@@ -690,7 +774,7 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		return CONT
 	t = state.creature(tid)
 	for cond in t.get("conditions", []).duplicate():
-		if str(cond.get("tag", "")) == "turned":
+		if str(cond.get("tag", "")) == "turned" or bool(cond.get("ends_on_damage", false)):
 			remove_condition(state, ctx, tid, cond["id"], "damage")
 	t = state.creature(tid)
 	var regen: Dictionary = t.get("regeneration", {})
@@ -716,6 +800,7 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 				add_condition(state, ctx, tid, "unconscious", str(step.get("source", "")), {}, {"tag": "dying"})
 			return CONT
 		_monster_down(state, ctx, tid)
+		_dark_ones_blessing(state, ctx, tid, str(step.get("source", "")))
 		return CONT
 	# Postava
 	if was_down:
@@ -742,6 +827,18 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	if not Conditions.has(state.creature(tid), "prone"):
 		add_condition(state, ctx, tid, "prone", str(step.get("source", "")))
 	return CONT
+
+
+func _dark_ones_blessing(state: CombatState, ctx: ResolutionContext, dead_id: String, killer: String) -> void:
+	# Fiend Patron: kdo srazí nepřítele na 0 HP (nebo stojí do 10 stop od něj), dostane dočasné HP = Cha + úroveň.
+	var dead := state.creature(dead_id)
+	for c in state.creatures():
+		if not Creature.has_feature(c, "dark_ones_blessing") or not Creature.is_active(c) or not Creature.is_hostile(c, dead):
+			continue
+		if c["id"] == killer or state.gap_ft(c, dead) <= 10:
+			var amt := maxi(1, Creature.amod(c, "cha") + int(c.get("level", 1)))
+			if amt > int(c.get("temp_hp", 0)):
+				emit(state, ctx, EventTypes.TEMP_HP_SET, {"target_id": c["id"], "temp": amt, "before": int(c.get("temp_hp", 0))})
 
 
 func _monster_down(state: CombatState, ctx: ResolutionContext, tid: String) -> void:
@@ -794,10 +891,29 @@ func _step_heal(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	return CONT
 
 
-func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition: String = "", magic: bool = false) -> Dictionary:
-	var adv := false
-	var dis := false
+func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition: String = "", magic: bool = false, step: Dictionary = {}) -> Dictionary:
+	var adv := bool(step.get("adv", false))
+	var dis := bool(step.get("dis", false))
 	var reasons: Array = []
+	if adv:
+		reasons.append("výhoda")
+	if dis:
+		reasons.append("nevýhoda")
+	if ability == "dex" and Creature.has_feature(c, "danger_sense") and not Conditions.is_incapacitated(c):
+		adv = true
+		reasons.append("Danger Sense")
+	if ability == "str" and Creature.has_effect(c, "rage"):
+		adv = true
+		reasons.append("Rage")
+	if ability == "str" and Creature.has_effect(c, "str_dis"):
+		dis = true
+		reasons.append("Ray of Enfeeblement")
+	if ["int", "wis", "cha"].has(ability) and Creature.has_feature(c, "gnomish_cunning"):
+		adv = true
+		reasons.append("Gnomish Cunning")
+	if str(step.get("label", "")) == "Koncentrace" and Creature.has_feature(c, "eldritch_mind"):
+		adv = true
+		reasons.append("Eldritch Mind")
 	if ability == "dex" and Creature.has_effect(c, "dodge") and not Conditions.is_incapacitated(c) and Creature.current_speed(c) > 0:
 		adv = true
 		reasons.append("Dodge")
@@ -830,10 +946,24 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 
 
 func _bless_sides(c: Dictionary) -> Array:
+	# Bless (+1d4) a Bane (−1d4): stejné kouzlo se neskládá.
 	var out: Array = []
-	for e in Creature.effects_of(c, "bless"):
+	if Creature.has_effect(c, "bless"):
 		out.append(4)
-	return out.slice(0, 1)  # stejné kouzlo se neskládá
+	if Creature.has_effect(c, "bane"):
+		out.append(4)
+	return out
+
+
+func bless_total(c: Dictionary, res: Array, from: int) -> int:
+	var v := 0
+	var i := from
+	if Creature.has_effect(c, "bless") and i < res.size():
+		v += int(res[i])
+		i += 1
+	if Creature.has_effect(c, "bane") and i < res.size():
+		v -= int(res[i])
+	return v
 
 
 func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
@@ -845,7 +975,7 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	var ability: String = step["ability"]
 	var dc := int(step["dc"])
 	var auto_fail := Conditions.auto_fail_save(c, ability)
-	var m := save_mode(state, c, ability, str(step.get("vs_condition", "")), bool(step.get("magic", false)))
+	var m := save_mode(state, c, ability, str(step.get("vs_condition", "")), bool(step.get("magic", false)), step)
 	var mode: String = m["mode"]
 	var sides: Array = [] if auto_fail else ([20] if Dice.d20_count(mode) == 1 else [20, 20])
 	if not auto_fail:
@@ -858,19 +988,28 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	if not auto_fail:
 		var d20s: Array = res.slice(0, Dice.d20_count(mode))
 		var kept := Dice.pick_d20(d20s, mode)
-		if kept == 1 and Creature.has_feature(c, "luck") and not step.has("_luck"):
-			step["_luck"] = true
-			kept = dice.roll_die(20)
-		var bless := 0
-		for i in range(Dice.d20_count(mode), res.size()):
-			bless += int(res[i])
+		if kept == 1 and Creature.has_feature(c, "luck"):
+			if not step.has("_luck"):
+				step["_luck"] = dice.roll_die(20)
+			kept = int(step["_luck"])
+		var bless := bless_total(c, res, Dice.d20_count(mode))
 		var bonus := Creature.save_bonus(c, ability) + Conditions.d20_penalty(c)
+		if ability == "dex" and Creature.has_effect(c, "slow"):
+			bonus -= 2
 		var cov := 0 if bool(step.get("ignore_cover", false)) else (TacticalGrid.cover_bonus(int(step.get("cover", 0))) if ability == "dex" else 0)
 		total = kept + bonus + bless + cov
 		success = total >= dc
-		emit_roll(state, ctx, step, "r", {"roller_id": cid, "kind": "save", "ability": ability, "dice": "%dd20" % d20s.size(),
-			"results": res, "kept": [kept], "modifier": bonus + cov, "bless": bless, "total": total, "adv": mode,
-			"reasons": m["reasons"], "dc": dc, "label": step.get("label", "")})
+		if not step.has("_rolled"):
+			step["_rolled"] = true
+			emit_roll(state, ctx, step, "r", {"roller_id": cid, "kind": "save", "ability": ability, "dice": "%dd20" % d20s.size(),
+				"results": res, "kept": [kept], "modifier": bonus + cov, "bless": bless, "total": total, "adv": mode,
+				"reasons": m["reasons"], "dc": dc, "label": step.get("label", "")})
+		if not success:
+			var ins := inspiration_bonus(state, ctx, step, cid, dc - total, "záchranu")
+			if ins == PAUSED_BONUS:
+				return PAUSE
+			total += ins
+			success = total >= dc
 	emit(state, ctx, EventTypes.SAVE_RESOLVED, {"creature_id": cid, "ability": ability, "success": success, "dc": dc,
 		"total": total, "auto_fail": auto_fail, "label": step.get("label", ""), "source_id": step.get("source", "")})
 	if step.has("key"):
@@ -879,6 +1018,33 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	if follow.size() > 0:
 		ctx.push_front(follow.duplicate(true))
 	return CONT
+
+
+const PAUSED_BONUS := -999
+
+
+func inspiration_bonus(state: CombatState, ctx: ResolutionContext, step: Dictionary, cid: String, missing: int, what: String) -> int:
+	# Bardic Inspiration: po neúspěšném hodu lze přidat kostku od barda, pokud by mohla pomoct.
+	var c := state.creature(cid)
+	var effs := Creature.effects_of(c, "bardic_inspiration")
+	if effs.is_empty() or step.has("_insp"):
+		return int(step.get("_insp", 0))
+	var die := int(effs[0].get("value", 6))
+	if missing > die:
+		return 0
+	if not bool(step.get("_insp_asked", false)):
+		step["_insp_asked"] = true
+		ask(state, ctx, "bardic_inspiration", cid, {"title": "Bardic Inspiration?", "text": "%s: na %s chybí %d. Přidat kostku inspirace (d%d)?" % [
+			c.get("name", ""), what, missing, die]})
+		return PAUSED_BONUS
+	var ans := take_answer(ctx)
+	var v := 0
+	if str(ans.get("choice", "no")) == "yes":
+		v = dice.roll_die(die)
+		remove_effect(state, ctx, cid, int(effs[0]["eid"]), "used")
+		emit(state, ctx, EventTypes.NOTE, {"text": "%s: Bardic Inspiration d%d [%d]." % [c.get("name", ""), die, v]})
+	step["_insp"] = v
+	return v
 
 
 func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
@@ -897,6 +1063,9 @@ func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
 	if skill == "stealth" and Creature.has_feature(c, "stealth_disadvantage"):
 		dis = true
 		reasons.append("zbroj")
+	if str(Ability.SKILLS.get(skill, "")) == "str" and (Creature.has_effect(c, "rage") or Creature.has_effect(c, "large_form")):
+		adv = true
+		reasons.append("Rage" if Creature.has_effect(c, "rage") else "Large Form")
 	if skill == "athletics" and Creature.has_feature(c, "remarkable_athlete"):
 		adv = true
 		reasons.append("Remarkable Athlete")
@@ -924,9 +1093,10 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 	if res == null:
 		return PAUSE
 	var kept := Dice.pick_d20(res.slice(0, Dice.d20_count(mode)), mode)
-	if kept == 1 and Creature.has_feature(c, "luck") and not step.has("_luck"):
-		step["_luck"] = true
-		kept = dice.roll_die(20)
+	if kept == 1 and Creature.has_feature(c, "luck"):
+		if not step.has("_luck"):
+			step["_luck"] = dice.roll_die(20)
+		kept = int(step["_luck"])
 	var extra := 0
 	if guidance:
 		extra = int(res[res.size() - 1])
@@ -973,10 +1143,11 @@ func _step_death_save(state: CombatState, ctx: ResolutionContext, step: Dictiona
 	if res == null:
 		return PAUSE
 	var nat := int(res[0])
-	if nat == 1 and Creature.has_feature(c, "luck") and not step.has("_luck"):
-		step["_luck"] = true
-		nat = dice.roll_die(20)
-	var bless := int(res[1]) if res.size() > 1 else 0
+	if nat == 1 and Creature.has_feature(c, "luck"):
+		if not step.has("_luck"):
+			step["_luck"] = dice.roll_die(20)
+		nat = int(step["_luck"])
+	var bless := bless_total(c, res, 1)
 	var total := nat + bless
 	var s := int(c["death"].get("s", 0))
 	var f := int(c["death"].get("f", 0))

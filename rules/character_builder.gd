@@ -4,14 +4,15 @@
 # Volby (choices): {name, class, species, background, lineage, size, ability_method, base_abilities{},
 #   rolled[], background_bonus{}, skills[], extra_skill, keen_senses, expertise[], fighting_style,
 #   weapon_masteries[], cantrips[], prepared[], spellbook[], mi_cantrips[], mi_spell, origin_feat,
-#   skilled_skills[], divine_order, level}
+#   skilled_skills[], divine_order, picks{klíč: [volby]} (invokace, metamagie, kořist lovce… – viz „picks“
+#   v classes.json), asi{} (zvýšení vlastností na 4. úrovni), level}
 class_name CharacterBuilder
 extends RefCounted
 
 const STANDARD_ARRAY := [15, 14, 13, 12, 10, 8]
-const MAX_LEVEL := 3   # v1: úrovně 1–3 (data povolání a podtříd)
+const MAX_LEVEL := 5   # úrovně 1–5 (data povolání a podtříd)
+const ASI_LEVEL := 4
 const SCHOLAR_SKILLS := ["arcana", "history", "investigation", "medicine", "nature", "religion"]
-const LIFE_DOMAIN_SPELLS := {3: ["aid", "bless", "cure_wounds", "lesser_restoration"]}
 const CHANNEL_DIVINITY_ACTIONS := ["divine_spark_heal", "divine_spark_harm", "turn_undead"]
 const POINT_COST := {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
 
@@ -24,6 +25,173 @@ static func point_buy_cost(abilities: Dictionary) -> int:
 			return 999
 		total += int(POINT_COST[v])
 	return total
+
+
+static func at_level(d: Dictionary, lvl: int, default_value = 0):
+	# Hodnota s nejvyšším klíčem ≤ úroveň: {"1": 2, "5": 3} → na 4. úrovni 2.
+	var best := 0
+	var out = default_value
+	for k in d:
+		if int(k) <= lvl and int(k) >= best:
+			best = int(k)
+			out = d[k]
+	return out
+
+
+# --- Volby povolání z dat („picks“) ---------------------------------------------------------
+
+static func picked(ch: Dictionary, key: String) -> Array:
+	var v = ch.get("picks", {}).get(key, []) if ch.get("picks", {}) is Dictionary else []
+	return v if v is Array else []
+
+
+static func has_pick(ch: Dictionary, id: String) -> bool:
+	if str(ch.get("fighting_style", "")) == id:
+		return true
+	var p = ch.get("picks", {})
+	if p is Dictionary:
+		for k in p:
+			if p[k] is Array and p[k].has(id):
+				return true
+	return false
+
+
+static func pick_defs(ch: Dictionary, db: ContentDB) -> Array:
+	# Volby, které má postava na své úrovni udělat; každá má navíc "need" (kolik).
+	var lvl := level_of(ch)
+	var defs: Array = (db.klass(str(ch.get("class", ""))).get("picks", []) as Array).duplicate()
+	var subc := subclass_of(ch, db)
+	if lvl >= int(subc.get("level", 99)) and not bool(subc.get("homebrew", false)):
+		defs.append_array(subc.get("picks", []))
+	var out: Array = []
+	for p in defs:
+		var need := int(at_level(p.get("count", {}), lvl, 0))
+		if need <= 0 or lvl < int(p.get("level", 1)) or (p.has("if_feature") and not has_pick(ch, str(p["if_feature"]))):
+			continue
+		var q: Dictionary = p.duplicate()
+		q["need"] = need
+		out.append(q)
+	return out
+
+
+static func pick_options(ch: Dictionary, db: ContentDB, p: Dictionary) -> Array:
+	# Možnosti volby [{id, name, desc}], které postava smí vybrat (úroveň, předpoklady, dovednosti, které ještě nemá).
+	var out: Array = []
+	var from := str(p.get("from", "options"))
+	match from.get_slice(":", 0):
+		"skills", "class_skills":
+			var tmp := ch.duplicate(true)
+			if tmp.get("picks", {}) is Dictionary:
+				tmp["picks"].erase(p["key"])
+			var have := proficient_skills(tmp, db)
+			for s in (skill_list(db.klass(str(ch.get("class", "")))) if from == "class_skills" else Ability.SKILLS.keys()):
+				if not have.has(s):
+					out.append({"id": s, "name": str(Ability.SKILL_NAMES.get(s, s)), "desc": ""})
+		"cantrips", "rituals":
+			var arg := from.get_slice(":", 1)
+			for s in db.all("spells"):
+				var ok: bool = int(s.get("level", 0)) == 0 and (arg == "any" or s.get("classes", []).has(arg)) if from.begins_with("cantrips") \
+					else int(s.get("level", 0)) == int(arg) and bool(s.get("ritual", false))
+				if ok and s.get("classes", []).size() > 0:
+					out.append({"id": s["id"], "name": str(s.get("name", "")), "desc": str(s.get("desc", ""))})
+		_:
+			for o in p.get("options", []):
+				if level_of(ch) < int(o.get("level", 1)):
+					continue
+				if o.has("requires") and not has_pick(ch, str(o["requires"])):
+					continue
+				if o.has("requires_spell") and not ch.get("cantrips", []).has(o["requires_spell"]) and not has_pick(ch, str(o["requires_spell"])):
+					continue
+				out.append(o)
+	return out
+
+
+static func pick_errors(ch: Dictionary, db: ContentDB) -> Array:
+	var errs: Array = []
+	for p in pick_defs(ch, db):
+		var opts := pick_options(ch, db, p).map(func(o): return str(o["id"]))
+		var got := picked(ch, str(p["key"]))
+		var need := mini(int(p["need"]), opts.size())
+		if got.size() != need:
+			errs.append("%s: vyber %d." % [str(p.get("title", p["key"])), need])
+		var seen := {}
+		for x in got:
+			if not opts.has(str(x)) or seen.has(x):
+				errs.append("%s: volba %s nejde (předpoklad, úroveň nebo dvakrát)." % [str(p.get("title", p["key"])), str(x)])
+			seen[x] = true
+	return errs
+
+
+static func skill_list(cls: Dictionary) -> Array:
+	var f = cls.get("skill_choices", {}).get("from", [])
+	return f if f is Array else Ability.SKILLS.keys()
+
+
+static func expertise_need(cls: Dictionary, lvl: int) -> int:
+	return int(at_level(cls.get("expertise", {}), lvl, 0))
+
+
+static func mastery_need(cls: Dictionary, lvl: int) -> int:
+	return int(at_level(cls.get("weapon_mastery", {}), lvl, 0))
+
+
+static func cantrip_need(ch: Dictionary, db: ContentDB) -> int:
+	var sc = db.klass(str(ch.get("class", ""))).get("spellcasting")
+	if not (sc is Dictionary):
+		return 0
+	var n := int(at_level(sc.get("cantrips", {}), level_of(ch), 0))
+	if n > 0 and (str(ch.get("divine_order", "")) == "thaumaturge" or has_pick(ch, "primal_order_magician")):
+		n += 1
+	return n
+
+
+static func fighting_style_options(cls: Dictionary, lvl: int) -> Array:
+	return cls.get("choices", {}).get("fighting_style", []) if lvl >= int(cls.get("fighting_style_level", 1)) else []
+
+
+static func lineage_of(c: Dictionary, sp: Dictionary) -> Dictionary:
+	var ls: Dictionary = sp.get("lineages", {})
+	return ls.get(str(c.get("lineage", "")), ls.get(str(sp.get("default_lineage", "")), {}))
+
+
+static func always_prepared(ch: Dictionary, db: ContentDB) -> Array:
+	# Kouzla, která má postava vždy připravená (povolání, podtřída, kruh druida) – do limitu se nepočítají.
+	var lvl := level_of(ch)
+	var srcs: Array = [db.klass(str(ch.get("class", ""))).get("always_spells", {})]
+	var subc := subclass_of(ch, db)
+	if lvl >= int(subc.get("level", 99)):
+		srcs.append(subc.get("spells", {}))
+	for p in pick_defs(ch, db):
+		for o in p.get("options", []):
+			if picked(ch, str(p["key"])).has(o["id"]):
+				srcs.append(o.get("spells", {}))
+	var out: Array = []
+	for src in srcs:
+		for L in src:
+			if int(L) <= lvl:
+				for s in src[L]:
+					if not out.has(s) and not db.spell(str(s)).is_empty():
+						out.append(s)
+	return out
+
+
+static func with_level_changes(old: Dictionary, changes: Dictionary, db: ContentDB) -> Dictionary:
+	# Postava po postupu na další úroveň s novými volbami (server i náhled v dialogu). Zvýšení vlastností se přičte
+	# k uloženým hodnotám, aby zůstaly případné ruční úpravy DM.
+	var ch: Dictionary = old.duplicate(true)
+	ch["level"] = level_of(old) + 1
+	for k in changes:
+		ch[k] = changes[k].duplicate(true) if changes[k] is Array or changes[k] is Dictionary else changes[k]
+	if ch.get("abilities", {}) is Dictionary and not ch.get("abilities", {}).is_empty() and ch.get("asi", {}) is Dictionary:
+		for ab in Ability.ABILITIES:
+			var delta := int(ch.get("asi", {}).get(ab, 0)) - int(old.get("asi", {}).get(ab, 0))
+			ch["abilities"][ab] = mini(maxi(20, int(old["abilities"].get(ab, 10))), int(old["abilities"].get(ab, 10)) + delta)
+	var feats: Array = ch.get("feats", []).duplicate()
+	for f in all_feats(ch, db):
+		if not feats.has(f):
+			feats.append(f)
+	ch["feats"] = feats
+	return ch
 
 
 static func validate(ch: Dictionary, db: ContentDB) -> Array:
@@ -79,16 +247,24 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	amounts.sort()
 	if amounts != [1, 2] and amounts != [1, 1, 1]:
 		errs.append("Bonus z původu: +2 a +1, nebo +1/+1/+1.")
+	var asi: Dictionary = ch.get("asi", {}) if ch.get("asi", {}) is Dictionary else {}
 	for ab in Ability.ABILITIES:
-		if int(base.get(ab, 10)) + int(bb.get(ab, 0)) > 20:
+		if int(base.get(ab, 10)) + int(bb.get(ab, 0)) + int(asi.get(ab, 0)) > 20:
 			errs.append("Vlastnost nesmí přesáhnout 20.")
+	var asi_sum := 0
+	for ab in asi:
+		asi_sum += int(asi[ab])
+		if not Ability.ABILITIES.has(ab) or int(asi[ab]) < 0 or int(asi[ab]) > 2:
+			errs.append("Zvýšení vlastností: +2 jedné, nebo +1 dvěma.")
+	if asi_sum != (2 if level_of(ch) >= ASI_LEVEL else 0):
+		errs.append("Zvýšení vlastností (4. úroveň): rozděl 2 body." if level_of(ch) >= ASI_LEVEL else "Zvýšení vlastností je až na 4. úrovni.")
 	# Dovednosti
 	var picks: Array = ch.get("skills", [])
 	var sc: Dictionary = cls.get("skill_choices", {})
 	if picks.size() != int(sc.get("count", 0)):
 		errs.append("Vyber %d dovednosti povolání." % int(sc.get("count", 0)))
 	for s in picks:
-		if not sc.get("from", []).has(s):
+		if not skill_list(cls).has(s):
 			errs.append("Dovednost %s není na seznamu povolání." % s)
 		if bg.get("skills", []).has(s):
 			errs.append("Dovednost %s už dává původ – vyber jinou." % s)
@@ -105,8 +281,11 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	if str(ch.get("species", "")) == "elf":
 		if not sp.get("keen_senses", []).has(str(ch.get("keen_senses", ""))):
 			errs.append("Elf: Keen Senses – vyber Insight, Perception nebo Survival.")
+	if sp.has("lineages") and str(ch.get("lineage", "")) != "" and not sp["lineages"].has(str(ch["lineage"])):
+		errs.append("Neznámá linie druhu.")
+	errs.append_array(pick_errors(ch, db))
 	# Expertise
-	var exp_n := int(cls.get("expertise", {}).get("1", 0))
+	var exp_n := expertise_need(cls, level_of(ch))
 	var expv: Array = ch.get("expertise", [])
 	if expv.size() != exp_n:
 		if exp_n > 0:
@@ -115,10 +294,9 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 		if not prof.has(s):
 			errs.append("Expertise jen pro dovednosti, které ovládáš.")
 	# Featy a styly
-	if str(ch.get("class", "")) == "fighter":
-		var fs: String = str(ch.get("fighting_style", ""))
-		if not cls.get("choices", {}).get("fighting_style", []).has(fs):
-			errs.append("Fighter: vyber Fighting Style.")
+	var fso := fighting_style_options(cls, level_of(ch))
+	if fso.size() > 0 and not fso.has(str(ch.get("fighting_style", ""))):
+		errs.append("%s: vyber Fighting Style." % str(cls.get("name", "")))
 	if str(ch.get("species", "")) == "human":
 		var of: String = str(ch.get("origin_feat", ""))
 		var fd := db.feat(of)
@@ -129,7 +307,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	if all_feats(ch, db).has("skilled"):
 		if ch.get("skilled_skills", []).size() != 3:
 			errs.append("Skilled: vyber 3 dovednosti.")
-	var wm_n := int(cls.get("weapon_mastery", {}).get(str(level_of(ch)), cls.get("weapon_mastery", {}).get("1", 0)))
+	var wm_n := mastery_need(cls, level_of(ch))
 	if wm_n > 0 and ch.get("weapon_masteries", []).size() != wm_n:
 		errs.append("Vyber %d zbraní pro Weapon Mastery." % wm_n)
 	for w in ch.get("weapon_masteries", []):
@@ -142,12 +320,12 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	var sc2 = cls.get("spellcasting")
 	if sc2 is Dictionary:
 		var lvl := str(level_of(ch))
-		var need_c := int(sc2.get("cantrips", {}).get(lvl, 0))
+		var need_c := cantrip_need(ch, db)
 		var need_p := int(sc2.get("prepared", {}).get(lvl, 0))
 		var list: String = sc2.get("list", "")
 		var avail_c := db.spells_for_class(list, 0).size()
 		var cantrips: Array = ch.get("cantrips", [])
-		if cantrips.size() != mini(need_c + (1 if str(ch.get("divine_order", "")) == "thaumaturge" else 0), avail_c):
+		if cantrips.size() != mini(need_c, avail_c):
 			errs.append("Vyber %d cantripy." % mini(need_c, avail_c))
 		for s in cantrips:
 			var sd := db.spell(str(s))
@@ -205,7 +383,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 
 
 static func spellbook_size(cls: Dictionary, level: int, subc = null) -> int:
-	# Wizard: 6 kouzel na 1. úrovni, +2 za každou další; Evoker (úr. 3) +2 evokační zdarma (Evocation Savant).
+	# Wizard: 6 kouzel na 1. úrovni, +2 za každou další; Evoker (úr. 3) +2 evokační zdarma a +1 za každý nový kruh.
 	var sc = cls.get("spellcasting")
 	if not (sc is Dictionary) or not sc.has("spellbook"):
 		return 0
@@ -213,7 +391,7 @@ static func spellbook_size(cls: Dictionary, level: int, subc = null) -> int:
 	if not (subc is Dictionary):
 		subc = cls.get("subclass", {})
 	if level >= int(subc.get("level", 99)) and subc.get("features", []).has("evocation_savant"):
-		n += 2
+		n += 2 + int((level - int(subc.get("level", 3))) / 2)
 	return n
 
 
@@ -263,7 +441,7 @@ static func all_feats(ch: Dictionary, db: ContentDB) -> Array:
 	if str(ch.get("origin_feat", "")) != "" and str(ch.get("species", "")) == "human":
 		if not out.has(ch["origin_feat"]):
 			out.append(ch["origin_feat"])
-	if str(ch.get("fighting_style", "")) != "":
+	if fighting_style_options(db.klass(str(ch.get("class", ""))), level_of(ch)).has(str(ch.get("fighting_style", ""))):
 		out.append(ch["fighting_style"])
 	return out
 
@@ -291,6 +469,11 @@ static func proficient_skills(ch: Dictionary, db: ContentDB) -> Array:
 	for s in ch.get("skilled_skills", []):
 		if Ability.SKILLS.has(s) and not out.has(s):
 			out.append(s)
+	for p in pick_defs(ch, db):
+		if ["skills", "class_skills"].has(str(p.get("from", ""))):
+			for s in picked(ch, str(p["key"])):
+				if Ability.SKILLS.has(s) and not out.has(s):
+					out.append(s)
 	return out
 
 
@@ -299,8 +482,10 @@ static func weapon_proficient(cls: Dictionary, wd: Dictionary, ch: Dictionary = 
 	var cat: String = wd.get("category", "simple")
 	if cats.has(cat):
 		return true
-	if cat == "martial" and str(ch.get("divine_order", "")) == "protector":
+	if cat == "martial" and (str(ch.get("divine_order", "")) == "protector" or has_pick(ch, "primal_order_warden")):
 		return true
+	if cat == "martial" and cats.has("martial_light"):
+		return wd.get("properties", []).has("light")
 	if cat == "martial" and cats.has("martial_finesse_light"):
 		var props: Array = wd.get("properties", [])
 		return props.has("finesse") or props.has("light")
@@ -311,7 +496,7 @@ static func armor_proficient(cls: Dictionary, ad: Dictionary, ch: Dictionary = {
 	var cat: String = ad.get("category", "light")
 	if cls.get("armor", []).has(cat):
 		return true
-	return cat == "heavy" and str(ch.get("divine_order", "")) == "protector"
+	return (cat == "heavy" and str(ch.get("divine_order", "")) == "protector") or (cat == "medium" and has_pick(ch, "primal_order_warden"))
 
 
 # --- Vytvoření záznamu postavy ------------------------------------------------------
@@ -368,6 +553,9 @@ static func hp_max_for(c: Dictionary, db: ContentDB) -> int:
 		hp += int(die / 2) + 1 + con
 	var sp := db.species_def(str(c.get("species", "")))
 	hp += int(sp.get("hp_per_level", 0)) * lvl
+	var subc := subclass_of(c, db)
+	if lvl >= int(subc.get("level", 99)) and subc.get("features", []).has("draconic_resilience"):
+		hp += lvl   # Draconic Resilience: +3 na 3. úrovni, pak +1 za úroveň
 	return maxi(1, hp)
 
 
@@ -379,9 +567,19 @@ static func final_or_stored(c: Dictionary) -> Dictionary:
 
 # --- Odvozené hodnoty ------------------------------------------------------------------
 
+static func _res_value(v, pb: int, mods: Dictionary) -> int:
+	# Počet použití zdroje: číslo, "pb" (zdatnostní bonus) nebo vlastnost ("cha" → modifikátor, aspoň 1).
+	if str(v) == "pb":
+		return pb
+	if mods.has(str(v)):
+		return maxi(1, int(mods[str(v)]))
+	return int(v)
+
+
 static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	var cls := db.klass(str(c.get("class", "")))
 	var sp := db.species_def(str(c.get("species", "")))
+	var lin := lineage_of(c, sp)
 	var ab := final_or_stored(c)
 	var lvl := level_of(c)
 	var pb := Ability.prof_bonus(lvl)
@@ -390,20 +588,23 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		mods[a] = Ability.mod(int(ab.get(a, 10)))
 	var feats: Array = c.get("feats", all_feats(c, db))
 	var features: Array = []
-	for f in sp.get("features", []):
-		features.append(f)
-	for f in feats:
-		for x in db.feat(str(f)).get("features", []):
+	var add_features := func(list):
+		for x in list:
 			if not features.has(x):
 				features.append(x)
+	add_features.call(sp.get("features", []))
+	add_features.call(lin.get("features", []))
+	for L in sp.get("level_features", {}):
+		if int(L) <= lvl:
+			add_features.call(sp["level_features"][L])
+	for f in feats:
+		add_features.call(db.feat(str(f)).get("features", []))
 	var resources := {}
 	for L in range(1, lvl + 1):
 		var ld: Dictionary = cls.get("levels", {}).get(str(L), {})
-		for f in ld.get("features", []):
-			if not features.has(f):
-				features.append(f)
+		add_features.call(ld.get("features", []))
 		for r in ld.get("resources", {}):
-			resources[r] = int(ld["resources"][r])
+			resources[r] = _res_value(ld["resources"][r], pb, mods)
 	var subc := subclass_of(c, db)
 	var hb_features: Array = []
 	var res_info := {}
@@ -417,12 +618,20 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 				resources[str(hr["id"])] = pb if str(hr.get("max", 1)) == "pb" else int(hr.get("max", 1))
 				res_info[str(hr["id"])] = {"name": str(hr.get("name", "")), "recharge": str(hr.get("recharge", "long"))}
 	elif lvl >= int(subc.get("level", 99)):
-		for f in subc.get("features", []):
-			if not features.has(f):
-				features.append(f)
+		add_features.call(subc.get("features", []))
 	for r in sp.get("resources", {}):
-		var v = sp["resources"][r]
-		resources[r] = pb if str(v) == "pb" else int(v)
+		resources[r] = _res_value(sp["resources"][r], pb, mods)
+	for L in sp.get("level_resources", {}):
+		if int(L) <= lvl:
+			for r in sp["level_resources"][L]:
+				resources[r] = _res_value(sp["level_resources"][L][r], pb, mods)
+	# Volby z dat: invokace, metamagie, kruh… (id volby = schopnost)
+	var at_will: Array = []
+	for p in pick_defs(c, db):
+		for o in p.get("options", []):
+			if picked(c, str(p["key"])).has(o["id"]):
+				add_features.call([o["id"]])
+				at_will.append_array(o.get("at_will", []))
 	var res_out := {}
 	var stored_res: Dictionary = c.get("resources", {})
 	for r in resources:
@@ -444,7 +653,11 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		var v2 := int(mods[Ability.SKILLS[s]])
 		if prof.has(s):
 			v2 += pb * (2 if expertise.has(s) else 1)
+		elif features.has("jack_of_all_trades"):
+			v2 += int(pb / 2)
 		if (s == "arcana" or s == "religion") and str(c.get("divine_order", "")) == "thaumaturge":
+			v2 += maxi(1, int(mods["wis"]))
+		if (s == "arcana" or s == "nature") and features.has("primal_order_magician"):
 			v2 += maxi(1, int(mods["wis"]))
 		skills[s] = v2
 	# Zbroj a AC
@@ -464,9 +677,8 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			armor = ad
 	var ac := 10 + int(mods["dex"])
 	var stealth_dis := false
-	var speed := int(sp.get("speed", 30))
-	if str(c.get("lineage", "")) == "wood_elf":
-		speed = 35
+	var speed := int(lin.get("speed", sp.get("speed", 30)))
+	var heavy: bool = str(armor.get("category", "")) == "heavy"
 	if not armor.is_empty():
 		var cap = armor.get("dex_cap")
 		var dexb := int(mods["dex"])
@@ -479,6 +691,14 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			speed -= 10
 		if features.has("fighting_style_defense"):
 			ac += 1
+	else:
+		# Obrana beze zbroje: Barbarian (Con, štít smí), Monk (Wis, bez štítu), Draconic Sorcery (Cha).
+		if features.has("unarmored_defense_barbarian"):
+			ac = maxi(ac, 10 + int(mods["dex"]) + int(mods["con"]))
+		if features.has("unarmored_defense_monk") and not shield:
+			ac = maxi(ac, 10 + int(mods["dex"]) + int(mods["wis"]))
+		if features.has("draconic_resilience"):
+			ac = maxi(ac, 10 + int(mods["dex"]) + int(mods["cha"]))
 	if shield and shield_prof:
 		ac += 2
 	var ac_mage := 0
@@ -486,38 +706,39 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		ac_mage = 13 + int(mods["dex"]) + (2 if shield and shield_prof else 0)
 	if stealth_dis:
 		features.append("stealth_disadvantage")
-	# Útoky
-	var attacks: Array = []
-	var masteries: Array = c.get("weapon_masteries", [])
-	var seen := {}
-	for it in inv:
-		var wid: String = str(it.get("item", ""))
-		var wd := db.weapon(wid)
-		if wd.is_empty() or seen.has(wid):
-			continue
-		seen[wid] = true
-		attacks.append_array(weapon_attacks(wd, mods, pb, weapon_proficient(cls, wd, c), masteries.has(wid), features, shield))
+	if features.has("fast_movement") and not heavy:
+		speed += 10
+	if features.has("unarmored_movement") and armor.is_empty() and not shield:
+		speed += 10
 	# Kouzla
 	var spellcasting := {}
 	var spells: Array = []
 	var slots := {}
 	var free_casts := {}
+	var stored_fc: Dictionary = c.get("free_casts", {})
+	var add_spells := func(list):
+		for s in list:
+			if not spells.has(s) and not db.spell(str(s)).is_empty():
+				spells.append(s)
+	var add_free := func(sid: String, n: int):
+		add_spells.call([sid])
+		var mx := int(free_casts.get(sid, {}).get("max", 0)) + n
+		free_casts[sid] = {"max": mx, "current": mini(mx, int(stored_fc.get(sid, {}).get("current", mx)))}
 	var csc = cls.get("spellcasting")
 	if csc is Dictionary:
 		var sab: String = csc.get("ability", "int")
 		spellcasting = {"ability": sab, "mod": int(mods[sab]), "dc": 8 + int(mods[sab]) + pb, "attack": int(mods[sab]) + pb}
-		for s in c.get("cantrips", []):
-			if not spells.has(s):
-				spells.append(s)
-		for s in c.get("prepared", []):
-			if not spells.has(s):
-				spells.append(s)
-		if features.has("disciple_of_life"):
-			for L in LIFE_DOMAIN_SPELLS:
-				if lvl >= int(L):
-					for s in LIFE_DOMAIN_SPELLS[L]:
-						if not spells.has(s) and not db.spell(s).is_empty():
-							spells.append(s)
+		add_spells.call(c.get("cantrips", []))
+		add_spells.call(c.get("prepared", []))
+		add_spells.call(always_prepared(c, db))
+		for p in pick_defs(c, db):
+			if str(p.get("from", "")).begins_with("cantrips") or str(p.get("from", "")).begins_with("rituals"):
+				add_spells.call(picked(c, str(p["key"])))
+		add_spells.call(at_will)
+		for s in cls.get("free_casts", {}):
+			var fn := int(at_level(cls["free_casts"][s], lvl, 0))
+			if fn > 0:
+				add_free.call(str(s), fn)
 		var sl: Dictionary = csc.get("slots", {}).get(str(lvl), {})
 		var stored_slots: Dictionary = c.get("slots", {})
 		for k in sl:
@@ -530,60 +751,128 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		if spellcasting.is_empty():
 			var mab: String = mi.get("ability", "int")
 			spellcasting = {"ability": mab, "mod": int(mods[mab]), "dc": 8 + int(mods[mab]) + pb, "attack": int(mods[mab]) + pb}
-		for s in c.get("mi_cantrips", []):
-			if not spells.has(s):
-				spells.append(s)
-		var mis: String = str(c.get("mi_spell", ""))
-		if mis != "":
-			if not spells.has(mis):
-				spells.append(mis)
-			var stored_fc: Dictionary = c.get("free_casts", {})
-			free_casts[mis] = {"max": 1, "current": int(stored_fc.get(mis, {}).get("current", 1))}
-	var lin: Dictionary = sp.get("lineages", {}).get(str(c.get("lineage", "")), {})
-	for s in lin.get("cantrips", []):
-		if not spells.has(s):
-			spells.append(s)
-		if spellcasting.is_empty():
-			spellcasting = {"ability": "int", "mod": int(mods["int"]), "dc": 8 + int(mods["int"]) + pb, "attack": int(mods["int"]) + pb}
+		add_spells.call(c.get("mi_cantrips", []))
+		if str(c.get("mi_spell", "")) != "":
+			add_free.call(str(c["mi_spell"]), 1)
+	# Kouzla druhu a linie: cantripy a kouzla na 3. a 5. úrovni (jednou zdarma)
+	add_spells.call(sp.get("cantrips", []))
+	add_spells.call(lin.get("cantrips", []))
+	for L in lin.get("spells", {}):
+		if int(L) <= lvl:
+			var ls := str(lin["spells"][L])
+			add_free.call(ls, _res_value(lin.get("free", {}).get(ls, 1), pb, mods))
+	if spellcasting.is_empty() and spells.size() > 0:
+		var best := "int"
+		for a in ["wis", "cha"]:
+			if int(mods[a]) > int(mods[best]):
+				best = a
+		spellcasting = {"ability": best, "mod": int(mods[best]), "dc": 8 + int(mods[best]) + pb, "attack": int(mods[best]) + pb}
+	# Schopnosti zapsané jako „kouzla“ (Channel Divinity, dech, Land's Aid…)
 	if features.has("channel_divinity"):
-		for s in CHANNEL_DIVINITY_ACTIONS + (["preserve_life"] if features.has("preserve_life") else []):
-			if not spells.has(s) and not db.spell(s).is_empty():
-				spells.append(s)
+		add_spells.call(CHANNEL_DIVINITY_ACTIONS + (["preserve_life"] if features.has("preserve_life") else []))
+	if features.has("lands_aid"):
+		add_spells.call(["lands_aid"])
+	for src in [sp.get("actions", {}), lin.get("actions", {})]:
+		for L in src:
+			if int(L) <= lvl:
+				add_spells.call(src[L])
+	# Útoky
+	var martial: bool = features.has("martial_arts") and armor.is_empty() and not shield
+	var opts := {"martial_die": str(at_level(cls.get("martial_die", {}), lvl, "1d6")) if martial else "",
+		"pact": features.has("pact_of_the_blade"), "spell_mod": int(spellcasting.get("mod", 0)), "spell_ability": str(spellcasting.get("ability", "int")),
+		"cha": int(mods["cha"]), "true_strike": spells.has("true_strike"), "shillelagh": spells.has("shillelagh"), "level": lvl}
+	var attacks: Array = []
+	var masteries: Array = c.get("weapon_masteries", [])
+	var seen := {}
+	if opts["pact"]:
+		# Pact of the Blade: vyčarovaná zbraň (obouruční meč) podle Charismatu.
+		var pw := db.weapon("greatsword").duplicate(true)
+		if not pw.is_empty() and not shield:
+			for x in weapon_attacks(pw, mods, pb, true, false, features, false, opts):
+				if not bool(x.get("cast_action", false)):
+					x["id"] = "pact_blade"
+					x["name"] = "Pact weapon (%s)" % str(pw.get("name", ""))
+					attacks.append(x)
+	for it in inv:
+		var wid: String = str(it.get("item", ""))
+		var wd := db.weapon(wid)
+		if wd.is_empty() or seen.has(wid):
+			continue
+		seen[wid] = true
+		attacks.append_array(weapon_attacks(wd, mods, pb, weapon_proficient(cls, wd, c), masteries.has(wid), features, shield, opts))
 	var sneak := ""
 	if features.has("sneak_attack"):
 		sneak = str(cls.get("sneak_attack", {}).get(str(lvl), "1d6"))
 	var init := int(mods["dex"]) + (pb if features.has("alert") else 0)
-	return {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": hp_max_for(c, db), "ac": ac,
+	var darkvision := int(lin.get("darkvision", sp.get("darkvision", 0)))
+	if features.has("devils_sight"):
+		darkvision = maxi(darkvision, 120)
+	var resist: Array = sp.get("resistances", []).duplicate()
+	for x in lin.get("resistances", []):
+		if not resist.has(x):
+			resist.append(x)
+	var out := {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": hp_max_for(c, db), "ac": ac,
 		"ac_mage_armor": ac_mage, "speed": speed, "initiative": init, "saves": saves, "skills": skills,
-		"attacks_per_action": 2 if features.has("extra_attack") else 1,
+		"attacks_per_action": 2 if features.has("extra_attack") or features.has("thirsting_blade") else 1,
 		"skill_prof": prof, "passive_perception": 10 + int(skills["perception"]), "attacks": attacks,
-		"spellcasting": spellcasting, "spells": spells, "slots": slots, "free_casts": free_casts,
+		"spellcasting": spellcasting, "spells": spells, "slots": slots, "free_casts": free_casts, "at_will": at_will,
 		"resources": res_out, "features": features, "sneak_dice": sneak, "size": str(c.get("size", sp.get("size", "medium"))),
-		"darkvision": int(sp.get("darkvision", 0)), "resist": sp.get("resistances", []).duplicate(),
+		"darkvision": darkvision, "resist": resist, "heavy_armor": heavy, "martial": martial,
 		"armor_name": armor.get("name", "bez zbroje"), "shield": shield, "hb_features": hb_features,
 		"resource_info": res_info, "subclass_name": str(subc.get("name", "")) if lvl >= int(subc.get("level", 99)) else ""}
+	if features.has("rage"):
+		out["rage_damage"] = 2
+	if features.has("bardic_inspiration"):
+		out["bardic_die"] = 8 if lvl >= 5 else 6
+	if str(lin.get("breath_type", "")) != "":
+		out["breath_type"] = str(lin["breath_type"])
+	if martial:
+		var um := maxi(int(mods["str"]), int(mods["dex"]))
+		out["martial_die"] = str(opts["martial_die"])
+		out["unarmed"] = {"id": "unarmed", "name": "Unarmed Strike", "kind": "melee", "reach": 5, "to_hit": um + pb,
+			"ability": "dex" if int(mods["dex"]) > int(mods["str"]) else "str", "ability_mod": um, "monk": true,
+			"damage": [{"dice": str(opts["martial_die"]), "bonus": um, "type": "bludgeoning"}], "properties": [], "mastery": "",
+			"weapon_id": "", "source": "unarmed"}
+	return out
+
+
+static func _die_avg(d: String) -> float:
+	return float(d.get_slice("d", 0)) * (float(d.get_slice("d", 1)) + 1.0) / 2.0
 
 
 static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient: bool, mastery: bool,
-		features: Array, shield: bool) -> Array:
+		features: Array, shield: bool, opts: Dictionary = {}) -> Array:
 	var props: Array = wd.get("properties", [])
 	var is_melee: bool = wd.get("kind", "melee") == "melee"
 	var ab := "str" if is_melee else "dex"
 	if props.has("finesse"):
 		ab = "str" if int(mods["str"]) >= int(mods["dex"]) else "dex"
+	var die: String = str(opts.get("martial_die", ""))
+	# Monk: jednoduché zbraně na blízko a válečné lehké – Dex místo Str a kostka bojových umění, je-li lepší.
+	var monk: bool = die != "" and is_melee and (str(wd.get("category", "")) == "simple" or props.has("light"))
+	if monk and int(mods["dex"]) > int(mods["str"]):
+		ab = "dex"
+	if bool(opts.get("pact", false)) and is_melee and int(mods["cha"]) > int(mods[ab]):
+		ab = "cha"
 	var m := int(mods[ab])
-	var dice: String = str(wd.get("damage", {}).get("dice", "1d4"))
+	var better := func(x: String) -> String: return die if monk and _die_avg(die) > _die_avg(x) else x
+	var dice: String = better.call(str(wd.get("damage", {}).get("dice", "1d4")))
 	var two_handed_grip := false
 	if props.has("versatile") and not shield and str(wd.get("versatile_dice", "")) != "":
-		dice = str(wd["versatile_dice"])
+		dice = better.call(str(wd["versatile_dice"]))
 		two_handed_grip = true
 	if props.has("two_handed"):
 		two_handed_grip = true
 	var dtype: String = str(wd.get("damage", {}).get("type", "bludgeoning"))
-	var to_hit := m + (pb if proficient else 0)
+	var prof := pb if proficient or (bool(opts.get("pact", false)) and is_melee) else 0
+	var to_hit := m + prof
 	var out: Array = []
 	var base := {"id": wd["id"], "name": wd.get("name", wd["id"]), "weapon_id": wd["id"], "properties": props.duplicate(),
 		"mastery": str(wd.get("mastery", "")) if mastery else "", "ability": ab, "ability_mod": m, "source": "weapon"}
+	if monk:
+		base["monk"] = true
+	if bool(opts.get("pact", false)) and is_melee:
+		base["pact"] = true
 	if is_melee:
 		var a := base.duplicate(true)
 		a["kind"] = "melee"
@@ -599,7 +888,7 @@ static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient
 			t["kind"] = "ranged"
 			t["range"] = wd.get("range", [20, 60]).duplicate()
 			t["to_hit"] = to_hit
-			t["damage"] = [{"dice": str(wd.get("damage", {}).get("dice", "1d4")), "bonus": m, "type": dtype}]
+			t["damage"] = [{"dice": better.call(str(wd.get("damage", {}).get("dice", "1d4"))), "bonus": m, "type": dtype}]
 			out.append(t)
 	else:
 		var r := base.duplicate(true)
@@ -608,6 +897,31 @@ static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient
 		r["to_hit"] = to_hit + (2 if features.has("fighting_style_archery") else 0)
 		r["damage"] = [{"dice": dice, "bonus": m, "type": dtype}]
 		out.append(r)
+	# Cantripy se zbraní: True Strike (akce, sesílací vlastnost, od 5. úrovně +1d6 zářivě) a Shillelagh (hůl / kyj).
+	var sm := int(opts.get("spell_mod", 0))
+	if bool(opts.get("true_strike", false)) and proficient:
+		var ts: Dictionary = out[0].duplicate(true)
+		ts["id"] = str(wd["id"]) + "_true_strike"
+		ts["name"] = "True Strike: %s" % str(wd.get("name", ""))
+		ts["cast_action"] = true
+		ts["ability"] = str(opts.get("spell_ability", "int"))
+		ts["ability_mod"] = sm
+		ts["to_hit"] = int(out[0]["to_hit"]) - m + sm
+		ts["damage"][0]["bonus"] = sm
+		if int(opts.get("level", 1)) >= 5:
+			ts["damage"].append({"dice": "1d6", "bonus": 0, "type": "radiant"})
+		out.append(ts)
+	if bool(opts.get("shillelagh", false)) and ["club", "quarterstaff"].has(str(wd["id"])):
+		var sh: Dictionary = out[0].duplicate(true)
+		sh["id"] = str(wd["id"]) + "_shillelagh"
+		sh["name"] = "Shillelagh: %s" % str(wd.get("name", ""))
+		sh["requires_effect"] = "shillelagh"
+		sh["requires_name"] = "Shillelagh"
+		sh["ability"] = str(opts.get("spell_ability", "wis"))
+		sh["ability_mod"] = sm
+		sh["to_hit"] = sm + prof
+		sh["damage"] = [{"dice": "1d10" if int(opts.get("level", 1)) >= 5 else "1d8", "bonus": sm, "type": "force"}]
+		out.append(sh)
 	return out
 
 
@@ -669,6 +983,10 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["resist"] = d["resist"].duplicate()
 	cr["masteries"] = c.get("weapon_masteries", []).duplicate()
 	cr["sneak_dice"] = d["sneak_dice"]
+	cr["darkvision"] = int(d["darkvision"])
+	for k in ["martial", "unarmed", "martial_die", "bardic_die", "rage_damage", "heavy_armor", "breath_type", "at_will"]:
+		if d.has(k):
+			cr[k] = d[k].duplicate(true) if d[k] is Dictionary or d[k] is Array else d[k]
 	cr["inspiration"] = bool(c.get("heroic_inspiration", false))
 	var conds: Array = []
 	for x in c.get("conditions", []):

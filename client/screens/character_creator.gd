@@ -157,8 +157,10 @@ func _reset_dependent() -> void:
 		ch[k] = []
 	for k in ["fighting_style", "divine_order", "mi_spell", "extra_skill", "keen_senses", "origin_feat", "lineage"]:
 		ch.erase(k)
-	if str(ch["species"]) == "elf":
-		ch["lineage"] = "high_elf"
+	ch["picks"] = {}
+	var dl := str(db.species_def(str(ch["species"])).get("default_lineage", ""))
+	if dl != "":
+		ch["lineage"] = dl
 	if str(ch["species"]) != "human":
 		ch["size"] = str(db.species_def(str(ch["species"])).get("size", "medium"))
 	# Bonus z původu: +2 do první, +1 do druhé vlastnosti
@@ -276,7 +278,7 @@ func _rebuild() -> void:
 	_section("Dovednosti")
 	var sc: Dictionary = cls.get("skill_choices", {})
 	_opts.add_child(_dim("Povolání: vyber %d. (Dovednosti z původu už máš: %s)" % [int(sc.get("count", 0)), _skill_list(bg.get("skills", []))]))
-	var avail: Array = sc.get("from", []).filter(func(s): return not bg.get("skills", []).has(s))
+	var avail: Array = CharacterBuilder.skill_list(cls).filter(func(s): return not bg.get("skills", []).has(s))
 	_opts.add_child(_multi(avail, ch["skills"], int(sc.get("count", 0)), func(s): return Ability.SKILL_NAMES.get(s, s)))
 	if str(ch["species"]) == "human":
 		var all_sk: Array = Ability.SKILLS.keys().filter(func(s): return not _has_prof_except(s, "extra_skill"))
@@ -287,7 +289,7 @@ func _rebuild() -> void:
 		_opts.add_child(_select("Elf – Keen Senses", _skill_opts(sp.get("keen_senses", [])), str(ch.get("keen_senses", "")), func(v):
 			ch["keen_senses"] = v
 			_rebuild()))
-	var exp_n := int(cls.get("expertise", {}).get("1", 0))
+	var exp_n := CharacterBuilder.expertise_need(cls, 1)
 	if exp_n > 0:
 		_opts.add_child(_dim("Expertise: vyber %d ovládané dovednosti (dvojnásobný bonus zdatnosti)." % exp_n))
 		var prof := CharacterBuilder.proficient_skills(ch, db)
@@ -307,10 +309,11 @@ func _rebuild() -> void:
 		_opts.add_child(_dim("Skilled: vyber 3 dovednosti navíc."))
 		var free_sk: Array = Ability.SKILLS.keys().filter(func(s): return not _has_prof_except(s, "skilled_skills"))
 		_opts.add_child(_multi(free_sk, ch["skilled_skills"], 3, func(s): return Ability.SKILL_NAMES.get(s, s)))
-	if str(ch["class"]) == "fighter":
+	var fso := CharacterBuilder.fighting_style_options(cls, 1)
+	if fso.size() > 0:
 		_section("Fighting Style")
 		var fs: Array = []
-		for f in cls.get("choices", {}).get("fighting_style", []):
+		for f in fso:
 			fs.append(db.feat(f))
 		_opts.add_child(_select("Styl", fs, str(ch.get("fighting_style", "")), func(v):
 			ch["fighting_style"] = v
@@ -325,7 +328,26 @@ func _rebuild() -> void:
 			ch["divine_order"] = v
 			ch["cantrips"] = []
 			_rebuild()))
-	var wm_n := int(cls.get("weapon_mastery", {}).get("1", 0))
+	# Volby povolání z dat (Primal Order, invokace…)
+	for p in CharacterBuilder.pick_defs(ch, db):
+		var key := str(p["key"])
+		if not ch["picks"].has(key):
+			ch["picks"][key] = []
+		_section(str(p["title"]))
+		_opts.add_child(_dim("Vyber %d.%s" % [int(p["need"]), " " + str(p["desc"]) if str(p.get("desc", "")) != "" else ""]))
+		var popts := CharacterBuilder.pick_options(ch, db, p)
+		if str(p.get("from", "")).contains(":"):
+			popts = PickGrid.spell_options(db, popts.map(func(o): return o["id"]))
+		_opts.add_child(PickGrid.make(popts, ch["picks"][key], int(p["need"]), func():
+			var act := CharacterBuilder.pick_defs(ch, db).map(func(p2): return str(p2["key"]))
+			for k in ch["picks"].keys():
+				if not act.has(k):
+					ch["picks"].erase(k)
+			_rebuild(), 3))
+		for o in popts:
+			if ch["picks"][key].has(o["id"]) and not str(p.get("from", "")).contains(":") and str(o.get("desc", "")) != "":
+				_opts.add_child(_dim("%s: %s" % [str(o["name"]), str(o["desc"])]))
+	var wm_n := CharacterBuilder.mastery_need(cls, 1)
 	if wm_n > 0:
 		_section("Weapon Mastery (%d)" % wm_n)
 		var ws: Array = []
@@ -340,25 +362,29 @@ func _rebuild() -> void:
 	if sc2 is Dictionary:
 		var list: String = sc2.get("list", "")
 		_section("Kouzla (%s)" % str(cls.get("name", "")))
-		var need_c := int(sc2.get("cantrips", {}).get("1", 0)) + (1 if str(ch.get("divine_order", "")) == "thaumaturge" else 0)
-		_opts.add_child(_dim("Cantripy: vyber %d." % need_c))
-		_opts.add_child(_multi(_ids(db.spells_for_class(list, 0)), ch["cantrips"], need_c, _spell_name, 3))
+		var need_c := CharacterBuilder.cantrip_need(ch, db)
+		if need_c > 0:
+			_opts.add_child(_dim("Cantripy: vyber %d. (Popis kouzla se ukáže po najetí myší; „·“ = účinek řeší DM.)" % need_c))
+			_opts.add_child(_spell_grid(_ids(db.spells_for_class(list, 0)), ch["cantrips"], need_c))
 		var pool := _ids(db.spells_for_class(list, 1))
 		if str(ch["class"]) == "wizard":
 			var nb := mini(int(sc2.get("spellbook", 6)), pool.size())
 			_opts.add_child(_dim("Kniha kouzel: vyber %d kouzel 1. kruhu." % nb))
-			_opts.add_child(_multi(pool, ch["spellbook"], nb, _spell_name, 3))
+			_opts.add_child(_spell_grid(pool, ch["spellbook"], nb))
 			pool = ch["spellbook"].duplicate()
 			ch["prepared"] = ch["prepared"].filter(func(s): return pool.has(s))
 		var np := mini(int(sc2.get("prepared", {}).get("1", 0)), pool.size())
 		_opts.add_child(_dim("Připravená kouzla: vyber %d." % np))
-		_opts.add_child(_multi(pool, ch["prepared"], np, _spell_name, 3))
+		var always := CharacterBuilder.always_prepared(ch, db)
+		if always.size() > 0:
+			_opts.add_child(_dim("Vždy připravená (nepočítají se): " + ", ".join(always.map(func(s): return _spell_name(s)))))
+		_opts.add_child(_spell_grid(pool.filter(func(s): return not always.has(s) or ch["prepared"].has(s)), ch["prepared"], np))
 	var mi := CharacterBuilder.magic_initiate_def(ch, db)
 	if not mi.is_empty():
 		var list2: String = mi.get("list", "")
 		_section("Magic Initiate (%s)" % list2)
 		_opts.add_child(_dim("2 cantripy a 1 kouzlo 1. kruhu (jednou za dlouhý odpočinek zdarma)."))
-		_opts.add_child(_multi(_ids(db.spells_for_class(list2, 0)), ch["mi_cantrips"], 2, _spell_name, 3))
+		_opts.add_child(_spell_grid(_ids(db.spells_for_class(list2, 0)), ch["mi_cantrips"], 2))
 		var l1: Array = []
 		for s in db.spells_for_class(list2, 1):
 			l1.append(s)
@@ -489,6 +515,10 @@ func _multi(options: Array, selected: Array, max_n: int, name_fn: Callable, cols
 	return g
 
 
+func _spell_grid(ids: Array, selected: Array, max_n: int) -> Control:
+	return PickGrid.make(PickGrid.spell_options(db, ids), selected, max_n, _rebuild, 3)
+
+
 func _ids(spells: Array) -> Array:
 	return spells.map(func(s): return s["id"])
 
@@ -539,7 +569,7 @@ func _rebuild_summary() -> void:
 		for s in d["skill_prof"]:
 			sk.append("%s %s" % [Ability.SKILL_NAMES.get(s, s), Ability.fmt_mod(int(d["skills"][s]))])
 		_summary.add_child(_dim("Dovednosti: " + ", ".join(sk)))
-		_summary.add_child(_dim("Vlastnosti a featy: " + ", ".join(d["features"])))
+		_summary.add_child(_dim("Vlastnosti a featy: " + ", ".join(d["features"].map(func(f): return FeatureInfo.name_of(str(f))))))
 	_summary.add_child(UITheme.spacer(8))
 	if errs.is_empty():
 		_summary.add_child(UITheme.label("Postava je v pořádku.", 15, UISkin.OK))

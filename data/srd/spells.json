@@ -1,10 +1,210 @@
 [
  {
+  "id": "acid_splash",
+  "name": "Acid Splash",
+  "level": 0,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 5,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "1d6",
+      "damage_type": "acid"
+     }
+    ]
+   }
+  ],
+  "desc": "Bublina kyseliny (okruh 5 stop, dosah 60): záchrana DEX, jinak 1d6 kyselinou."
+ },
+ {
+  "id": "chill_touch",
+  "name": "Chill Touch",
+  "level": 0,
+  "school": "necromancy",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "melee_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "necrotic"
+     },
+     {
+      "type": "modifier",
+      "stat": "no_healing",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "caster"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Útok kouzlem na blízko, 1d10 nekrotickým; cíl nemůže léčit HP do konce tvého dalšího tahu."
+ },
+ {
+  "id": "dancing_lights",
+  "name": "Dancing Lights",
+  "level": 0,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Až čtyři plující světla (přítmí 10 stop).",
+  "utility": true
+ },
+ {
+  "id": "druidcraft",
+  "name": "Druidcraft",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Drobný přírodní zázrak: předpověď počasí, rozkvět, vůně, zapálení ohníčku.",
+  "utility": true
+ },
+ {
+  "id": "eldritch_blast",
+  "name": "Eldritch Blast",
+  "level": 0,
+  "school": "evocation",
+  "classes": [
+   "warlock"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 120,
+   "allow": "any",
+   "allow_repeat": true
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "force"
+     }
+    ]
+   }
+  ],
+  "desc": "Paprsek 1d10 silového zranění; od 5. úrovně dva paprsky, každý s vlastním útokem.",
+  "beams": true
+ },
+ {
+  "id": "elementalism",
+  "name": "Elementalism",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Drobné ovládnutí živlu: vánek, prach, plamínek, kapky.",
+  "utility": true
+ },
+ {
   "id": "fire_bolt",
   "name": "Fire Bolt",
   "level": 0,
   "school": "evocation",
   "classes": [
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -37,11 +237,281 @@
   "desc": "Útok kouzlem na dálku, 1d10 ohněm."
  },
  {
+  "id": "guidance",
+  "name": "Guidance",
+  "level": 0,
+  "school": "divination",
+  "classes": [
+   "cleric",
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "guidance",
+    "dice": "1d4",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Dotek: zvolená dovednost +1d4 k ověřením (koncentrace)."
+ },
+ {
+  "id": "light",
+  "name": "Light",
+  "level": 0,
+  "school": "evocation",
+  "classes": [
+   "bard",
+   "cleric",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Předmět svítí (jasné světlo 20 stop, šero dalších 20)."
+ },
+ {
+  "id": "mage_hand",
+  "name": "Mage Hand",
+  "level": 0,
+  "school": "conjuration",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Přízračná ruka do 30 stop manipuluje s předměty."
+ },
+ {
+  "id": "mending",
+  "name": "Mending",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Opraví drobné poškození předmětu (1 minuta)."
+ },
+ {
+  "id": "message",
+  "name": "Message",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 round",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Šeptaná zpráva tvorovi do 120 stop."
+ },
+ {
+  "id": "minor_illusion",
+  "name": "Minor Illusion",
+  "level": 0,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zvuk nebo obraz předmětu do 30 stop."
+ },
+ {
+  "id": "poison_spray",
+  "name": "Poison Spray",
+  "level": 0,
+  "school": "necromancy",
+  "classes": [
+   "druid",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d12",
+      "damage_type": "poison"
+     }
+    ]
+   }
+  ],
+  "desc": "Útok kouzlem na dálku (30 stop), 1d12 jedem."
+ },
+ {
+  "id": "prestidigitation",
+  "name": "Prestidigitation",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 10,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Drobné magické triky (efekt popíše hráč, vyhodnotí DM)."
+ },
+ {
+  "id": "produce_flame",
+  "name": "Produce Flame",
+  "level": 0,
+  "school": "conjuration",
+  "classes": [
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "10 minutes",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "damage_type": "fire"
+     }
+    ]
+   }
+  ],
+  "desc": "Plamen v dlani svítí na 20 stop; vržený na cíl do 60 stop zraní 1d8 ohněm."
+ },
+ {
   "id": "ray_of_frost",
   "name": "Ray of Frost",
   "level": 0,
   "school": "evocation",
   "classes": [
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -83,12 +553,13 @@
   "desc": "Útok kouzlem na dálku, 1d8 chladem a rychlost cíle −10 stop do začátku tvého dalšího tahu."
  },
  {
-  "id": "shocking_grasp",
-  "name": "Shocking Grasp",
+  "id": "resistance",
+  "name": "Resistance",
   "level": 0,
-  "school": "evocation",
+  "school": "abjuration",
   "classes": [
-   "wizard"
+   "cleric",
+   "druid"
   ],
   "casting_time": "action",
   "range_ft": 5,
@@ -96,35 +567,14 @@
    "V",
    "S"
   ],
-  "concentration": false,
-  "duration": "instant",
+  "concentration": true,
+  "duration": "1 minute",
   "target": {
-   "mode": "creature",
-   "count": 1,
-   "range_ft": 5,
-   "allow": "any"
+   "mode": "self"
   },
-  "effects": [
-   {
-    "type": "attack",
-    "attack": "melee_spell",
-    "on_hit": [
-     {
-      "type": "damage",
-      "dice": "1d8",
-      "damage_type": "lightning"
-     },
-     {
-      "type": "no_opportunity_attacks",
-      "ends": {
-       "type": "start_of_turn",
-       "of": "target"
-      }
-     }
-    ]
-   }
-  ],
-  "desc": "Útok kouzlem na blízko, 1d8 bleskem; cíl nemůže dělat příležitostné útoky do začátku svého tahu."
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: zvolený typ zranění sníží o 1d4 (1× za tah). Ve v1 vyhodnocuje DM."
  },
  {
   "id": "sacred_flame",
@@ -166,12 +616,136 @@
   "desc": "Záchrana Dex, při neúspěchu 1d8 zářivým zraněním; krytí nepomáhá."
  },
  {
+  "id": "shillelagh",
+  "name": "Shillelagh",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "druid"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "shillelagh",
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Bonusová akce: Club nebo Quarterstaff útočí sesílací vlastností a má kostku d8 (d10 od 5. úrovně)."
+ },
+ {
+  "id": "shocking_grasp",
+  "name": "Shocking Grasp",
+  "level": 0,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "melee_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "damage_type": "lightning"
+     },
+     {
+      "type": "no_opportunity_attacks",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "target"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Útok kouzlem na blízko, 1d8 bleskem; cíl nemůže dělat příležitostné útoky do začátku svého tahu."
+ },
+ {
+  "id": "sorcerous_burst",
+  "name": "Sorcerous Burst",
+  "level": 0,
+  "school": "evocation",
+  "classes": [
+   "sorcerer"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 120,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "damage_type": "chosen",
+      "explode": true
+     }
+    ]
+   }
+  ],
+  "desc": "Útok 1d8 zvoleného typu; za každou hozenou 8 další kostka (nejvýš modifikátor vlastnosti).",
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "poison",
+   "psychic",
+   "thunder"
+  ]
+ },
+ {
   "id": "spare_the_dying",
   "name": "Spare the Dying",
   "level": 0,
   "school": "necromancy",
   "classes": [
-   "cleric"
+   "cleric",
+   "druid"
   ],
   "casting_time": "action",
   "range_ft": 15,
@@ -195,71 +769,16 @@
   "desc": "Stabilizuje tvora s 0 HP do 15 stop."
  },
  {
-  "id": "guidance",
-  "name": "Guidance",
+  "id": "starry_wisp",
+  "name": "Starry Wisp",
   "level": 0,
-  "school": "divination",
-  "classes": [
-   "cleric"
-  ],
-  "casting_time": "action",
-  "range_ft": 5,
-  "components": [
-   "V",
-   "S"
-  ],
-  "concentration": true,
-  "duration": "1 minute",
-  "target": {
-   "mode": "creature",
-   "count": 1,
-   "range_ft": 5,
-   "allow": "ally"
-  },
-  "effects": [
-   {
-    "type": "modifier",
-    "stat": "guidance",
-    "dice": "1d4",
-    "ends": {
-     "type": "concentration"
-    }
-   }
-  ],
-  "desc": "Dotek: zvolená dovednost +1d4 k ověřením (koncentrace)."
- },
- {
-  "id": "prestidigitation",
-  "name": "Prestidigitation",
-  "level": 0,
-  "school": "transmutation",
-  "classes": [
-   "wizard"
-  ],
-  "casting_time": "action",
-  "range_ft": 10,
-  "components": [
-   "V",
-   "S"
-  ],
-  "concentration": false,
-  "duration": "1 hour",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "desc": "Drobné magické triky (efekt popíše hráč, vyhodnotí DM)."
- },
- {
-  "id": "magic_missile",
-  "name": "Magic Missile",
-  "level": 1,
   "school": "evocation",
   "classes": [
-   "wizard"
+   "bard",
+   "druid"
   ],
   "casting_time": "action",
-  "range_ft": 120,
+  "range_ft": 60,
   "components": [
    "V",
    "S"
@@ -268,54 +787,272 @@
   "duration": "instant",
   "target": {
    "mode": "creature",
-   "count": 3,
-   "range_ft": 120,
+   "count": 1,
+   "range_ft": 60,
    "allow": "any"
   },
   "effects": [
    {
-    "type": "magic_missile",
-    "darts": 3,
-    "dice_per_dart": "1d4+1",
-    "damage_type": "force"
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "damage_type": "radiant"
+     }
+    ]
    }
   ],
-  "upcast": {
-   "darts_per_level": 1
-  },
-  "desc": "3 šipky po 1d4+1 silovým, vždy zasáhnou; +1 šipka za vyšší slot. Cíle vyber klikáním (i opakovaně)."
+  "desc": "Hvězdná jiskra: 1d8 zářivého zranění, cíl do konce tvého dalšího tahu slabě svítí."
  },
  {
-  "id": "shield",
-  "name": "Shield",
+  "id": "thaumaturgy",
+  "name": "Thaumaturgy",
+  "level": 0,
+  "school": "transmutation",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Drobný božský zázrak (hlas, plameny, otřesy…)."
+ },
+ {
+  "id": "true_strike",
+  "name": "True Strike",
+  "level": 0,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Jeden útok zbraní s použitím sesílací vlastnosti (najdeš ho mezi útoky); od 5. úrovně +1d6 zářivého.",
+  "weapon_cantrip": true
+ },
+ {
+  "id": "vicious_mockery",
+  "name": "Vicious Mockery",
+  "level": 0,
+  "school": "enchantment",
+  "classes": [
+   "bard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "1d6",
+      "damage_type": "psychic"
+     },
+     {
+      "type": "next_attack_disadvantage",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana WIS, jinak 1d6 psychického zranění a nevýhoda na další útok."
+ },
+ {
+  "id": "alarm",
+  "name": "Alarm",
   "level": 1,
   "school": "abjuration",
   "classes": [
+   "ranger",
    "wizard"
   ],
-  "casting_time": "reaction",
-  "range_ft": 0,
+  "casting_time": "minute",
+  "range_ft": 30,
   "components": [
    "V",
-   "S"
+   "S",
+   "M"
   ],
   "concentration": false,
-  "duration": "1 round",
+  "duration": "8 hours",
+  "ritual": true,
   "target": {
    "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Tichý nebo hlasitý poplach, když někdo vstoupí do hlídaného místa."
+ },
+ {
+  "id": "animal_friendship",
+  "name": "Animal Friendship",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "24 hours",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any",
+   "creature_type": "beast"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "charmed",
+      "ends": {
+       "type": "long"
+      },
+      "ends_on_damage": true
+     }
+    ]
+   }
+  ],
+  "desc": "Zvíře: záchrana WIS, jinak Charmed na 24 hodin (do zranění).",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "bane",
+  "name": "Bane",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "cleric",
+   "warlock"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 30,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "cha",
+    "on_fail": [
+     {
+      "type": "modifier",
+      "stat": "bane",
+      "ends": {
+       "type": "concentration"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Až 3 tvorové: záchrana CHA, jinak −1d4 k útokům a záchranám.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "bless",
+  "name": "Bless",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "cleric",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 30,
+   "allow": "any"
   },
   "effects": [
    {
     "type": "modifier",
-    "stat": "ac",
-    "value": 5,
+    "stat": "bless",
+    "dice": "1d4",
     "ends": {
-     "type": "start_of_turn",
-     "of": "caster"
+     "type": "concentration"
     }
    }
   ],
-  "desc": "Reakce při zásahu útokem nebo zacílení Magic Missile: +5 AC do začátku tvého tahu (i proti spouštěcímu útoku)."
+  "upcast": {
+   "targets_per_level": 1
+  },
+  "desc": "Až 3 tvorové: +1d4 k hodům útoku a záchranným hodům (koncentrace); +1 cíl za vyšší slot."
  },
  {
   "id": "burning_hands",
@@ -323,6 +1060,7 @@
   "level": 1,
   "school": "evocation",
   "classes": [
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -366,24 +1104,126 @@
   "desc": "Kužel 15 stop, záchrana Dex, 3d6 ohněm (úspěch polovina); +1d6 za vyšší slot."
  },
  {
-  "id": "thunderwave",
-  "name": "Thunderwave",
+  "id": "charm_person",
+  "name": "Charm Person",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "druid",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any",
+   "creature_type": "humanoid"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "charmed",
+      "ends": {
+       "type": "long"
+      },
+      "ends_on_damage": true
+     }
+    ],
+    "adv_if_hostile": true
+   }
+  ],
+  "desc": "Humanoid: záchrana WIS (v boji s výhodou), jinak Charmed na hodinu, dokud ho nezraníte.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "chromatic_orb",
+  "name": "Chromatic Orb",
   "level": 1,
   "school": "evocation",
   "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 90,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 90,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "3d8",
+      "damage_type": "chosen"
+     }
+    ]
+   }
+  ],
+  "desc": "Koule zvoleného živlu: útok, 3d8 zranění. Přeskok při stejných kostkách řeší DM.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "poison",
+   "thunder"
+  ]
+ },
+ {
+  "id": "color_spray",
+  "name": "Color Spray",
+  "level": 1,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
   "range_ft": 0,
   "components": [
    "V",
-   "S"
+   "S",
+   "M"
   ],
   "concentration": false,
   "duration": "instant",
   "target": {
    "mode": "area",
-   "shape": "cube",
+   "shape": "cone",
    "size_ft": 15,
    "origin": "self"
   },
@@ -393,64 +1233,110 @@
     "ability": "con",
     "on_fail": [
      {
-      "type": "damage",
-      "dice": "2d8",
-      "damage_type": "thunder"
-     },
-     {
-      "type": "push",
-      "distance_ft": 10,
-      "direction": "away"
-     }
-    ],
-    "on_success": [
-     {
-      "type": "damage",
-      "dice": "2d8",
-      "damage_type": "thunder",
-      "multiplier": 0.5
+      "type": "add_condition",
+      "condition": "blinded",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "caster"
+      }
      }
     ]
    }
   ],
-  "upcast": {
-   "dice_per_level": "1d8"
-  },
-  "desc": "Krychle 15 stop od tebe, záchrana Con, 2d8 hromem a odstrčení o 10 stop (úspěch polovina, bez odstrčení)."
+  "desc": "Kužel 15 stop: záchrana CON, jinak Blinded do konce tvého dalšího tahu."
  },
  {
-  "id": "mage_armor",
-  "name": "Mage Armor",
+  "id": "command",
+  "name": "Command",
   "level": 1,
-  "school": "abjuration",
+  "school": "enchantment",
   "classes": [
+   "bard",
+   "cleric",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "note",
+      "text": "poslechne jednoslovný rozkaz ve svém dalším tahu (Pojď, Pusť, Uteč, K zemi, Stůj)"
+     }
+    ]
+   }
+  ],
+  "desc": "Jednoslovný rozkaz: záchrana WIS, jinak ho cíl v dalším tahu splní (provede DM).",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "comprehend_languages",
+  "name": "Comprehend Languages",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
    "wizard"
   ],
   "casting_time": "action",
-  "range_ft": 5,
+  "range_ft": 0,
   "components": [
    "V",
    "S",
    "M"
   ],
   "concentration": false,
-  "duration": "8 hours",
+  "duration": "1 hour",
+  "ritual": true,
   "target": {
-   "mode": "creature",
-   "count": 1,
-   "range_ft": 5,
-   "allow": "unarmored"
+   "mode": "self"
   },
-  "effects": [
-   {
-    "type": "modifier",
-    "stat": "mage_armor",
-    "ends": {
-     "type": "long"
-    }
-   }
+  "effects": [],
+  "utility": true,
+  "desc": "Hodinu rozumíš všem jazykům."
+ },
+ {
+  "id": "create_or_destroy_water",
+  "name": "Create or Destroy Water",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "cleric",
+   "druid"
   ],
-  "desc": "Dotek: tvor bez zbroje má AC 13 + Dex na 8 hodin."
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vytvoří nebo zničí vodu."
  },
  {
   "id": "cure_wounds",
@@ -458,7 +1344,11 @@
   "level": 1,
   "school": "abjuration",
   "classes": [
-   "cleric"
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
   ],
   "casting_time": "action",
   "range_ft": 5,
@@ -487,14 +1377,122 @@
   "desc": "Dotek: vyléčí 2d8 + modifikátor sesílací vlastnosti; +2d8 za vyšší slot."
  },
  {
-  "id": "healing_word",
-  "name": "Healing Word",
+  "id": "detect_evil_and_good",
+  "name": "Detect Evil and Good",
   "level": 1,
-  "school": "abjuration",
+  "school": "divination",
   "classes": [
-   "cleric"
+   "cleric",
+   "paladin"
   ],
-  "casting_time": "bonus",
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vycítíš běsy, celestiály, nemrtvé a podobné do 30 stop."
+ },
+ {
+  "id": "detect_magic",
+  "name": "Detect Magic",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vycítíš magii do 30 stop."
+ },
+ {
+  "id": "detect_poison_and_disease",
+  "name": "Detect Poison and Disease",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vycítíš jedy a nemoci do 30 stop."
+ },
+ {
+  "id": "disguise_self",
+  "name": "Disguise Self",
+  "level": 1,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Hodinu vypadáš jinak."
+ },
+ {
+  "id": "dissonant_whispers",
+  "name": "Dissonant Whispers",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard"
+  ],
+  "casting_time": "action",
   "range_ft": 60,
   "components": [
    "V"
@@ -509,23 +1507,320 @@
   },
   "effects": [
    {
-    "type": "heal",
-    "dice": "2d4",
-    "add_mod": true
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "psychic"
+     },
+     {
+      "type": "note",
+      "text": "musí hned reakcí utéct co nejdál"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "psychic",
+      "multiplier": 0.5
+     }
+    ]
    }
   ],
+  "desc": "Záchrana WIS: 3d6 psychického a útěk reakcí, úspěch polovina.",
   "upcast": {
-   "dice_per_level": "2d4"
-  },
-  "desc": "Bonusová akce, 60 stop: vyléčí 2d4 + modifikátor; +2d4 za vyšší slot."
+   "dice_per_level": "1d6"
+  }
  },
  {
-  "id": "bless",
-  "name": "Bless",
+  "id": "divine_favor",
+  "name": "Divine Favor",
   "level": 1,
-  "school": "enchantment",
+  "school": "transmutation",
   "classes": [
-   "cleric"
+   "paladin"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "weapon_damage_dice",
+    "ends": {
+     "type": "long"
+    },
+    "fields": {
+     "dice": "1d4",
+     "damage_type": "radiant"
+    }
+   }
+  ],
+  "desc": "Bonusová akce: tvé útoky zbraní zraňují navíc 1d4 zářivě."
+ },
+ {
+  "id": "divine_smite",
+  "name": "Divine Smite",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "paladin"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Při zásahu na blízko +2d8 zářivého zranění (+1d8 proti nemrtvým a běsům). Zapni u útoku jako „Při zásahu“.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "rider": true
+ },
+ {
+  "id": "ensnaring_strike",
+  "name": "Ensnaring Strike",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "ranger"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Při zásahu zbraní: záchrana STR, jinak Restrained a 1d6 bodného na začátku tahů. Zapni u útoku.",
+  "rider": true
+ },
+ {
+  "id": "entangle",
+  "name": "Entangle",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 90,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 90
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "str",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "restrained",
+      "ends": {
+       "type": "concentration"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Úponky v ploše 20 stop: záchrana STR, jinak Restrained; únik ověřením Athletics. Terén je obtížný (řeší DM)."
+ },
+ {
+  "id": "expeditious_retreat",
+  "name": "Expeditious Retreat",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "expeditious_retreat",
+    "ends": {
+     "type": "concentration"
+    }
+   },
+   {
+    "type": "dash"
+   }
+  ],
+  "desc": "Bonusová akce: Dash hned a pak každé kolo bonusovou akcí."
+ },
+ {
+  "id": "faerie_fire",
+  "name": "Faerie Fire",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "bard",
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "modifier",
+      "stat": "attackers_adv",
+      "ends": {
+       "type": "concentration"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Krychle 20 stop: záchrana DEX, jinak útoky proti cíli mají výhodu."
+ },
+ {
+  "id": "false_life",
+  "name": "False Life",
+  "level": 1,
+  "school": "necromancy",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "temp_hp",
+    "dice": "2d4+4"
+   }
+  ],
+  "desc": "2d4+4 dočasných HP.",
+  "upcast": {
+   "flat_per_level": 5
+  }
+ },
+ {
+  "id": "feather_fall",
+  "name": "Feather Fall",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "reaction",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Reakce: až 5 padajících tvorů se snese bez zranění."
+ },
+ {
+  "id": "find_familiar",
+  "name": "Find Familiar",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "hour",
+  "range_ft": 10,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Přivolá ducha v podobě zvířete."
+ },
+ {
+  "id": "floating_disk",
+  "name": "Floating Disk",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "wizard"
   ],
   "casting_time": "action",
   "range_ft": 30,
@@ -534,28 +1829,105 @@
    "S",
    "M"
   ],
+  "concentration": false,
+  "duration": "1 hour",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Plující disk unese 500 liber."
+ },
+ {
+  "id": "fog_cloud",
+  "name": "Fog Cloud",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
   "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Hustá mlha v okruhu 20 stop (silně zakrytá oblast – vyznačí DM).",
+  "utility": true
+ },
+ {
+  "id": "goodberry",
+  "name": "Goodberry",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "24 hours",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Deset bobulí, každá vyléčí 1 HP a zasytí na den."
+ },
+ {
+  "id": "grease",
+  "name": "Grease",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
   "duration": "1 minute",
   "target": {
-   "mode": "creature",
-   "count": 3,
-   "range_ft": 30,
-   "allow": "any"
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 10,
+   "origin": "point",
+   "range_ft": 60
   },
   "effects": [
    {
-    "type": "modifier",
-    "stat": "bless",
-    "dice": "1d4",
-    "ends": {
-     "type": "concentration"
-    }
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "prone"
+     }
+    ]
    }
   ],
-  "upcast": {
-   "targets_per_level": 1
-  },
-  "desc": "Až 3 tvorové: +1d4 k hodům útoku a záchranným hodům (koncentrace); +1 cíl za vyšší slot."
+  "desc": "Mastnota 10 stop: záchrana DEX, jinak Prone. Obtížný terén a pozdější vstup řeší DM."
  },
  {
   "id": "guiding_bolt",
@@ -605,12 +1977,754 @@
   "desc": "Útok kouzlem na dálku, 4d6 zářivým; další útok proti cíli do konce tvého dalšího tahu má výhodu."
  },
  {
+  "id": "healing_word",
+  "name": "Healing Word",
+  "level": 1,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "heal",
+    "dice": "2d4",
+    "add_mod": true
+   }
+  ],
+  "upcast": {
+   "dice_per_level": "2d4"
+  },
+  "desc": "Bonusová akce, 60 stop: vyléčí 2d4 + modifikátor; +2d4 za vyšší slot."
+ },
+ {
+  "id": "hellish_rebuke",
+  "name": "Hellish Rebuke",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "warlock"
+  ],
+  "casting_time": "reaction",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "fire"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "fire",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Reakce, když tě někdo do 60 stop zraní: záchrana DEX, 2d10 ohněm, úspěch polovina. Nabídne se sama.",
+  "upcast": {
+   "dice_per_level": "1d10"
+  }
+ },
+ {
+  "id": "heroism",
+  "name": "Heroism",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "cond_immune",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "condition": "frightened"
+    }
+   },
+   {
+    "type": "modifier",
+    "stat": "start_turn_temp",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Dotek: imunita vůči Frightened a na začátku každého tahu dočasné HP podle modifikátoru.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "hex",
+  "name": "Hex",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "warlock"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 90,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 90,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "mark",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "dice": "1d6",
+     "damage_type": "necrotic"
+    }
+   }
+  ],
+  "desc": "Bonusová akce: tvé zásahy cíle +1d6 nekroticky; nevýhodu na ověření řeší DM. Po smrti cíle lze přesunout.",
+  "repeat": {
+   "cast": "bonus",
+   "when": "mark_down"
+  }
+ },
+ {
+  "id": "hideous_laughter",
+  "name": "Hideous Laughter",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "incapacitated",
+      "ends": {
+       "type": "concentration"
+      },
+      "repeat_save": {
+       "ability": "wis"
+      }
+     },
+     {
+      "type": "add_condition",
+      "condition": "prone"
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana WIS, jinak Prone a Incapacitated smíchem; na konci tahu záchrana znovu.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "hunters_mark",
+  "name": "Hunter's Mark",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "ranger"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 90,
+  "components": [
+   "V"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 90,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "mark",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "dice": "1d6",
+     "damage_type": "force"
+    }
+   }
+  ],
+  "desc": "Bonusová akce: tvé zásahy cíle +1d6 silově. Po smrti cíle lze přesunout.",
+  "repeat": {
+   "cast": "bonus",
+   "when": "mark_down"
+  }
+ },
+ {
+  "id": "ice_knife",
+  "name": "Ice Knife",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "piercing"
+     }
+    ]
+   },
+   {
+    "type": "burst",
+    "radius_ft": 5,
+    "ability": "dex",
+    "dice": "2d6",
+    "damage_type": "cold"
+   }
+  ],
+  "desc": "Útok 1d10 bodně; střepiny pak zasáhnou cíl i okolí 5 stop: záchrana DEX, jinak 2d6 chladem.",
+  "upcast": {
+   "burst_dice_per_level": "1d6"
+  }
+ },
+ {
+  "id": "identify",
+  "name": "Identify",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zjistí vlastnosti magického předmětu."
+ },
+ {
+  "id": "illusory_script",
+  "name": "Illusory Script",
+  "level": 1,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 5,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "10 days",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Skryté písmo čitelné jen vybraným."
+ },
+ {
+  "id": "inflict_wounds",
+  "name": "Inflict Wounds",
+  "level": 1,
+  "school": "necromancy",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "necrotic"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "necrotic",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Dotek: záchrana CON, 2d10 nekroticky, úspěch polovina.",
+  "upcast": {
+   "dice_per_level": "1d10"
+  }
+ },
+ {
+  "id": "jump",
+  "name": "Jump",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: skoky 30 stop za 10 stop pohybu."
+ },
+ {
+  "id": "longstrider",
+  "name": "Longstrider",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "speed_bonus",
+    "ends": {
+     "type": "long"
+    },
+    "value": 10
+   }
+  ],
+  "desc": "Dotek: rychlost +10 stop na hodinu.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "mage_armor",
+  "name": "Mage Armor",
+  "level": 1,
+  "school": "abjuration",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "unarmored"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "mage_armor",
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Dotek: tvor bez zbroje má AC 13 + Dex na 8 hodin."
+ },
+ {
+  "id": "magic_missile",
+  "name": "Magic Missile",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 120,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "magic_missile",
+    "darts": 3,
+    "dice_per_dart": "1d4+1",
+    "damage_type": "force"
+   }
+  ],
+  "upcast": {
+   "darts_per_level": 1
+  },
+  "desc": "3 šipky po 1d4+1 silovým, vždy zasáhnou; +1 šipka za vyšší slot. Cíle vyber klikáním (i opakovaně)."
+ },
+ {
+  "id": "protection_from_evil_and_good",
+  "name": "Protection from Evil and Good",
+  "level": 1,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "protection_evil_good",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Dotek: aberace, běsi, celestiálové, elementálové, víly a nemrtví mají na cíl nevýhodu."
+ },
+ {
+  "id": "purify_food_and_drink",
+  "name": "Purify Food and Drink",
+  "level": 1,
+  "school": "transmutation",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 10,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Očistí jídlo a pití."
+ },
+ {
+  "id": "ray_of_sickness",
+  "name": "Ray of Sickness",
+  "level": 1,
+  "school": "necromancy",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "2d8",
+      "damage_type": "poison"
+     },
+     {
+      "type": "add_condition",
+      "condition": "poisoned",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "caster"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Útok 2d8 jedem a Poisoned do konce tvého dalšího tahu.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  }
+ },
+ {
+  "id": "sanctuary",
+  "name": "Sanctuary",
+  "level": 1,
+  "school": "abjuration",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Útočník na chráněného tvora nejdřív hází záchranu WIS (řeší DM).",
+  "utility": true
+ },
+ {
+  "id": "searing_smite",
+  "name": "Searing Smite",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "paladin"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Při zásahu na blízko +1d6 ohněm a hoření: na začátku tahů 1d6, dokud neuspěje v záchraně CON. Zapni u útoku.",
+  "rider": true
+ },
+ {
+  "id": "shield",
+  "name": "Shield",
+  "level": 1,
+  "school": "abjuration",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "reaction",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 round",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "ac",
+    "value": 5,
+    "ends": {
+     "type": "start_of_turn",
+     "of": "caster"
+    }
+   }
+  ],
+  "desc": "Reakce při zásahu útokem nebo zacílení Magic Missile: +5 AC do začátku tvého tahu (i proti spouštěcímu útoku)."
+ },
+ {
   "id": "shield_of_faith",
   "name": "Shield of Faith",
   "level": 1,
   "school": "abjuration",
   "classes": [
-   "cleric"
+   "cleric",
+   "paladin"
   ],
   "casting_time": "bonus",
   "range_ft": 60,
@@ -640,14 +2754,1117 @@
   "desc": "Bonusová akce: tvor dostane +2 AC (koncentrace)."
  },
  {
-  "id": "chill_touch",
-  "name": "Chill Touch",
-  "level": 0,
-  "school": "necromancy",
+  "id": "silent_image",
+  "name": "Silent Image",
+  "level": 1,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Tichá iluze do krychle 15 stop."
+ },
+ {
+  "id": "sleep",
+  "name": "Sleep",
+  "level": 1,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 5,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "incapacitated",
+      "ends": {
+       "type": "concentration"
+      },
+      "ends_on_damage": true,
+      "repeat_save": {
+       "ability": "wis",
+       "once": true,
+       "on_fail": "unconscious"
+      }
+     }
+    ],
+    "not_species": [
+     "elf"
+    ],
+    "not_immune": "exhaustion"
+   }
+  ],
+  "desc": "Okruh 5 stop: záchrana WIS, jinak Incapacitated a po druhém neúspěchu spánek (do zranění).",
+  "enemies_only": true
+ },
+ {
+  "id": "speak_with_animals",
+  "name": "Speak with Animals",
+  "level": 1,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger",
+   "warlock"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "10 minutes",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "10 minut mluvíš se zvířaty."
+ },
+ {
+  "id": "thunderwave",
+  "name": "Thunderwave",
+  "level": 1,
+  "school": "evocation",
+  "classes": [
+   "bard",
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 15,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d8",
+      "damage_type": "thunder"
+     },
+     {
+      "type": "push",
+      "distance_ft": 10,
+      "direction": "away"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d8",
+      "damage_type": "thunder",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "desc": "Krychle 15 stop od tebe, záchrana Con, 2d8 hromem a odstrčení o 10 stop (úspěch polovina, bez odstrčení)."
+ },
+ {
+  "id": "unseen_servant",
+  "name": "Unseen Servant",
+  "level": 1,
+  "school": "conjuration",
+  "classes": [
+   "bard",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Neviditelný sluha na drobné práce."
+ },
+ {
+  "id": "aid",
+  "name": "Aid",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "target": {
+   "mode": "creature",
+   "count": 3,
+   "range_ft": 30,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "hp_max_bonus",
+    "value": 5
+   }
+  ],
+  "upcast": {
+   "value_per_level": 5
+  },
+  "desc": "Až 3 tvorové do 30 ft: maximum i aktuální HP +5 (8 hodin; v aplikaci do konce souboje). +5 za vyšší slot."
+ },
+ {
+  "id": "alter_self",
+  "name": "Alter Self",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Změna podoby: vodní, vzhled, nebo přirozené zbraně."
+ },
+ {
+  "id": "animal_messenger",
+  "name": "Animal Messenger",
+  "level": 2,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "24 hours",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zvířátko doručí vzkaz."
+ },
+ {
+  "id": "arcane_lock",
+  "name": "Arcane Lock",
+  "level": 2,
+  "school": "abjuration",
   "classes": [
    "wizard"
   ],
   "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "until dispelled",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Magicky zamkne dveře nebo truhlu."
+ },
+ {
+  "id": "arcanists_magic_aura",
+  "name": "Arcanist's Magic Aura",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "24 hours",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Falešná nebo skrytá magická aura."
+ },
+ {
+  "id": "augury",
+  "name": "Augury",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "cleric",
+   "druid",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Znamení, zda čin dopadne dobře, nebo špatně."
+ },
+ {
+  "id": "barkskin",
+  "name": "Barkskin",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "ac_min",
+    "ends": {
+     "type": "long"
+    },
+    "value": 17
+   }
+  ],
+  "desc": "Dotek, bonusová akce: AC cíle je aspoň 17."
+ },
+ {
+  "id": "blindness_deafness",
+  "name": "Blindness/Deafness",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "cleric",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 120,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "blinded",
+      "ends": {
+       "type": "long"
+      },
+      "repeat_save": {
+       "ability": "con"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana CON, jinak Blinded; na konci tahu záchrana znovu. (Deafened nastaví DM.)",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "blur",
+  "name": "Blur",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "attackers_dis",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Útoky proti tobě mají nevýhodu."
+ },
+ {
+  "id": "calm_emotions",
+  "name": "Calm Emotions",
+  "level": 2,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "cleric"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Utiší strach nebo nepřátelství v okruhu 20 stop."
+ },
+ {
+  "id": "continual_flame",
+  "name": "Continual Flame",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "cleric",
+   "druid",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "until dispelled",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Věčný plamen bez žáru."
+ },
+ {
+  "id": "darkness",
+  "name": "Darkness",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Magická tma v okruhu 15 stop."
+ },
+ {
+  "id": "darkvision",
+  "name": "Darkvision",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: vidění ve tmě 150 stop na 8 hodin."
+ },
+ {
+  "id": "detect_thoughts",
+  "name": "Detect Thoughts",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Čteš povrchové myšlenky do 30 stop."
+ },
+ {
+  "id": "dragons_breath",
+  "name": "Dragon's Breath",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cone",
+   "size_ft": 15,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "chosen"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "chosen",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Bonusová akce: hned vydechneš kužel 15 stop (3d6, záchrana DEX, úspěch polovina) a každé další kolo akcí znovu. Zjednodušeno: dýchá sesilatel.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  },
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "poison"
+  ],
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "enhance_ability",
+  "name": "Enhance Ability",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Výhoda na ověření zvolené vlastnosti."
+ },
+ {
+  "id": "enlarge_reduce",
+  "name": "Enlarge/Reduce",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zvětší nebo zmenší tvora či předmět."
+ },
+ {
+  "id": "enthrall",
+  "name": "Enthrall",
+  "level": 2,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "warlock"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Upoutá pozornost, cíle hůř vnímají ostatní."
+ },
+ {
+  "id": "find_steed",
+  "name": "Find Steed",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Přivolá věrného oře."
+ },
+ {
+  "id": "find_traps",
+  "name": "Find Traps",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "cleric",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zjistí, zda jsou na dohled pasti."
+ },
+ {
+  "id": "flame_blade",
+  "name": "Flame Blade",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "druid",
+   "sorcerer"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "melee_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "fire",
+      "add_mod": true
+     }
+    ]
+   }
+  ],
+  "desc": "Ohnivá čepel: útok 3d6 + modifikátor ohněm; každé další kolo akcí znovu.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  },
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "flaming_sphere",
+  "name": "Flaming Sphere",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 5,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d6",
+      "damage_type": "fire"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d6",
+      "damage_type": "fire",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Ohnivá koule: tvorové do 5 stop, záchrana DEX, 2d6 ohněm, úspěch polovina; pak bonusovou akcí jinam.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  },
+  "repeat": {
+   "cast": "bonus"
+  }
+ },
+ {
+  "id": "gentle_repose",
+  "name": "Gentle Repose",
+  "level": 2,
+  "school": "necromancy",
+  "classes": [
+   "cleric",
+   "paladin",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "10 days",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Tělo 10 dní nepodléhá rozkladu."
+ },
+ {
+  "id": "gust_of_wind",
+  "name": "Gust of Wind",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Pruh silného větru 60 stop odstrkuje."
+ },
+ {
+  "id": "heat_metal",
+  "name": "Heat Metal",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "damage",
+    "dice": "2d8",
+    "damage_type": "fire"
+   },
+   {
+    "type": "note",
+    "text": "drží-li rozžhavený kov, záchrana CON, jinak ho pustí"
+   }
+  ],
+  "desc": "Rozžhavený kov: 2d8 ohněm bez útoku; každé další kolo bonusovou akcí znovu.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "repeat": {
+   "cast": "bonus"
+  }
+ },
+ {
+  "id": "hold_person",
+  "name": "Hold Person",
+  "level": 2,
+  "school": "enchantment",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any",
+   "creature_type": "humanoid"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "paralyzed",
+      "ends": {
+       "type": "concentration"
+      },
+      "repeat_save": {
+       "ability": "wis"
+      }
+     }
+    ],
+    "on_success": []
+   }
+  ],
+  "upcast": {
+   "targets_per_level": 1
+  },
+  "desc": "Humanoid do 60 ft: záchrana Wis, jinak Paralyzed (koncentrace, 1 minuta). Na konci každého svého tahu hází znovu, úspěch ho osvobodí. +1 cíl za vyšší slot."
+ },
+ {
+  "id": "invisibility",
+  "name": "Invisibility",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "add_condition",
+    "condition": "invisible",
+    "ends": {
+     "type": "concentration"
+    },
+    "tag": "invisibility"
+   }
+  ],
+  "desc": "Dotek: Invisible, dokud cíl nezaútočí nebo nesešle kouzlo.",
+  "upcast": {
+   "targets_per_level": 1
+  }
+ },
+ {
+  "id": "knock",
+  "name": "Knock",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Otevře zámek (hlasitě)."
+ },
+ {
+  "id": "lesser_restoration",
+  "name": "Lesser Restoration",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
+  ],
+  "casting_time": "bonus",
   "range_ft": 5,
   "components": [
    "V",
@@ -663,77 +3880,529 @@
   },
   "effects": [
    {
-    "type": "attack",
-    "attack": "melee_spell",
-    "on_hit": [
+    "type": "remove_one_of",
+    "conditions": [
+     "paralyzed",
+     "poisoned",
+     "blinded",
+     "deafened"
+    ]
+   }
+  ],
+  "desc": "Bonusová akce, dotyk: ukončí jeden stav – Blinded, Deafened, Paralyzed nebo Poisoned."
+ },
+ {
+  "id": "levitate",
+  "name": "Levitate",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Zvedne tvora nebo předmět až o 20 stop."
+ },
+ {
+  "id": "locate_animals_or_plants",
+  "name": "Locate Animals or Plants",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Najde druh zvířete nebo rostliny do 5 mil."
+ },
+ {
+  "id": "locate_object",
+  "name": "Locate Object",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Ukáže směr k předmětu do 1000 stop."
+ },
+ {
+  "id": "magic_mouth",
+  "name": "Magic Mouth",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "until dispelled",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Předmět při splnění podmínky přednese vzkaz."
+ },
+ {
+  "id": "magic_weapon",
+  "name": "Magic Weapon",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "paladin",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "magic_weapon",
+    "ends": {
+     "type": "long"
+    },
+    "value": 1
+   }
+  ],
+  "desc": "Bonusová akce: zbraň cíle má +1 na zásah i zranění (+2 ze slotu 3. kruhu).",
+  "upcast": {
+   "value_at_level": {
+    "3": 2
+   }
+  }
+ },
+ {
+  "id": "mind_spike",
+  "name": "Mind Spike",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 120,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
      {
       "type": "damage",
-      "dice": "1d10",
-      "damage_type": "necrotic"
-     },
+      "dice": "3d8",
+      "damage_type": "psychic"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "3d8",
+      "damage_type": "psychic",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana WIS: 3d8 psychicky, úspěch polovina. Víš, kde cíl je.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  }
+ },
+ {
+  "id": "mirror_image",
+  "name": "Mirror Image",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "mirror_image",
+    "ends": {
+     "type": "long"
+    },
+    "value": 3
+   }
+  ],
+  "desc": "Tři obrazy: zásah může místo tebe strefit obraz (d6 za každý, 3+)."
+ },
+ {
+  "id": "misty_step",
+  "name": "Misty Step",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 30,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "point",
+   "range_ft": 30
+  },
+  "effects": [
+   {
+    "type": "teleport"
+   }
+  ],
+  "desc": "Bonusová akce: teleport až 30 ft na volné pole, které vidíš (bez příležitostných útoků)."
+ },
+ {
+  "id": "moonbeam",
+  "name": "Moonbeam",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 5,
+   "origin": "point",
+   "range_ft": 120
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "radiant"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d10",
+      "damage_type": "radiant",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Paprsek okruh 5 stop: záchrana CON, 2d10 zářivě, úspěch polovina; pak akcí přesunout.",
+  "upcast": {
+   "dice_per_level": "1d10"
+  },
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "pass_without_trace",
+  "name": "Pass without Trace",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Družina +10 ke Stealth, bez stop."
+ },
+ {
+  "id": "phantasmal_force",
+  "name": "Phantasmal Force",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "int",
+    "on_fail": [
+     {
+      "type": "note",
+      "text": "vidí přelud, který popíšeš (DM: může ho zraňovat 2d8 psychicky za tah)"
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana INT, jinak cíl věří přeludu (řeší DM)."
+ },
+ {
+  "id": "prayer_of_healing",
+  "name": "Prayer of Healing",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "paladin"
+  ],
+  "casting_time": "minute",
+  "range_ft": 30,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "10 minut: až 5 tvorů +2d8 HP a krátký odpočinek."
+ },
+ {
+  "id": "protection_from_poison",
+  "name": "Protection from Poison",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "remove_condition",
+    "condition": "poisoned"
+   },
+   {
+    "type": "modifier",
+    "stat": "resist",
+    "ends": {
+     "type": "long"
+    },
+    "fields": {
+     "types": [
+      "poison"
+     ]
+    }
+   }
+  ],
+  "desc": "Dotek: ukončí Poisoned, rezistence vůči jedu na hodinu."
+ },
+ {
+  "id": "ray_of_enfeeblement",
+  "name": "Ray of Enfeeblement",
+  "level": 2,
+  "school": "necromancy",
+  "classes": [
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
      {
       "type": "modifier",
-      "stat": "no_healing",
+      "stat": "str_dis",
       "ends": {
-       "type": "end_of_turn",
+       "type": "concentration"
+      },
+      "fields": {
+       "repeat_save": {
+        "ability": "con"
+       }
+      }
+     }
+    ],
+    "on_success": [
+     {
+      "type": "next_attack_disadvantage",
+      "ends": {
+       "type": "start_of_turn",
        "of": "caster"
       }
      }
     ]
    }
   ],
-  "desc": "Útok kouzlem na blízko, 1d10 nekrotickým; cíl nemůže léčit HP do konce tvého dalšího tahu."
+  "desc": "Záchrana CON, jinak nevýhoda na útoky Silou a −1d8 ke zranění; na konci tahu záchrana znovu."
  },
  {
-  "id": "poison_spray",
-  "name": "Poison Spray",
-  "level": 0,
-  "school": "necromancy",
+  "id": "rope_trick",
+  "name": "Rope Trick",
+  "level": 2,
+  "school": "transmutation",
   "classes": [
-   "wizard"
-  ],
-  "casting_time": "action",
-  "range_ft": 30,
-  "components": [
-   "V",
-   "S"
-  ],
-  "concentration": false,
-  "duration": "instant",
-  "target": {
-   "mode": "creature",
-   "count": 1,
-   "range_ft": 30,
-   "allow": "any"
-  },
-  "effects": [
-   {
-    "type": "attack",
-    "attack": "ranged_spell",
-    "on_hit": [
-     {
-      "type": "damage",
-      "dice": "1d12",
-      "damage_type": "poison"
-     }
-    ]
-   }
-  ],
-  "desc": "Útok kouzlem na dálku (30 stop), 1d12 jedem."
- },
- {
-  "id": "light",
-  "name": "Light",
-  "level": 0,
-  "school": "evocation",
-  "classes": [
-   "cleric",
    "wizard"
   ],
   "casting_time": "action",
   "range_ft": 5,
   "components": [
    "V",
+   "S",
    "M"
   ],
   "concentration": false,
@@ -743,146 +4412,7 @@
   },
   "effects": [],
   "utility": true,
-  "desc": "Předmět svítí (jasné světlo 20 stop, šero dalších 20)."
- },
- {
-  "id": "mending",
-  "name": "Mending",
-  "level": 0,
-  "school": "transmutation",
-  "classes": [
-   "cleric",
-   "wizard"
-  ],
-  "casting_time": "minute",
-  "range_ft": 5,
-  "components": [
-   "V",
-   "S",
-   "M"
-  ],
-  "concentration": false,
-  "duration": "instant",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Opraví drobné poškození předmětu (1 minuta)."
- },
- {
-  "id": "thaumaturgy",
-  "name": "Thaumaturgy",
-  "level": 0,
-  "school": "transmutation",
-  "classes": [
-   "cleric"
-  ],
-  "casting_time": "action",
-  "range_ft": 30,
-  "components": [
-   "V"
-  ],
-  "concentration": false,
-  "duration": "1 minute",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Drobný božský zázrak (hlas, plameny, otřesy…)."
- },
- {
-  "id": "resistance",
-  "name": "Resistance",
-  "level": 0,
-  "school": "abjuration",
-  "classes": [
-   "cleric"
-  ],
-  "casting_time": "action",
-  "range_ft": 5,
-  "components": [
-   "V",
-   "S"
-  ],
-  "concentration": true,
-  "duration": "1 minute",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Dotek: zvolený typ zranění sníží o 1d4 (1× za tah). Ve v1 vyhodnocuje DM."
- },
- {
-  "id": "mage_hand",
-  "name": "Mage Hand",
-  "level": 0,
-  "school": "conjuration",
-  "classes": [
-   "wizard"
-  ],
-  "casting_time": "action",
-  "range_ft": 30,
-  "components": [
-   "V",
-   "S"
-  ],
-  "concentration": false,
-  "duration": "1 minute",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Přízračná ruka do 30 stop manipuluje s předměty."
- },
- {
-  "id": "message",
-  "name": "Message",
-  "level": 0,
-  "school": "transmutation",
-  "classes": [
-   "wizard"
-  ],
-  "casting_time": "action",
-  "range_ft": 120,
-  "components": [
-   "S",
-   "M"
-  ],
-  "concentration": false,
-  "duration": "1 round",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Šeptaná zpráva tvorovi do 120 stop."
- },
- {
-  "id": "minor_illusion",
-  "name": "Minor Illusion",
-  "level": 0,
-  "school": "illusion",
-  "classes": [
-   "wizard"
-  ],
-  "casting_time": "action",
-  "range_ft": 30,
-  "components": [
-   "S",
-   "M"
-  ],
-  "concentration": false,
-  "duration": "1 minute",
-  "target": {
-   "mode": "self"
-  },
-  "effects": [],
-  "utility": true,
-  "desc": "Zvuk nebo obraz předmětu do 30 stop."
+  "desc": "Lano do skrytého prostoru pro 8 tvorů."
  },
  {
   "id": "scorching_ray",
@@ -890,6 +4420,7 @@
   "level": 2,
   "school": "evocation",
   "classes": [
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -926,11 +4457,39 @@
   "desc": "Tři ohnivé paprsky (na jeden cíl i na více): každý útok kouzlem na dálku, zásah 2d6 ohnivé. +1 paprsek za vyšší slot."
  },
  {
+  "id": "see_invisibility",
+  "name": "See Invisibility",
+  "level": 2,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Hodinu vidíš neviditelné."
+ },
+ {
   "id": "shatter",
   "name": "Shatter",
   "level": 2,
   "school": "evocation",
   "classes": [
+   "bard",
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -976,12 +4535,206 @@
   "desc": "Koule o poloměru 10 ft v dosahu 60 ft: záchrana Con, 3d8 hromové, při úspěchu polovina. +1d8 za vyšší slot."
  },
  {
-  "id": "hold_person",
-  "name": "Hold Person",
+  "id": "shining_smite",
+  "name": "Shining Smite",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "paladin"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [
+   "V"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Při zásahu na blízko +2d6 zářivého; útoky proti cíli mají výhodu. Zapni u útoku.",
+  "rider": true
+ },
+ {
+  "id": "silence",
+  "name": "Silence",
+  "level": 2,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "cleric",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Žádný zvuk v okruhu 20 stop."
+ },
+ {
+  "id": "spider_climb",
+  "name": "Spider Climb",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: chození po stěnách."
+ },
+ {
+  "id": "spike_growth",
+  "name": "Spike Growth",
+  "level": 2,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 150,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Trny v okruhu 20 stop: 2d4 bodně za každých 5 stop pohybu (řeší DM)."
+ },
+ {
+  "id": "spiritual_weapon",
+  "name": "Spiritual Weapon",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "melee_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "1d8",
+      "damage_type": "force",
+      "add_mod": true
+     }
+    ]
+   }
+  ],
+  "desc": "Bonusová akce: přízračná zbraň útočí 1d8 + modifikátor silově; každé další kolo bonusovou akcí znovu.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  },
+  "repeat": {
+   "cast": "bonus"
+  }
+ },
+ {
+  "id": "suggestion",
+  "name": "Suggestion",
   "level": 2,
   "school": "enchantment",
   "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 8 hours",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Záchrana WIS, jinak cíl splní rozumný návrh."
+ },
+ {
+  "id": "warding_bond",
+  "name": "Warding Bond",
+  "level": 2,
+  "school": "abjuration",
+  "classes": [
    "cleric",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Chráněnec +1 AC a záchrany, rezistence; zranění sdílíš (řeší DM)."
+ },
+ {
+  "id": "web",
+  "name": "Web",
+  "level": 2,
+  "school": "conjuration",
+  "classes": [
+   "sorcerer",
    "wizard"
   ],
   "casting_time": "action",
@@ -992,68 +4745,85 @@
    "M"
   ],
   "concentration": true,
-  "duration": "1 minute",
+  "duration": "concentration, up to 1 hour",
   "target": {
-   "mode": "creature",
-   "count": 1,
-   "range_ft": 60,
-   "allow": "any",
-   "creature_type": "humanoid"
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 60
   },
   "effects": [
    {
     "type": "save",
-    "ability": "wis",
+    "ability": "dex",
     "on_fail": [
      {
       "type": "add_condition",
-      "condition": "paralyzed",
+      "condition": "restrained",
       "ends": {
        "type": "concentration"
-      },
-      "repeat_save": {
-       "ability": "wis"
       }
      }
-    ],
-    "on_success": []
+    ]
    }
   ],
-  "upcast": {
-   "targets_per_level": 1
-  },
-  "desc": "Humanoid do 60 ft: záchrana Wis, jinak Paralyzed (koncentrace, 1 minuta). Na konci každého svého tahu hází znovu, úspěch ho osvobodí. +1 cíl za vyšší slot."
+  "desc": "Pavučina v krychli 20 stop: záchrana DEX, jinak Restrained; únik ověřením Athletics. Obtížný terén řeší DM."
  },
  {
-  "id": "misty_step",
-  "name": "Misty Step",
+  "id": "zone_of_truth",
+  "name": "Zone of Truth",
   "level": 2,
-  "school": "conjuration",
+  "school": "enchantment",
   "classes": [
+   "bard",
+   "cleric",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "V okruhu 15 stop nelze vědomě lhát (záchrana CHA)."
+ },
+ {
+  "id": "animate_dead",
+  "name": "Animate Dead",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+   "cleric",
    "wizard"
   ],
-  "casting_time": "bonus",
-  "range_ft": 30,
+  "casting_time": "minute",
+  "range_ft": 10,
   "components": [
-   "V"
+   "V",
+   "S",
+   "M"
   ],
   "concentration": false,
   "duration": "instant",
   "target": {
-   "mode": "point",
-   "range_ft": 30
+   "mode": "self"
   },
-  "effects": [
-   {
-    "type": "teleport"
-   }
-  ],
-  "desc": "Bonusová akce: teleport až 30 ft na volné pole, které vidíš (bez příležitostných útoků)."
+  "effects": [],
+  "utility": true,
+  "desc": "Oživí kostlivce nebo zombii pod tvým velením."
  },
  {
-  "id": "aid",
-  "name": "Aid",
-  "level": 2,
+  "id": "beacon_of_hope",
+  "name": "Beacon of Hope",
+  "level": 3,
   "school": "abjuration",
   "classes": [
    "cleric"
@@ -1062,38 +4832,321 @@
   "range_ft": 30,
   "components": [
    "V",
-   "S",
-   "M"
+   "S"
   ],
-  "concentration": false,
-  "duration": "8 hours",
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
   "target": {
    "mode": "creature",
-   "count": 3,
+   "count": 6,
    "range_ft": 30,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "save_adv",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "ability": "wis"
+    }
+   },
+   {
+    "type": "modifier",
+    "stat": "max_healing",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Spojenci do 30 stop: výhoda na záchrany WIS a léčení vždy na maximum."
+ },
+ {
+  "id": "bestow_curse",
+  "name": "Bestow Curse",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+   "bard",
+   "cleric",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
    "allow": "any"
   },
   "effects": [
    {
-    "type": "hp_max_bonus",
-    "value": 5
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "modifier",
+      "stat": "mark",
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "dice": "1d8",
+       "damage_type": "necrotic"
+      }
+     }
+    ]
    }
   ],
-  "upcast": {
-   "value_per_level": 5
-  },
-  "desc": "Až 3 tvorové do 30 ft: maximum i aktuální HP +5 (8 hodin; v aplikaci do konce souboje). +5 za vyšší slot."
+  "desc": "Dotek: záchrana WIS, jinak kletba – tvé zásahy +1d8 nekroticky. Jiné kletby řeší DM."
  },
  {
-  "id": "lesser_restoration",
-  "name": "Lesser Restoration",
-  "level": 2,
+  "id": "blink",
+  "name": "Blink",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Na konci tahu d6: 4–6 zmizíš do dalšího tahu (řeší DM)."
+ },
+ {
+  "id": "call_lightning",
+  "name": "Call Lightning",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "druid"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 5,
+   "origin": "point",
+   "range_ft": 120
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "3d10",
+      "damage_type": "lightning"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "3d10",
+      "damage_type": "lightning",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Blesk do okruhu 5 stop: záchrana DEX, 3d10, úspěch polovina; pak akcí znovu.",
+  "upcast": {
+   "dice_per_level": "1d10"
+  },
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "clairvoyance",
+  "name": "Clairvoyance",
+  "level": 3,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "cleric",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vidíš nebo slyšíš na známém místě."
+ },
+ {
+  "id": "conjure_animals",
+  "name": "Conjure Animals",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 10,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "3d10",
+      "damage_type": "slashing"
+     }
+    ]
+   }
+  ],
+  "desc": "Smečka duchů: tvorové do 10 stop, záchrana DEX, 3d10 sečně, úspěch bez zranění; pak akcí znovu (zjednodušeno).",
+  "upcast": {
+   "dice_per_level": "1d10"
+  },
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "counterspell",
+  "name": "Counterspell",
+  "level": 3,
   "school": "abjuration",
   "classes": [
-   "cleric"
+   "sorcerer",
+   "warlock",
+   "wizard"
   ],
-  "casting_time": "bonus",
-  "range_ft": 5,
+  "casting_time": "reaction",
+  "range_ft": 60,
+  "components": [
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "desc": "Reakce na kouzlo do 60 stop: sesilatel hází záchranu CON, jinak kouzlo selže (řeší DM)."
+ },
+ {
+  "id": "create_food_and_water",
+  "name": "Create Food and Water",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "cleric",
+   "paladin"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Jídlo a voda pro 15 lidí."
+ },
+ {
+  "id": "daylight",
+  "name": "Daylight",
+  "level": 3,
+  "school": "evocation",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger",
+   "sorcerer"
+  ],
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Jasné světlo v okruhu 60 stop."
+ },
+ {
+  "id": "dispel_magic",
+  "name": "Dispel Magic",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
   "components": [
    "V",
    "S"
@@ -1103,21 +5156,1086 @@
   "target": {
    "mode": "creature",
    "count": 1,
+   "range_ft": 120,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "dispel"
+   }
+  ],
+  "desc": "Ukončí probíhající kouzla na cíli (do 3. kruhu)."
+ },
+ {
+  "id": "fear",
+  "name": "Fear",
+  "level": 3,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cone",
+   "size_ft": 30,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "frightened",
+      "ends": {
+       "type": "concentration"
+      },
+      "repeat_save": {
+       "ability": "wis",
+       "no_los": true
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Kužel 30 stop: záchrana WIS, jinak Frightened a utíká; bez výhledu na tebe záchrana znovu."
+ },
+ {
+  "id": "fireball",
+  "name": "Fireball",
+  "level": 3,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 150,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 150
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "8d6",
+      "damage_type": "fire"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "8d6",
+      "damage_type": "fire",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Okruh 20 stop, dosah 150: záchrana DEX, 8d6 ohněm, úspěch polovina.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  }
+ },
+ {
+  "id": "fly",
+  "name": "Fly",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: rychlost letu 60 stop."
+ },
+ {
+  "id": "gaseous_form",
+  "name": "Gaseous Form",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Tvor se změní v oblak páry."
+ },
+ {
+  "id": "glyph_of_warding",
+  "name": "Glyph of Warding",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric",
+   "wizard"
+  ],
+  "casting_time": "hour",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "until dispelled or triggered",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Runa, která při spuštění vybuchne nebo sešle kouzlo."
+ },
+ {
+  "id": "haste",
+  "name": "Haste",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "haste",
+    "ends": {
+     "type": "concentration"
+    }
+   },
+   {
+    "type": "modifier",
+    "stat": "ac",
+    "ends": {
+     "type": "concentration"
+    },
+    "value": 2
+   },
+   {
+    "type": "modifier",
+    "stat": "save_adv",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "ability": "dex"
+    }
+   }
+  ],
+  "desc": "Dvojnásobná rychlost, +2 AC, výhoda na záchrany DEX a akce navíc (jeden útok, Dash, Disengage, Hide). Po skončení tah vynechá (řeší DM)."
+ },
+ {
+  "id": "hypnotic_pattern",
+  "name": "Hypnotic Pattern",
+  "level": 3,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 30,
+   "origin": "point",
+   "range_ft": 120
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "charmed",
+      "ends": {
+       "type": "concentration"
+      },
+      "ends_on_damage": true
+     },
+     {
+      "type": "add_condition",
+      "condition": "incapacitated",
+      "ends": {
+       "type": "concentration"
+      },
+      "ends_on_damage": true
+     }
+    ]
+   }
+  ],
+  "desc": "Krychle 30 stop: záchrana WIS, jinak Charmed a Incapacitated do zranění."
+ },
+ {
+  "id": "lightning_bolt",
+  "name": "Lightning Bolt",
+  "level": 3,
+  "school": "evocation",
+  "classes": [
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "line",
+   "size_ft": 100,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "8d6",
+      "damage_type": "lightning"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "8d6",
+      "damage_type": "lightning",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Přímka 100 stop: záchrana DEX, 8d6 bleskem, úspěch polovina.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  }
+ },
+ {
+  "id": "magic_circle",
+  "name": "Magic Circle",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "paladin",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 10,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Kruh chrání před zvoleným druhem bytostí."
+ },
+ {
+  "id": "major_image",
+  "name": "Major Image",
+  "level": 3,
+  "school": "illusion",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Iluze s pohybem, zvukem i pachem."
+ },
+ {
+  "id": "mass_healing_word",
+  "name": "Mass Healing Word",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "cleric"
+  ],
+  "casting_time": "bonus",
+  "range_ft": 60,
+  "components": [
+   "V"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 6,
+   "range_ft": 60,
+   "allow": "any"
+  },
+  "effects": [
+   {
+    "type": "heal",
+    "dice": "2d4",
+    "add_mod": true
+   }
+  ],
+  "desc": "Bonusová akce: až 6 tvorů do 60 stop si vyléčí 2d4 + modifikátor.",
+  "upcast": {
+   "dice_per_level": "1d4"
+  }
+ },
+ {
+  "id": "meld_into_stone",
+  "name": "Meld into Stone",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "cleric",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vstoupíš do kamene."
+ },
+ {
+  "id": "nondetection",
+  "name": "Nondetection",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "bard",
+   "ranger",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Skryje cíl před věštěním."
+ },
+ {
+  "id": "phantom_steed",
+  "name": "Phantom Steed",
+  "level": 3,
+  "school": "illusion",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Přízračný kůň s rychlostí 100 stop."
+ },
+ {
+  "id": "plant_growth",
+  "name": "Plant Growth",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 150,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Bujný porost, nebo úrodný rok."
+ },
+ {
+  "id": "protection_from_energy",
+  "name": "Protection from Energy",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 hour",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "resist",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "types": [
+      "chosen"
+     ]
+    }
+   }
+  ],
+  "desc": "Dotek: rezistence vůči zvolenému živlu.",
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "thunder"
+  ]
+ },
+ {
+  "id": "remove_curse",
+  "name": "Remove Curse",
+  "level": 3,
+  "school": "abjuration",
+  "classes": [
+   "cleric",
+   "paladin",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Dotek: ukončí kletby na cíli."
+ },
+ {
+  "id": "revivify",
+  "name": "Revivify",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+   "cleric",
+   "druid",
+   "paladin",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "dead"
+  },
+  "effects": [
+   {
+    "type": "revive"
+   }
+  ],
+  "desc": "Dotek: tvor mrtvý nejvýš minutu ožije s 1 HP."
+ },
+ {
+  "id": "sending",
+  "name": "Sending",
+  "level": 3,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "cleric",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Vzkaz o 25 slovech komukoli."
+ },
+ {
+  "id": "sleet_storm",
+  "name": "Sleet Storm",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "druid",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 150,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 150
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "prone"
+     },
+     {
+      "type": "end_concentration"
+     }
+    ]
+   }
+  ],
+  "desc": "Okruh 20 stop: záchrana DEX, jinak Prone a konec koncentrace. Ledový terén řeší DM."
+ },
+ {
+  "id": "slow",
+  "name": "Slow",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "cube",
+   "size_ft": 40,
+   "origin": "point",
+   "range_ft": 120
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "modifier",
+      "stat": "slow",
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "repeat_save": {
+        "ability": "wis"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Krychle 40 stop: záchrana WIS, jinak poloviční rychlost, −2 AC a záchrany DEX, žádné reakce, jeden útok; na konci tahu záchrana znovu.",
+  "enemies_only": true
+ },
+ {
+  "id": "speak_with_dead",
+  "name": "Speak with Dead",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+   "bard",
+   "cleric",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 10,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Mrtvý zodpoví 5 otázek."
+ },
+ {
+  "id": "speak_with_plants",
+  "name": "Speak with Plants",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "bard",
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": false,
+  "duration": "10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Mluvíš s rostlinami, ovlivníš terén."
+ },
+ {
+  "id": "spirit_guardians",
+  "name": "Spirit Guardians",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "cleric"
+  ],
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 10 minutes",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "aura_damage",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "radius_ft": 15,
+     "dice": "3d8",
+     "damage_type": "radiant",
+     "ability": "wis"
+    }
+   }
+  ],
+  "desc": "Duchové 15 stop kolem tebe: nepřítel, který tam skončí tah, hází záchranu WIS, 3d8 zářivě, úspěch polovina.",
+  "upcast": {
+   "dice_per_level": "1d8"
+  }
+ },
+ {
+  "id": "stinking_cloud",
+  "name": "Stinking Cloud",
+  "level": 3,
+  "school": "conjuration",
+  "classes": [
+   "bard",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 90,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 90
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "poisoned",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      }
+     },
+     {
+      "type": "add_condition",
+      "condition": "incapacitated",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Oblak 20 stop: záchrana CON, jinak Poisoned a bez akcí do konce svého tahu. Další kola řeší DM."
+ },
+ {
+  "id": "tiny_hut",
+  "name": "Tiny Hut",
+  "level": 3,
+  "school": "evocation",
+  "classes": [
+   "bard",
+   "wizard"
+  ],
+  "casting_time": "minute",
+  "range_ft": 0,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "8 hours",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Bezpečná kupole pro 9 tvorů na 8 hodin."
+ },
+ {
+  "id": "tongues",
+  "name": "Tongues",
+  "level": 3,
+  "school": "divination",
+  "classes": [
+   "bard",
+   "cleric",
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Rozumíš a mluvíš všemi jazyky."
+ },
+ {
+  "id": "vampiric_touch",
+  "name": "Vampiric Touch",
+  "level": 3,
+  "school": "necromancy",
+  "classes": [
+   "sorcerer",
+   "warlock",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 5,
+  "components": [
+   "V",
+   "S"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "creature",
+   "count": 1,
    "range_ft": 5,
    "allow": "any"
   },
   "effects": [
    {
-    "type": "remove_one_of",
-    "conditions": [
-     "paralyzed",
-     "poisoned",
-     "blinded",
-     "deafened"
+    "type": "attack",
+    "attack": "melee_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "3d6",
+      "damage_type": "necrotic"
+     },
+     {
+      "type": "heal_half"
+     }
     ]
    }
   ],
-  "desc": "Bonusová akce, dotyk: ukončí jeden stav – Blinded, Deafened, Paralyzed nebo Poisoned."
+  "desc": "Dotek: útok 3d6 nekroticky, vyléčíš si polovinu; každé další kolo akcí znovu.",
+  "upcast": {
+   "dice_per_level": "1d6"
+  },
+  "repeat": {
+   "cast": "action"
+  }
+ },
+ {
+  "id": "water_breathing",
+  "name": "Water Breathing",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "druid",
+   "ranger",
+   "sorcerer",
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "24 hours",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Až 10 tvorů dýchá pod vodou."
+ },
+ {
+  "id": "water_walk",
+  "name": "Water Walk",
+  "level": 3,
+  "school": "transmutation",
+  "classes": [
+   "cleric",
+   "druid",
+   "ranger",
+   "sorcerer"
+  ],
+  "casting_time": "action",
+  "range_ft": 30,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "1 hour",
+  "ritual": true,
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Až 10 tvorů chodí po hladině."
+ },
+ {
+  "id": "wind_wall",
+  "name": "Wind Wall",
+  "level": 3,
+  "school": "evocation",
+  "classes": [
+   "druid",
+   "ranger"
+  ],
+  "casting_time": "action",
+  "range_ft": 120,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": true,
+  "duration": "concentration, up to 1 minute",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [],
+  "utility": true,
+  "desc": "Stěna větru: odchýlí šípy, 4d8 drtivě při vzniku (řeší DM)."
  },
  {
   "id": "divine_spark_heal",
@@ -1260,5 +6378,212 @@
    }
   ],
   "desc": "Channel Divinity (Life Domain): rozdělí 5× úroveň HP mezi zkrvavené spojence do 30 ft (každý nejvýš do poloviny maxima)."
+ },
+ {
+  "id": "breath_cone",
+  "name": "Breath Weapon (kužel)",
+  "level": 0,
+  "school": "",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "breath_weapon",
+  "resource_name": "Breath Weapon",
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "cone",
+   "size_ft": 15,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "chosen"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "chosen",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Místo jednoho útoku: kužel 15 stop, 1d10 zranění podle dračího předka (od 5. úrovně 2d10), záchrana DEX na polovinu.",
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "poison"
+  ],
+  "dtype_from": "breath_type",
+  "save_dc_ability": "con",
+  "replaces_attack": true
+ },
+ {
+  "id": "breath_line",
+  "name": "Breath Weapon (čára)",
+  "level": 0,
+  "school": "",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "breath_weapon",
+  "resource_name": "Breath Weapon",
+  "casting_time": "action",
+  "range_ft": 0,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "line",
+   "size_ft": 30,
+   "origin": "self"
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "dex",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "chosen"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "1d10",
+      "damage_type": "chosen",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Místo jednoho útoku: čára 30 stop, 1d10 zranění podle dračího předka (od 5. úrovně 2d10), záchrana DEX na polovinu.",
+  "choose_type": [
+   "fire",
+   "acid",
+   "cold",
+   "lightning",
+   "poison"
+  ],
+  "dtype_from": "breath_type",
+  "save_dc_ability": "con",
+  "replaces_attack": true
+ },
+ {
+  "id": "draconic_flight",
+  "name": "Draconic Flight",
+  "level": 0,
+  "school": "",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "draconic_flight",
+  "resource_name": "Draconic Flight",
+  "casting_time": "bonus",
+  "range_ft": 0,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "self"
+  },
+  "effects": [
+   {
+    "type": "modifier",
+    "target": "self",
+    "stat": "flying",
+    "value": 1,
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Křídla na 10 minut: létáš svou rychlostí (terén a výšku řeší DM)."
+ },
+ {
+  "id": "clouds_jaunt",
+  "name": "Cloud's Jaunt",
+  "level": 0,
+  "school": "",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "giant_ancestry",
+  "resource_name": "Giant Ancestry",
+  "casting_time": "bonus",
+  "range_ft": 30,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "point",
+   "range_ft": 30
+  },
+  "effects": [
+   {
+    "type": "teleport"
+   }
+  ],
+  "desc": "Bonusová akce: teleport až 30 stop na volné pole, které vidíš."
+ },
+ {
+  "id": "lands_aid",
+  "name": "Land's Aid",
+  "level": 0,
+  "school": "",
+  "classes": [],
+  "feature": true,
+  "resource_cost": "wild_shape",
+  "resource_name": "Wild Shape",
+  "casting_time": "action",
+  "range_ft": 60,
+  "components": [],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 10,
+   "origin": "point",
+   "range_ft": 60
+  },
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "on_fail": [
+     {
+      "type": "damage",
+      "dice": "2d6",
+      "damage_type": "necrotic"
+     }
+    ],
+    "on_success": [
+     {
+      "type": "damage",
+      "dice": "2d6",
+      "damage_type": "necrotic",
+      "multiplier": 0.5
+     }
+    ]
+   }
+  ],
+  "desc": "Koule 10 stop: nepřátelé záchrana CON, 2d6 nekrotického zranění (půlka při úspěchu); nejvíc zraněný spojenec v oblasti si vyléčí 2d6.",
+  "enemies_only": true,
+  "area_heal": "2d6"
  }
 ]

@@ -37,7 +37,7 @@
    "background_bonus": {"int": 2, "con": 1},
    "skills": ["investigation", "insight"],
    "cantrips": ["fire_bolt", "ray_of_frost", "shocking_grasp"],
-   "spellbook": ["magic_missile", "shield", "burning_hands", "thunderwave", "mage_armor"],
+   "spellbook": ["magic_missile", "shield", "burning_hands", "thunderwave", "mage_armor", "sleep"],
    "prepared": ["magic_missile", "shield", "burning_hands", "mage_armor"],
    "mi_cantrips": ["mage_hand", "minor_illusion"], "mi_spell": "thunderwave",
    "description": "Elfí učenec, který čte rychleji, než ostatní mluví.",

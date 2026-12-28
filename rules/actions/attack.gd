@@ -37,9 +37,40 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Okouzlený tvor nemůže útočit na toho, kdo ho okouzlil."
 	var turn: Dictionary = actor.get("turn", {})
 	var on_turn: bool = state.current_id() == actor["id"]
+	if atk.has("requires_effect") and not Creature.has_effect(actor, str(atk["requires_effect"])):
+		return "Nejdřív sešli %s." % str(atk.get("requires_name", "kouzlo"))
+	if bool(atk.get("cast_action", false)) and Creature.has_effect(actor, "rage"):
+		return "V Rage nelze sesílat."
 	match mode:
+		"haste":
+			if int(turn.get("haste", 0)) <= 0:
+				return "Akce z Haste už je pryč."
+		"martial":
+			if not bool(actor.get("martial", false)) or str(atk.get("id", "")) != "unarmed":
+				return "Bonusový úder má jen Monk bez zbroje a štítu."
+			if int(turn.get("bonus", 0)) <= 0:
+				return "Nemáš bonusovou akci."
+		"flurry":
+			if not bool(actor.get("martial", false)) or not Creature.has_feature(actor, "monks_focus") or str(atk.get("id", "")) != "unarmed":
+				return "Flurry of Blows má jen Monk bez zbroje a štítu."
+			if int(eng.flag_value(state, actor["id"], "flurry_left", 0)) <= 0:
+				if int(turn.get("bonus", 0)) <= 0:
+					return "Nemáš bonusovou akci."
+				if int(actor.get("resources", {}).get("focus", {}).get("current", 0)) <= 0:
+					return "Nemáš Focus Point."
+		"horde":
+			var hb = eng.flag_value(state, actor["id"], "horde_ready", {})
+			if typeof(hb) != TYPE_DICTIONARY or hb.is_empty() or eng.flag(state, actor["id"], "horde_used"):
+				return "Horde Breaker teď není k dispozici."
+			var hf := state.creature(str(hb.get("target", "")))
+			if target["id"] == str(hb.get("target", "")) or (not hf.is_empty() and state.gap_ft(hf, target) > 5):
+				return "Horde Breaker: jiný tvor do 5 stop od prvního cíle."
+			atk = get_attack(actor, str(hb.get("attack_id", "")))
 		"main":
-			if on_turn:
+			if on_turn and bool(atk.get("cast_action", false)):
+				if int(turn.get("action", 0)) <= 0:
+					return "Nemáš akci."
+			elif on_turn:
 				var why := main_attack_block(eng, state, actor, str(atk.get("id", "")))
 				if why != "":
 					return why
@@ -143,9 +174,10 @@ static func nick_available(eng, state: CombatState, actor: Dictionary, atk: Dict
 
 static func begin(eng, state: CombatState, ctx: ResolutionContext) -> void:
 	var a: Dictionary = ctx.action
+	var riders: Array = (a.get("riders", []) as Array).map(func(x): return str(x))
 	ctx.push_back([{"op": "attack.declare", "attacker": ctx.actor_id, "target": str(a.get("target_id", "")),
 		"attack_id": str(a.get("attack_id", "")), "mode": str(a.get("mode", "main")),
-		"variant": str(a.get("variant", "damage")), "shove": str(a.get("shove", "prone"))}])
+		"variant": str(a.get("variant", "damage")), "shove": str(a.get("shove", "prone")), "riders": riders}])
 
 
 static func opportunity_steps(reactor_id: String, mover_id: String, attack_id: String) -> Array:
@@ -163,6 +195,14 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			return _shield(eng, state, ctx, step)
 		"attack.parry":
 			return _parry(eng, state, ctx, step)
+		"attack.bardic":
+			return _bardic(eng, state, ctx, step)
+		"attack.cutting":
+			return _cutting(eng, state, ctx, step)
+		"attack.dmg_react":
+			return _dmg_react(eng, state, ctx, step)
+		"attack.retaliate":
+			return _retaliate(eng, state, ctx, step)
 		"attack.hp_max_drain":
 			return _hp_max_drain(eng, state, ctx, step)
 		"attack.resolve":
@@ -187,6 +227,8 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	if mode == "cleave":
 		var cl = eng.flag_value(state, a["id"], "cleave_ready", {})
 		atk = get_attack(a, str(cl.get("attack_id", ""))) if typeof(cl) == TYPE_DICTIONARY else {}
+	elif mode == "horde":
+		atk = get_attack(a, str(eng.flag_value(state, a["id"], "horde_ready", {}).get("attack_id", "")))
 	else:
 		atk = get_attack(a, str(step.get("attack_id", "")))
 	if variant != "damage":
@@ -199,7 +241,10 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	match mode:
 		"main":
 			if on_turn:
-				spend_main_attack(eng, state, ctx, a, str(atk.get("id", "")))
+				if bool(atk.get("cast_action", false)):
+					eng.spend(state, ctx, a["id"], "action")
+				else:
+					spend_main_attack(eng, state, ctx, a, str(atk.get("id", "")))
 			else:
 				eng.spend(state, ctx, a["id"], "reaction")
 				eng.restore(state, ctx, a["id"], "ready_window", 0)
@@ -213,14 +258,34 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 		"cleave":
 			eng.set_flag(state, ctx, a["id"], "cleave_used")
 			eng.set_flag(state, ctx, a["id"], "cleave_ready", {})
+		"haste":
+			eng.spend(state, ctx, a["id"], "haste")
+		"martial":
+			eng.spend(state, ctx, a["id"], "bonus")
+		"flurry":
+			var left := int(eng.flag_value(state, a["id"], "flurry_left", 0))
+			if left <= 0:
+				eng.spend(state, ctx, a["id"], "bonus")
+				eng.spend(state, ctx, a["id"], "res:focus")
+				left = 2
+			eng.set_flag(state, ctx, a["id"], "flurry_left", left - 1)
+		"horde":
+			eng.set_flag(state, ctx, a["id"], "horde_used")
 		"opportunity":
 			eng.spend(state, ctx, a["id"], "reaction")
+	eng.set_flag(state, ctx, a["id"], "attacked")
+	if Creature.is_hostile(a, t):
+		eng.set_flag(state, ctx, a["id"], "rage_keep")
 	eng.emit(state, ctx, EventTypes.ATTACK_DECLARED, {"attacker_id": a["id"], "target_id": t["id"],
 		"attack_id": atk.get("id", ""), "name": atk.get("name", ""), "mode": mode, "variant": variant,
 		"kind": atk.get("kind", "melee")})
-	var common := {"attacker": a["id"], "target": t["id"], "atk": atk, "mode": mode, "variant": variant, "aid": aid}
+	var common := {"attacker": a["id"], "target": t["id"], "atk": atk, "mode": mode, "variant": variant, "aid": aid,
+		"riders": step.get("riders", [])}
 	if variant == "grapple" or variant == "shove":
-		var dc := 8 + Creature.amod(a, "str") + int(a.get("pb", 2))
+		var gmod := Creature.amod(a, "str")
+		if bool(a.get("martial", false)):
+			gmod = maxi(gmod, Creature.amod(a, "dex"))
+		var dc := 8 + gmod + int(a.get("pb", 2))
 		var use_ab := "str" if Creature.save_bonus(t, "str") >= Creature.save_bonus(t, "dex") else "dex"
 		var on_fail: Array = []
 		if variant == "grapple":
@@ -245,6 +310,28 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	var consume: Array = []  # [[creature_id, eid], ...]
 	var ranged: bool = atk.get("kind", "melee") != "melee"
 	var dist := state.gap_ft(a, t)
+	var by_str: bool = str(atk.get("ability", "")) == "str"
+	if by_str and Creature.has_effect(a, "reckless"):
+		adv = true
+		reasons.append("+Reckless Attack")
+	if Creature.has_effect(t, "reckless"):
+		adv = true
+		reasons.append("+cíl útočí bezhlavě")
+	if str(atk.get("source", "")) == "spell" and Creature.has_effect(a, "innate_sorcery"):
+		adv = true
+		reasons.append("+Innate Sorcery")
+	if by_str and Creature.has_effect(a, "str_dis"):
+		dis = true
+		reasons.append("-Ray of Enfeeblement")
+	if Creature.has_effect(t, "attackers_adv"):
+		adv = true
+		reasons.append("+" + str(Creature.effects_of(t, "attackers_adv")[0].get("name", "výhoda")))
+	if Creature.has_effect(t, "attackers_dis"):
+		dis = true
+		reasons.append("-" + str(Creature.effects_of(t, "attackers_dis")[0].get("name", "nevýhoda")))
+	if Creature.has_effect(t, "protection_evil_good") and ["aberration", "celestial", "elemental", "fey", "fiend", "undead"].has(str(a.get("creature_type", ""))):
+		dis = true
+		reasons.append("-Protection from Evil and Good")
 	# Útočník
 	if Conditions.has(a, "invisible") and not state.can_see(t, a):
 		adv = true
@@ -354,10 +441,7 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var advd: Dictionary = step["_adv"]
 	var mode: String = advd["mode"]
 	var sides: Array = [20] if Dice.d20_count(mode) == 1 else [20, 20]
-	var bless_n := 0
-	if Creature.has_effect(a, "bless"):
-		sides.append(4)
-		bless_n = 1
+	sides.append_array(eng._bless_sides(a))
 	var res = eng.roll_cached(state, ctx, step, "r", a["id"], sides, "Útok: %s" % atk.get("name", ""))
 	if res == null:
 		return PAUSE
@@ -366,10 +450,14 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	if kept == 1 and Creature.has_feature(a, "luck"):
 		kept = eng.dice.roll_die(20)
 		advd["reasons"].append("Luck přehoz")
-	var bless := 0
-	if bless_n > 0:
-		bless = int(res[res.size() - 1])
+	var bless: int = eng.bless_total(a, res, d20s.size())
 	var to_hit := int(atk.get("to_hit", 0)) + Conditions.d20_penalty(a)
+	if ["weapon", "natural"].has(str(atk.get("source", "weapon"))):
+		for e in Creature.effects_of(a, "magic_weapon").slice(0, 1):
+			to_hit += int(e.get("value", 1))
+		if str(atk.get("kind", "melee")) == "melee":
+			for e in Creature.effects_of(a, "sacred_weapon").slice(0, 1):
+				to_hit += int(e.get("value", 1))
 	for e in Creature.effects_of(a, "attack_bonus"):
 		to_hit += int(e.get("value", 0))
 	var total := kept + to_hit + bless
@@ -389,10 +477,13 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		"label": atk.get("name", "")})
 	ctx.vars["atk_%d" % int(step["aid"])] = {"nat": nat, "total": total, "hit": hit, "crit": crit, "ac": ac,
 		"cover": cover, "mode": mode}
+	_mirror_image(eng, state, ctx, t, ctx.vars["atk_%d" % int(step["aid"])])
+	hit = bool(ctx.vars["atk_%d" % int(step["aid"])]["hit"])
 	# Útok ruší skrytí (Hide).
 	var inv := Conditions.get_entry(a, "invisible")
 	if not inv.is_empty() and str(inv.get("tag", "")) == "hide":
 		eng.remove_condition(state, ctx, a["id"], "invisible", "attack")
+	MagicAction.break_invisibility(eng, state, ctx, a["id"])
 	for pair in advd["consume"]:
 		eng.remove_effect(state, ctx, str(pair[0]), int(pair[1]), "used")
 	var next: Array = []
@@ -400,6 +491,16 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	base.erase("r")
 	base.erase("_adv")
 	base.erase("_waiting")
+	if not hit and nat != 1 and total < ac:
+		for e in Creature.effects_of(a, "bardic_inspiration").slice(0, 1):
+			if ac - total <= int(e.get("value", 6)):
+				var bi := base.duplicate(true)
+				bi["op"] = "attack.bardic"
+				next.append(bi)
+	if hit and nat < crit_on and not crit and not cutting_bard(state, a, total, ac).is_empty():
+		var cw := base.duplicate(true)
+		cw["op"] = "attack.cutting"
+		next.append(cw)
 	if hit and nat < crit_on and can_cast_shield(state, t) and total < ac + 5:
 		var s := base.duplicate(true)
 		s["op"] = "attack.shield"
@@ -412,6 +513,183 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	r2["op"] = "attack.resolve"
 	next.append(r2)
 	ctx.push_front(next)
+	return CONT
+
+
+static func _mirror_image(eng, state: CombatState, ctx: ResolutionContext, t: Dictionary, r: Dictionary) -> void:
+	# Mirror Image: při zásahu d6 za každý obraz; 3+ strefí obraz místo cíle.
+	var effs := Creature.effects_of(t, "mirror_image")
+	if effs.is_empty() or not bool(r["hit"]):
+		return
+	var n := int(effs[0].get("value", 0))
+	var rolls: Array = []
+	for i in n:
+		rolls.append(eng.dice.roll_die(6))
+	if not rolls.any(func(x): return int(x) >= 3):
+		return
+	r["hit"] = false
+	r["crit"] = false
+	eng.remove_effect(state, ctx, t["id"], int(effs[0]["eid"]), "hit")
+	if n > 1:
+		eng.add_effect(state, ctx, t["id"], "mirror_image", {"name": effs[0].get("name", "Mirror Image"), "value": n - 1, "spell_id": "mirror_image",
+			"source_id": t["id"], "ends": effs[0].get("ends", {})})
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "Mirror Image: útok strefil obraz, zbývá %d." % (n - 1)})
+
+
+static func _bardic(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Bardic Inspiration: těsné minutí může zachránit kostka od barda.
+	var key := "atk_%d" % int(step["aid"])
+	var r: Dictionary = ctx.vars.get(key, {})
+	var v: int = eng.inspiration_bonus(state, ctx, step, str(step["attacker"]), int(r.get("ac", 0)) - int(r.get("total", 0)), "zásah")
+	if v == eng.PAUSED_BONUS:
+		return PAUSE
+	r["total"] = int(r.get("total", 0)) + v
+	if v > 0 and int(r["total"]) >= int(r.get("ac", 0)):
+		r["hit"] = true
+	ctx.vars[key] = r
+	return CONT
+
+
+static func cutting_bard(state: CombatState, attacker: Dictionary, total: int, ac: int) -> Dictionary:
+	# Bard (College of Lore), který může reakcí srazit zásah nepřítele do 60 stop.
+	for b in state.enemies_of(attacker):
+		if Creature.has_feature(b, "cutting_words") and Creature.has_reaction(b) and state.can_see(b, attacker) \
+				and int(b.get("resources", {}).get("bardic_inspiration", {}).get("current", 0)) > 0 and state.gap_ft(b, attacker) <= 60 \
+				and total - int(b.get("bardic_die", 6)) < ac:
+			return b
+	return {}
+
+
+static func _cutting(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	var key := "atk_%d" % int(step["aid"])
+	var r: Dictionary = ctx.vars.get(key, {})
+	var a := state.creature(step["attacker"])
+	if not bool(r.get("hit", false)):
+		return CONT
+	if step.get("_asked", false):
+		var ans: Dictionary = eng.take_answer(ctx)
+		var bard := state.creature(str(step.get("bard", "")))
+		if str(ans.get("choice", "no")) == "yes" and Creature.has_reaction(bard):
+			eng.spend(state, ctx, bard["id"], "reaction")
+			eng.spend(state, ctx, bard["id"], "res:bardic_inspiration")
+			var v: int = eng.dice.roll_die(int(bard.get("bardic_die", 6)))
+			r["total"] = int(r["total"]) - v
+			if int(r["total"]) < int(r["ac"]):
+				r["hit"] = false
+			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: Cutting Words −%d%s" % [bard.get("name", ""), v, " – útok mine!" if not bool(r["hit"]) else "."]})
+			ctx.vars[key] = r
+		return CONT
+	var b := cutting_bard(state, a, int(r.get("total", 0)), int(r.get("ac", 0)))
+	if b.is_empty():
+		return CONT
+	step["_asked"] = true
+	step["bard"] = b["id"]
+	return eng.ask(state, ctx, "cutting_words", b["id"], {"title": "Cutting Words?", "text": "%s zasahuje %s (%d proti AC %d). Odečíst reakcí d%d?" % [
+		a.get("name", ""), state.creature(step["target"]).get("name", ""), int(r.get("total", 0)), int(r.get("ac", 0)), int(b.get("bardic_die", 6))]})
+
+
+static func _dmg_react(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Reakce snižující zranění ze zásahu: Uncanny Dodge (polovina), Deflect Attacks (1d10 + Dex + úroveň), Stone's Endurance (1d12 + Con).
+	var t := state.creature(step["target"])
+	var a := state.creature(step["source"])
+	var parts: Array = step["parts"]
+	var go := {"op": "dmg.apply", "target": step["target"], "source": step["source"], "parts": parts, "crit": bool(step.get("crit", false))}
+	var opts := damage_reactions(state, a, t, parts)
+	if step.get("_asked", false):
+		var ch := str(eng.take_answer(ctx).get("choice", "no"))
+		if opts.any(func(o): return str(o["id"]) == ch):
+			eng.spend(state, ctx, t["id"], "reaction")
+			var cut := 0
+			var total := 0
+			for p in parts:
+				total += int(p["amount"])
+			match ch:
+				"uncanny_dodge":
+					cut = total - int(total / 2)
+				"deflect_attacks":
+					cut = eng.dice.roll_die(10) + Creature.amod(t, "dex") + int(t.get("level", 1))
+				"stones_endurance":
+					eng.spend(state, ctx, t["id"], "res:giant_ancestry")
+					cut = eng.dice.roll_die(12) + Creature.amod(t, "con")
+			cut = clampi(cut, 0, total)
+			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s sníží zranění o %d." % [t.get("name", ""), StandardActions.reaction_name(ch), cut]})
+			for p in parts:
+				var d := mini(cut, int(p["amount"]))
+				p["amount"] = int(p["amount"]) - d
+				cut -= d
+		ctx.push_front([go])
+		return CONT
+	if opts.is_empty():
+		ctx.push_front([go])
+		return CONT
+	step["_asked"] = true
+	var sum := 0
+	for p in parts:
+		sum += int(p["amount"])
+	return eng.ask(state, ctx, "reduce_damage", t["id"], {"title": "Snížit zranění?", "options": opts,
+		"text": "%s zraňuje %s za %d." % [a.get("name", ""), t.get("name", ""), sum]})
+
+
+static func damage_reactions(state: CombatState, a: Dictionary, t: Dictionary, parts: Array) -> Array:
+	var out: Array = []
+	if t.is_empty() or a.is_empty() or not Creature.has_reaction(t) or not parts.any(func(p): return int(p["amount"]) > 0):
+		return out
+	if Creature.has_feature(t, "uncanny_dodge") and state.can_see(t, a):
+		out.append({"id": "uncanny_dodge", "name": "Uncanny Dodge (polovina)"})
+	if Creature.has_feature(t, "deflect_attacks") and parts.any(func(p): return ["bludgeoning", "piercing", "slashing"].has(str(p["type"]))):
+		out.append({"id": "deflect_attacks", "name": "Deflect Attacks (−1d10 %+d)" % (Creature.amod(t, "dex") + int(t.get("level", 1)))})
+	if Creature.has_feature(t, "stones_endurance") and int(t.get("resources", {}).get("giant_ancestry", {}).get("current", 0)) > 0:
+		out.append({"id": "stones_endurance", "name": "Stone's Endurance (−1d12 %+d)" % Creature.amod(t, "con")})
+	return out
+
+
+static func retaliations(state: CombatState, a: Dictionary, t: Dictionary) -> Array:
+	# Odveta zraněného proti útočníkovi do 60 stop: Hellish Rebuke, Storm's Thunder.
+	var out: Array = []
+	if a.is_empty() or t.is_empty() or not Creature.has_reaction(t) or not Creature.is_active(a) or state.gap_ft(a, t) > 60 or not state.can_see(t, a):
+		return out
+	if t.get("spells", []).has("hellish_rebuke") and not Creature.has_effect(t, "rage"):
+		if int(t.get("free_casts", {}).get("hellish_rebuke", {}).get("current", 0)) > 0 \
+				or (not Creature.flag(state.turn_id(), t, "slot_spent") and Creature.spell_slots_available(t, 1).size() > 0):
+			out.append({"id": "hellish_rebuke", "name": "Hellish Rebuke"})
+	if Creature.has_feature(t, "storms_thunder") and int(t.get("resources", {}).get("giant_ancestry", {}).get("current", 0)) > 0:
+		out.append({"id": "storms_thunder", "name": "Storm's Thunder (1d8)"})
+	return out
+
+
+static func _retaliate(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	var t := state.creature(step["target"])
+	var a := state.creature(step["attacker"])
+	if int(ctx.vars.get("dealt_" + str(step["target"]), 0)) <= 0:
+		return CONT
+	var opts := retaliations(state, a, t)
+	if opts.is_empty():
+		return CONT
+	if not step.get("_asked", false):
+		step["_asked"] = true
+		return eng.ask(state, ctx, "retaliate", t["id"], {"title": "Odveta?", "options": opts,
+			"text": "%s zranil %s. Oplatit reakcí?" % [a.get("name", ""), t.get("name", "")]})
+	var ch := str(eng.take_answer(ctx).get("choice", "no"))
+	if not opts.any(func(o): return str(o["id"]) == ch):
+		return CONT
+	eng.spend(state, ctx, t["id"], "reaction")
+	if ch == "storms_thunder":
+		eng.spend(state, ctx, t["id"], "res:giant_ancestry")
+		ctx.push_front([{"op": "magic.dice", "kind": "damage", "cid": t["id"], "target": a["id"], "spell_id": "", "label": "Storm's Thunder",
+			"dice": "1d8", "bonus": 0, "damage_type": "thunder"}])
+		return CONT
+	var slot := 1
+	if int(t.get("free_casts", {}).get("hellish_rebuke", {}).get("current", 0)) > 0:
+		eng.spend(state, ctx, t["id"], "free:hellish_rebuke")
+	else:
+		slot = int(Creature.spell_slots_available(t, 1)[0])
+		eng.spend(state, ctx, t["id"], "slot:%d" % slot)
+		eng.set_flag(state, ctx, t["id"], "slot_spent")
+	eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": t["id"], "spell_id": "hellish_rebuke", "name": "Hellish Rebuke", "targets": [a["id"]],
+		"slot_level": slot, "level": 1, "reaction": true})
+	var sp := MagicAction.spell_def(eng, "hellish_rebuke")
+	ctx.vars["metamagic"] = ""
+	ctx.push_front([{"op": "magic.save_target", "cid": t["id"], "target": a["id"], "spell_id": "hellish_rebuke", "slot": slot, "effect": sp.get("effects", [{}])[0]}])
 	return CONT
 
 
@@ -537,7 +815,7 @@ static func _shield(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	var t := state.creature(step["target"])
 	var key := "atk_%d" % int(step["aid"])
 	var r: Dictionary = ctx.vars.get(key, {})
-	if t.is_empty() or not can_cast_shield(state, t):
+	if t.is_empty() or not can_cast_shield(state, t) or not bool(r.get("hit", false)):
 		return CONT
 	if step.get("_asked", false):
 		var ans: Dictionary = eng.take_answer(ctx)
@@ -633,13 +911,41 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	if strip_mod:
 		for p in parts:
 			p["bonus"] = mini(int(p.get("bonus", 0)), 0)
+	_static_bonuses(a, atk, parts)
 	if mode == "adv":
 		for b in atk.get("bonus_if_advantage", []):
 			parts.append({"dice": b.get("dice", ""), "bonus": 0, "type": b.get("type", "")})
 	if not step.has("_sneak"):
 		step["_sneak"] = sneak_attack_eligible(eng, state, a, t, atk, mode)
+	if not step.has("_riders"):
+		# Volby „při zásahu“ se zaplatí teď (jednou – krok se může po fyzickém hodu opakovat).
+		var applied: Array = []
+		var cunning := 0
+		for rid in step.get("riders", []):
+			var ca := state.creature(step["attacker"])
+			if not Riders.fits(rid, atk, t, step["mode"], bool(step["_sneak"])) or Riders.block(eng, state, ca, rid) != "":
+				continue
+			if str(rid).begins_with("cunning_"):
+				if cunning > 0:
+					continue
+				cunning += 1
+			if str(rid).begins_with("open_hand_") and applied.any(func(x): return str(x["id"]).begins_with("open_hand_")):
+				continue
+			applied.append({"id": rid, "slot": Riders.pay(eng, state, ctx, ca, rid)})
+		step["_riders"] = applied
+		step["_cunning"] = cunning
+		step["_extra"] = _once_per_turn_dice(eng, state, ctx, a, t, atk, step["mode"])
+		ctx.vars["riders_%d" % int(step["aid"])] = applied
+		a = state.creature(step["attacker"])
+	for rp in Riders.damage_parts(t, step["_riders"]) + step["_extra"]:
+		if str(rp.get("type", "")) == "weapon":
+			rp = rp.merged({"type": parts[0].get("type", "slashing") if parts.size() > 0 else "slashing"}, true)
+		parts.append(rp)
 	if bool(step["_sneak"]):
-		parts.append({"dice": str(a.get("sneak_dice", "1d6")), "bonus": 0,
+		var sd := str(a.get("sneak_dice", "1d6"))
+		if int(step.get("_cunning", 0)) > 0:
+			sd = "%dd6" % maxi(0, int(sd.get_slice("d", 0)) - 1)
+		parts.append({"dice": sd if not sd.begins_with("0") else "", "bonus": 0,
 			"type": parts[0].get("type", "piercing") if parts.size() > 0 else "piercing", "sneak": true})
 	var savage: bool = is_weapon and str(atk.get("source", "")) != "unarmed" and Creature.has_feature(a, "savage_attacker") \
 		and not eng.flag(state, a["id"], "savage_used") and parts.size() > 0 and str(parts[0].get("dice", "")) != ""
@@ -657,6 +963,15 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	if res == null:
 		return PAUSE
 	var gwf: bool = bool(atk.get("gwf", false))
+	if not parts.is_empty() and bool(parts[0].get("explode", false)) and not step.has("_boom"):
+		# Sorcerous Burst: za každou hozenou osmičku další d8 (nejvýš modifikátor vlastnosti).
+		var boom := 0
+		var eights: int = res.count(8)
+		for i in mini(eights, maxi(1, int(a.get("spellcasting", {}).get("mod", 1)))):
+			boom += eng.dice.roll_die(8)
+		step["_boom"] = boom
+	if int(step.get("_boom", 0)) > 0:
+		parts[0]["bonus"] = int(parts[0].get("bonus", 0)) + int(step["_boom"])
 	var idx := 0
 	var totals := {}
 	var detail: Array = []
@@ -693,8 +1008,41 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 		eng.set_flag(state, ctx, a["id"], "sneak_used")
 	if savage_used:
 		eng.set_flag(state, ctx, a["id"], "savage_used")
-	ctx.push_front([{"op": "dmg.apply", "target": t["id"], "source": a["id"], "parts": out_parts, "crit": crit}])
+	if Creature.has_effect(a, "str_dis") and out_parts.size() > 0:
+		out_parts[0]["amount"] = maxi(0, int(out_parts[0]["amount"]) - eng.dice.roll_die(8))
+	ctx.push_front([{"op": "attack.dmg_react", "target": t["id"], "source": a["id"], "parts": out_parts, "crit": crit},
+		{"op": "attack.retaliate", "attacker": a["id"], "target": t["id"]}])
 	return CONT
+
+
+static func _static_bonuses(a: Dictionary, atk: Dictionary, parts: Array) -> void:
+	# Pevné bonusy ke zranění: Rage (útoky Silou), Magic Weapon.
+	if parts.is_empty():
+		return
+	if Creature.has_effect(a, "rage") and str(atk.get("ability", "")) == "str" and str(atk.get("source", "")) != "spell":
+		parts[0]["bonus"] = int(parts[0].get("bonus", 0)) + int(a.get("rage_damage", 2))
+	if ["weapon", "natural"].has(str(atk.get("source", "weapon"))):
+		for e in Creature.effects_of(a, "magic_weapon").slice(0, 1):
+			parts[0]["bonus"] = int(parts[0].get("bonus", 0)) + int(e.get("value", 1))
+
+
+static func _once_per_turn_dice(eng, state: CombatState, ctx: ResolutionContext, a: Dictionary, t: Dictionary, atk: Dictionary, mode: String) -> Array:
+	# Kostky navíc bez volby: Hunter's Mark / Hex, Divine Favor, Frenzy, Colossus Slayer.
+	var out: Array = []
+	for e in Creature.effects_of(t, "mark"):
+		if str(e.get("source_id", "")) == a["id"]:
+			out.append({"dice": str(e.get("dice", "1d6")), "bonus": 0, "type": str(e.get("damage_type", "force"))})
+	if str(atk.get("source", "weapon")) == "weapon":
+		for e in Creature.effects_of(a, "weapon_damage_dice"):
+			out.append({"dice": str(e.get("dice", "1d4")), "bonus": 0, "type": str(e.get("damage_type", "radiant"))})
+		if Creature.has_feature(a, "colossus_slayer") and int(t.get("hp", 0)) < int(t.get("hp_max", 1)) and not eng.flag(state, a["id"], "colossus_used"):
+			eng.set_flag(state, ctx, a["id"], "colossus_used")
+			out.append({"dice": "1d8", "bonus": 0, "type": "weapon"})
+	if Creature.has_feature(a, "frenzy") and Creature.has_effect(a, "rage") and Creature.has_effect(a, "reckless") \
+			and str(atk.get("ability", "")) == "str" and mode != "opportunity" and not eng.flag(state, a["id"], "frenzy_used"):
+		eng.set_flag(state, ctx, a["id"], "frenzy_used")
+		out.append({"dice": "%dd6" % int(a.get("rage_damage", 2)), "bonus": 0, "type": "weapon"})
+	return out
 
 
 static func _sum_gwf(vals: Array, gwf: bool) -> int:
@@ -736,6 +1084,8 @@ static func _mastery(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	var next: Array = []
 	# Efekty při zásahu ze statblocku (např. Wolf: Prone, pokud je cíl Medium nebo menší).
 	next.append_array(on_hit_steps(eng, state, a, t, atk, atk.get("on_hit", [])))
+	if not Creature.is_dead(t):
+		next.append_array(Riders.after_steps(eng, state, a, t, ctx.vars.get("riders_%d" % int(step["aid"]), [])))
 	# Další efekty kouzla při zásahu (Ray of Frost, Shocking Grasp, Guiding Bolt…).
 	if atk.get("spell_effects", []).size() > 0:
 		next.append_array(MagicAction.effect_steps(eng, state, ctx, MagicAction.spell_def(eng, str(atk.get("spell_id", ""))),
@@ -778,4 +1128,7 @@ static func _after(eng, state: CombatState, ctx: ResolutionContext, step: Dictio
 		return CONT
 	if step["mode"] == "main" and atk.get("properties", []).has("light") and str(atk.get("weapon_id", "")) != "":
 		eng.set_flag(state, ctx, a["id"], "light_attack", str(atk.get("weapon_id", "")))
+	if step["mode"] == "main" and str(atk.get("source", "")) == "weapon" and Creature.has_feature(a, "horde_breaker") \
+			and not eng.flag(state, a["id"], "horde_used"):
+		eng.set_flag(state, ctx, a["id"], "horde_ready", {"target": step["target"], "attack_id": str(atk.get("id", ""))})
 	return CONT

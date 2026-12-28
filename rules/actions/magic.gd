@@ -15,6 +15,57 @@ static func spell_def(eng, spell_id: String) -> Dictionary:
 	return eng.content.spell(spell_id)
 
 
+static func spell_for(eng, ctx: ResolutionContext, spell_id: String, caster: Dictionary) -> Dictionary:
+	# Definice kouzla se zvoleným typem zranění ("chosen" → oheň…); dech Dragonborna bere typ z předků.
+	var sp := spell_def(eng, spell_id)
+	var dt := str(caster.get("breath_type", "")) if str(sp.get("dtype_from", "")) == "breath_type" else ""
+	var choices: Array = sp.get("choose_type", [])
+	if dt == "" and choices.is_empty():
+		return sp
+	if dt == "":
+		dt = str(ctx.vars.get("dtype", ""))
+		if not choices.has(dt):
+			dt = str(choices[0])
+	return str_to_var(var_to_str(sp).replace("\"chosen\"", "\"%s\"" % dt))
+
+
+static func repeat_effect(c: Dictionary, spell_id: String) -> Dictionary:
+	# Probíhající kouzlo, které lze každé kolo zopakovat (Spiritual Weapon, Call Lightning, přesun Hex…).
+	for e in Creature.effects_of(c, "spell_repeat"):
+		if str(e.get("spell_id", "")) == spell_id:
+			return e
+	return {}
+
+
+static func casting_time(sp: Dictionary, action: Dictionary) -> String:
+	if bool(action.get("repeat", false)):
+		return str(sp.get("repeat", {}).get("cast", "action"))
+	if str(action.get("metamagic", "")) == "quickened" and str(sp.get("casting_time", "")) == "action":
+		return "bonus"
+	return str(sp.get("casting_time", "action"))
+
+
+const METAMAGIC := {"quickened": 2, "heightened": 2, "careful": 1, "distant": 1, "twinned": 1}
+
+
+static func _metamagic_block(actor: Dictionary, sp: Dictionary, action: Dictionary) -> String:
+	var mm := str(action.get("metamagic", ""))
+	if mm == "":
+		return ""
+	if not METAMAGIC.has(mm) or not Creature.has_feature(actor, "metamagic_" + mm):
+		return "Tuhle metamagii neovládáš."
+	if int(actor.get("resources", {}).get("sorcery_points", {}).get("current", 0)) < int(METAMAGIC[mm]):
+		return "Nemáš dost Sorcery Points."
+	var saves: bool = sp.get("effects", []).any(func(e): return str(e.get("type", "")) == "save")
+	if (mm == "heightened" or mm == "careful") and not saves:
+		return "Tahle metamagie je jen pro kouzla se záchranou."
+	if mm == "quickened" and str(sp.get("casting_time", "")) != "action":
+		return "Quickened jen pro kouzla sesílaná akcí."
+	if mm == "twinned" and int(sp.get("upcast", {}).get("targets_per_level", 0)) <= 0:
+		return "Twinned jen pro kouzla, kterým vyšší slot přidává cíl."
+	return ""
+
+
 static func attack_key(sp: Dictionary) -> String:
 	# Klíč zvláštní akce v Multiattacku (id "<monstrum>:<akce>" → "<akce>").
 	return str(sp.get("id", "")).get_slice(":", 1) if str(sp.get("id", "")).contains(":") else str(sp.get("id", ""))
@@ -22,20 +73,36 @@ static func attack_key(sp: Dictionary) -> String:
 
 static func save_dc(sp: Dictionary, caster: Dictionary) -> int:
 	# Zvláštní akce monster mají DC ve statblocku, kouzla podle sesilatele.
-	return int(sp["save_dc"]) if sp.has("save_dc") else int(caster.get("spellcasting", {}).get("dc", 10))
+	if sp.has("save_dc"):
+		return int(sp["save_dc"])
+	if sp.has("save_dc_ability"):
+		return 8 + Creature.amod(caster, str(sp["save_dc_ability"])) + int(caster.get("pb", 2))
+	return int(caster.get("spellcasting", {}).get("dc", 10)) + (1 if Creature.has_effect(caster, "innate_sorcery") else 0)
 
 
-static func range_ft(sp: Dictionary) -> int:
+static func range_ft(sp: Dictionary, caster: Dictionary = {}, action: Dictionary = {}) -> int:
 	var t: Dictionary = sp.get("target", {})
-	if t.has("range_ft"):
-		return int(t["range_ft"])
-	return int(sp.get("range_ft", 0))
+	var r := int(t["range_ft"]) if t.has("range_ft") else int(sp.get("range_ft", 0))
+	if str(sp.get("id", "")) == "eldritch_blast" and Creature.has_feature(caster, "eldritch_spear"):
+		r += 30 * int(caster.get("level", 1))
+	if str(action.get("metamagic", "")) == "distant":
+		r = 30 if r <= 5 else r * 2
+	return r
 
 
-static func max_targets(sp: Dictionary, slot_level: int) -> int:
+static func beam_count(caster: Dictionary) -> int:
+	var cl := int(caster.get("level", 1))
+	return 1 + (1 if cl >= 5 else 0) + (1 if cl >= 11 else 0) + (1 if cl >= 17 else 0)
+
+
+static func max_targets(sp: Dictionary, slot_level: int, caster: Dictionary = {}, action: Dictionary = {}) -> int:
 	var t: Dictionary = sp.get("target", {})
 	var n := int(t.get("count", 1))
 	var lvl := int(sp.get("level", 0))
+	if bool(sp.get("beams", false)):
+		return beam_count(caster)
+	if str(action.get("metamagic", "")) == "twinned":
+		n += int(sp.get("upcast", {}).get("targets_per_level", 0))
 	if slot_level > lvl and lvl > 0:
 		n += int(sp.get("upcast", {}).get("targets_per_level", 0)) * (slot_level - lvl)
 	return n
@@ -57,7 +124,22 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	if not actor.get("spells", []).has(sid):
 		return "Toto kouzlo nemáš připravené."
 	var turn: Dictionary = actor.get("turn", {})
-	var ct: String = sp.get("casting_time", "action")
+	if bool(sp.get("rider", false)):
+		return "Zapíná se u útoku jako volba „Při zásahu“."
+	if bool(sp.get("weapon_cantrip", false)):
+		return "Najdeš ho mezi útoky zbraní."
+	if Creature.has_effect(actor, "rage"):
+		return "V Rage nelze sesílat."
+	var repeat := bool(action.get("repeat", false))
+	if repeat:
+		if repeat_effect(actor, sid).is_empty():
+			return "Kouzlo teď neběží."
+		if str(sp.get("repeat", {}).get("when", "")) == "mark_down" and mark_alive(state, actor["id"], sid):
+			return "Přesunout jde až po smrti cíle."
+	var mmb := _metamagic_block(actor, sp, action)
+	if mmb != "":
+		return mmb
+	var ct := casting_time(sp, action)
 	var on_turn: bool = state.current_id() == actor["id"]
 	if ct == "reaction":
 		return "Toto kouzlo se sesílá jako reakce (nabídne se samo)."
@@ -81,9 +163,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		if int(actor.get("resources", {}).get(rcost, {}).get("current", 0)) <= 0:
 			return "Nemáš žádné použití: %s." % str(sp.get("resource_name", rcost))
 		lvl = 0
-	elif lvl > 0:
+	elif lvl > 0 and not repeat:
 		if free:
-			if int(actor.get("free_casts", {}).get(sid, {}).get("current", 0)) <= 0:
+			if not (actor.get("at_will", []) as Array).has(sid) and int(actor.get("free_casts", {}).get(sid, {}).get("current", 0)) <= 0:
 				return "Volné seslání už je vyčerpané."
 		else:
 			if slot < lvl:
@@ -95,7 +177,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	if bool(action.get("_cost_only", false)):
 		return ""   # klient: lze kouzlo vůbec seslat (akce, sloty, zdroje)? Cíl vybere až potom.
 	var tmode: String = sp.get("target", {}).get("mode", "creature")
-	var rng := range_ft(sp)
+	var rng := range_ft(sp, actor, action)
 	var targets: Array = action.get("targets", [])
 	match tmode:
 		"self":
@@ -104,8 +186,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			var mm := darts(sp, slot)
 			if targets.is_empty():
 				return "Vyber cíl."
-			if mm == 0 and targets.size() > max_targets(sp, slot):
-				return "Příliš mnoho cílů (max %d)." % max_targets(sp, slot)
+			if mm == 0 and targets.size() > max_targets(sp, slot, actor, action):
+				return "Příliš mnoho cílů (max %d)." % max_targets(sp, slot, actor, action)
 			if mm == 0 and not bool(sp.get("target", {}).get("allow_repeat", false)):
 				var seen := {}
 				for tid0 in targets:
@@ -118,8 +200,10 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				var t := state.creature(str(tid))
 				if t.is_empty():
 					return "Neplatný cíl."
-				if Creature.is_dead(t):
+				if Creature.is_dead(t) and allow != "dead":
 					return "%s je mrtvý." % t.get("name", "")
+				if allow == "dead" and not Creature.is_dead(t):
+					return "Cíl musí být mrtvý."
 				if allow == "down" and not Creature.is_down(t):
 					return "Cíl musí mít 0 HP."
 				if allow == "ally" and Creature.is_hostile(actor, t):
@@ -129,7 +213,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				if allow == "other" and t["id"] == actor["id"]:
 					return "Cíl musí být jiný tvor."
 				if ctype != "" and str(t.get("creature_type", "humanoid")) != ctype:
-					return "%s není %s." % [t.get("name", ""), {"humanoid": "humanoid", "undead": "nemrtvý"}.get(ctype, ctype)]
+					return "%s není %s." % [t.get("name", ""), {"humanoid": "humanoid", "undead": "nemrtvý", "beast": "zvíře"}.get(ctype, ctype)]
 				var dist := state.gap_ft(actor, t) if t["id"] != actor["id"] else 0
 				if dist > maxi(rng, 5):
 					return "%s je mimo dosah kouzla (%d ft)." % [t.get("name", ""), rng]
@@ -160,6 +244,14 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				if TacticalGrid.dist_ft(Creature.pos(actor), p) > rng:
 					return "Bod je mimo dosah."
 	return ""
+
+
+static func mark_alive(state: CombatState, caster_id: String, spell_id: String) -> bool:
+	for o in state.creatures():
+		for e in Creature.effects_of(o, "mark"):
+			if str(e.get("source_id", "")) == caster_id and str(e.get("spell_id", "")) == spell_id and not Creature.is_down(o):
+				return true
+	return false
 
 
 static func area_cells_for(state: CombatState, actor: Dictionary, sp: Dictionary, point) -> Array:
@@ -234,6 +326,30 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			return CONT
 		"magic.preserve_life":
 			return _preserve_life(eng, state, ctx, step)
+		"magic.burst":
+			return _burst(eng, state, ctx, step)
+		"magic.aura_save":
+			return _aura_save(eng, state, ctx, step)
+		"magic.heal_half":
+			var dealt := int(ctx.vars.get("dealt_" + str(step["target"]), 0))
+			if dealt >= 2:
+				ctx.push_front([{"op": "heal.apply", "target": step["cid"], "amount": int(dealt / 2), "source": step["cid"], "reason": str(step.get("spell_id", ""))}])
+			return CONT
+		"magic.revive":
+			var dt := state.creature(step["target"])
+			if not dt.is_empty() and Creature.is_dead(dt):
+				eng.emit(state, ctx, EventTypes.REVIVED, {"creature_id": dt["id"], "hp_after": 1})
+				eng.remove_condition(state, ctx, dt["id"], "unconscious", "revivify")
+			return CONT
+		"magic.dispel":
+			return _dispel(eng, state, ctx, step)
+		"magic.dash":
+			var dc := state.creature(step["cid"])
+			eng.restore(state, ctx, dc["id"], "move_left", int(dc["turn"].get("move_left", 0)) + Creature.current_speed(dc))
+			return CONT
+		"magic.end_conc":
+			eng.end_concentration(state, ctx, str(step["target"]), str(step.get("spell_id", "")))
+			return CONT
 		"magic.stabilize":
 			var t := state.creature(step["target"])
 			if not t.is_empty() and Creature.is_down(t) and not Creature.is_dead(t):
@@ -255,9 +371,8 @@ static func scale_dice(dice_expr: String, sp: Dictionary, caster: Dictionary, sl
 	var t0: Dictionary = p["terms"][0]
 	var count := int(t0["count"])
 	if lvl == 0:
-		var cl := int(caster.get("level", 1))
-		var mult := 1 + (1 if cl >= 5 else 0) + (1 if cl >= 11 else 0) + (1 if cl >= 17 else 0)
-		count *= mult
+		if not bool(sp.get("beams", false)):
+			count *= beam_count(caster)
 	elif slot_level > lvl:
 		var up: String = str(sp.get("upcast", {}).get("dice_per_level", ""))
 		if up != "":
@@ -295,14 +410,23 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var c := state.creature(step["cid"])
 	var a: Dictionary = step["action"]
 	var sid: String = a.get("spell_id", "")
-	var sp := spell_def(eng, sid)
+	var repeat := bool(a.get("repeat", false))
+	var rep := repeat_effect(c, sid) if repeat else {}
+	ctx.vars["dtype"] = str(rep.get("dtype", a.get("damage_type", "")))
+	var mm := str(a.get("metamagic", ""))
+	ctx.vars["metamagic"] = mm
+	var sp := spell_for(eng, ctx, sid, c)
 	var cid: String = c["id"]
 	var lvl := int(sp.get("level", 0))
 	var slot := int(a.get("slot_level", lvl))
+	if repeat:
+		slot = int(rep.get("slot", lvl))
 	if lvl == 0:
 		slot = 0
 	var on_turn: bool = state.current_id() == cid
-	var ct: String = sp.get("casting_time", "action")
+	var ct := casting_time(sp, a)
+	if mm != "":
+		eng.spend(state, ctx, cid, "res:sorcery_points", int(METAMAGIC[mm]))
 	if not on_turn:
 		eng.spend(state, ctx, cid, "reaction")
 		eng.restore(state, ctx, cid, "ready_window", 0)
@@ -315,9 +439,10 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	if str(sp.get("resource_cost", "")) != "":
 		eng.spend(state, ctx, cid, "res:" + str(sp["resource_cost"]))
 		slot = 0
-	elif lvl > 0:
+	elif lvl > 0 and not repeat:
 		if bool(a.get("free", false)):
-			eng.spend(state, ctx, cid, "free:" + sid)
+			if not (c.get("at_will", []) as Array).has(sid):
+				eng.spend(state, ctx, cid, "free:" + sid)
 		else:
 			eng.spend(state, ctx, cid, "slot:%d" % slot)
 			eng.set_flag(state, ctx, cid, "slot_spent")
@@ -334,19 +459,33 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		var atype := str(sp.get("target", {}).get("creature_type", ""))
 		if atype != "":
 			targets = targets.filter(func(x): return str(state.creature(str(x)).get("creature_type", "humanoid")) == atype)
+		if bool(sp.get("enemies_only", false)):
+			targets = targets.filter(func(x): return Creature.is_hostile(c, state.creature(str(x))))
+	if bool(sp.get("beams", false)) and targets.size() > 0:
+		while targets.size() < beam_count(c):
+			targets = targets + [targets[targets.size() - 1]]
 	var effects: Array = sp.get("effects", [])
 	eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": cid, "spell_id": sid, "name": sp.get("name", sid),
 		"attack_roll": effects.any(func(effect): return effect.get("type") == "attack"),
 		"slot_level": slot, "targets": targets, "area": area, "point": a.get("point", null), "level": lvl,
-		"shape": sp.get("target", {}).get("shape", ""), "free": bool(a.get("free", false))})
+		"shape": sp.get("target", {}).get("shape", ""), "free": bool(a.get("free", false)), "repeat": repeat, "metamagic": mm})
+	if effects.any(func(effect): return str(effect.get("type", "")) == "save"):
+		eng.set_flag(state, ctx, cid, "rage_keep")
 	# Verbální složka ruší skrytí.
 	if sp.get("components", []).has("V"):
 		var inv := Conditions.get_entry(c, "invisible")
 		if not inv.is_empty() and str(inv.get("tag", "")) == "hide":
 			eng.remove_condition(state, ctx, cid, "invisible", "cast")
-	if bool(sp.get("concentration", false)):
+	break_invisibility(eng, state, ctx, cid)
+	if bool(sp.get("concentration", false)) and not repeat:
 		eng.end_concentration(state, ctx, cid, "new_spell")
 		eng.emit(state, ctx, EventTypes.CONCENTRATION_STARTED, {"creature_id": cid, "spell_id": sid, "name": sp.get("name", sid)})
+	if sp.has("repeat") and not repeat:
+		for old in Creature.effects_of(state.creature(cid), "spell_repeat"):
+			if str(old.get("spell_id", "")) == sid:
+				eng.remove_effect(state, ctx, cid, int(old["eid"]), "new_spell")
+		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "source_id": cid,
+			"ends": {"type": "concentration", "of": cid} if bool(sp.get("concentration", false)) else {"type": "long"}})
 	var steps: Array = []
 	# Magic Missile – šipky
 	if darts(sp, slot) > 0:
@@ -370,6 +509,18 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		return CONT
 	if tmode == "area":
 		steps.append({"op": "magic.area", "cid": cid, "spell_id": sid, "slot": slot, "targets": targets})
+		if str(sp.get("area_heal", "")) != "":
+			# Land's Aid: vyléčí se nejvíc zraněný spojenec (i sesilatel) v oblasti.
+			var worst := {}
+			for o in state.creatures():
+				if Creature.is_dead(o) or not (o["id"] == cid or Creature.is_ally(c, o)) or int(o.get("hp", 0)) >= int(o.get("hp_max", 1)):
+					continue
+				if not Creature.footprint(o).any(func(x): return area.has([x.x, x.y])):
+					continue
+				if worst.is_empty() or int(o["hp_max"]) - int(o["hp"]) > int(worst["hp_max"]) - int(worst["hp"]):
+					worst = o
+			if not worst.is_empty():
+				steps.append({"op": "magic.dice", "kind": "heal", "cid": cid, "target": worst["id"], "spell_id": sid, "dice": str(sp["area_heal"]), "bonus": 0})
 		ctx.push_front(steps)
 		return CONT
 	if tmode == "point":
@@ -388,6 +539,14 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	return CONT
 
 
+static func break_invisibility(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Kouzlo Invisibility končí, jakmile neviditelný zaútočí nebo sešle kouzlo.
+	var inv := Conditions.get_entry(state.creature(cid), "invisible")
+	if inv.is_empty() or str(inv.get("tag", "")) != "invisibility":
+		return
+	eng.remove_condition(state, ctx, cid, "invisible", "attack")
+
+
 static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Dictionary, caster: Dictionary, tid: String,
 		effects: Array, slot: int, skip_damage: bool) -> Array:
 	# Převede seznam primitivních efektů na kroky pro jeden cíl.
@@ -402,11 +561,14 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				var other: Array = []
 				for h in e.get("on_hit", []):
 					if h.get("type", "") == "damage":
+						var add := bool(h.get("add_mod", false)) or (sid == "eldritch_blast" and Creature.has_feature(caster, "agonizing_blast"))
 						dmg_parts.append({"dice": scale_dice(str(h.get("dice", "")), sp, caster, slot),
-							"bonus": spell_mod(caster) if bool(h.get("add_mod", false)) else 0, "type": h.get("damage_type", "force")})
+							"bonus": spell_mod(caster) if add else 0, "type": h.get("damage_type", "force"), "explode": bool(h.get("explode", false))})
 					else:
 						other.append(h)
-				var rng := maxi(range_ft(sp), 5)
+				if sid == "eldritch_blast" and Creature.has_feature(caster, "repelling_blast"):
+					other.append({"type": "push", "distance_ft": 10, "max_size": "large"})
+				var rng := maxi(range_ft(sp, caster, ctx.action), 5)
 				var atk := {"id": sid, "name": sp.get("name", sid), "kind": "melee" if str(e.get("attack", "")).begins_with("melee") else "ranged",
 					"to_hit": int(caster.get("spellcasting", {}).get("attack", 0)), "reach": rng, "range": [rng, rng],
 					"damage": dmg_parts, "source": "spell", "properties": [], "mastery": "", "spell_effects": other,
@@ -431,7 +593,30 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					"dice": scale_dice(str(e.get("dice", "")), sp, caster, slot), "bonus": spell_mod(caster) if bool(e.get("add_mod", true)) else 0})
 			"temp_hp":
 				out.append({"op": "magic.dice", "kind": "temp_hp", "cid": cid, "target": tid, "spell_id": sid,
-					"dice": scale_dice(str(e.get("dice", "")), sp, caster, slot), "bonus": spell_mod(caster) if bool(e.get("add_mod", false)) else 0})
+					"dice": scale_dice(str(e.get("dice", "")), sp, caster, slot), "bonus": (spell_mod(caster) if bool(e.get("add_mod", false)) else 0) \
+						+ int(sp.get("upcast", {}).get("flat_per_level", 0)) * maxi(0, slot - int(sp.get("level", 0)))})
+			"note":
+				out.append({"op": "emit.event", "type": EventTypes.NOTE, "data": {"text": "%s: %s %s." % [sp.get("name", sid),
+					state.creature(tid).get("name", ""), str(e.get("text", ""))]}})
+			"next_attack_disadvantage":
+				out.append({"op": "effect.add", "target": tid, "kind": "dis_next_attack", "fields": {"name": sp.get("name", sid), "source_id": cid,
+					"ends": convert_ends(eng, state, e.get("ends", {}), cid, tid)}})
+			"burst":
+				var bd := str(e.get("dice", "2d6"))
+				var up := str(sp.get("upcast", {}).get("burst_dice_per_level", ""))
+				if up != "" and slot > int(sp.get("level", 0)):
+					bd = "%dd%d" % [int(bd.get_slice("d", 0)) + int(up.get_slice("d", 0)) * (slot - int(sp.get("level", 0))), int(bd.get_slice("d", 1))]
+				out.append({"op": "magic.burst", "cid": cid, "target": tid, "spell_id": sid, "dice": bd, "effect": e})
+			"heal_half":
+				out.append({"op": "magic.heal_half", "cid": cid, "target": tid, "spell_id": sid})
+			"revive":
+				out.append({"op": "magic.revive", "target": tid})
+			"dispel":
+				out.append({"op": "magic.dispel", "cid": cid, "target": tid})
+			"dash":
+				out.append({"op": "magic.dash", "cid": tid})
+			"end_concentration":
+				out.append({"op": "magic.end_conc", "target": tid, "spell_id": sid})
 			"add_condition":
 				var extra := {}
 				if e.has("repeat_save"):
@@ -439,8 +624,13 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 						"dc": save_dc(sp, caster), "label": str(sp.get("name", sid))}
 				if e.has("escape_dc"):
 					extra["escape_dc"] = int(e["escape_dc"])
+					for k in ["on_fail", "once", "no_los"]:
+						if e["repeat_save"].has(k):
+							extra["repeat_save"][k] = e["repeat_save"][k]
 				if e.has("tag"):
 					extra["tag"] = str(e["tag"])
+				if bool(e.get("ends_on_damage", false)):
+					extra["ends_on_damage"] = true
 				var ca := {"op": "cond.add", "target": tid, "condition": e.get("condition", ""), "source": cid,
 					"ends": convert_ends(eng, state, e.get("ends", {}), cid, tid), "extra": extra}
 				if e.has("max_size"):
@@ -482,8 +672,24 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					_:
 						kind = stat
 						fields["value"] = e.get("value", 0)
+				for k in e.get("fields", {}):
+					fields[k] = e["fields"][k]
+				if fields.has("dice") and stat == "aura_damage":
+					fields["dice"] = scale_dice(str(fields["dice"]), sp, caster, slot)
+				if stat == "start_turn_temp":
+					fields["value"] = maxi(1, spell_mod(caster))
+				if stat == "shillelagh":
+					fields["value"] = spell_mod(caster)
+				var at: Dictionary = sp.get("upcast", {}).get("value_at_level", {})
+				for k in at:
+					if slot >= int(k):
+						fields["value"] = at[k]
+				if fields.has("repeat_save"):
+					fields["repeat_save"] = {"ability": str(fields["repeat_save"].get("ability", "wis")), "dc": save_dc(sp, caster)}
 				out.append({"op": "effect.add", "target": tid, "kind": kind, "fields": fields})
 			"push":
+				if e.has("max_size") and Ability.size_index(str(state.creature(tid).get("size", "medium"))) > Ability.size_index(str(e["max_size"])):
+					continue
 				out.append({"op": "move.forced", "cid": tid, "from": cid, "cells": int(int(e.get("distance_ft", 10)) / 5), "reason": sid})
 			"next_attack_advantage":
 				out.append({"op": "effect.add", "target": tid, "kind": "adv_next_attack_against",
@@ -504,11 +710,13 @@ static func _dice_effect(eng, state: CombatState, ctx: ResolutionContext, step: 
 	var res = eng.roll_cached(state, ctx, step, "r", c["id"], Dice.sides_list(expr), step.get("kind", ""))
 	if res == null:
 		return PAUSE
-	var total := Dice.sum_with_signs(expr, res) + int(step.get("bonus", 0))
 	var kind: String = step["kind"]
+	if kind == "heal" and Creature.has_effect(state.creature(step["target"]), "max_healing"):
+		res = Dice.sides_list(expr)   # Beacon of Hope: léčení vždy na maximum
+	var total := Dice.sum_with_signs(expr, res) + int(step.get("bonus", 0))
 	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "heal" if kind != "damage" else "damage",
 		"dice": expr, "results": res, "modifier": int(step.get("bonus", 0)), "total": total, "target_id": step["target"],
-		"label": spell_def(eng, str(step.get("spell_id", ""))).get("name", "")})
+		"label": str(step.get("label", spell_def(eng, str(step.get("spell_id", ""))).get("name", "")))})
 	match kind:
 		"damage":
 			var amt := int(floor(total * float(step.get("multiplier", 1.0))))
@@ -535,7 +743,7 @@ static func _collect_damage(effs: Array, out: Dictionary) -> void:
 static func _area(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	# Plošné kouzlo: zranění se hází jednou pro všechny cíle, pak každý cíl hází záchranu.
 	var c := state.creature(step["cid"])
-	var sp := spell_def(eng, step["spell_id"])
+	var sp := spell_for(eng, ctx, step["spell_id"], c)
 	var slot := int(step.get("slot", 0))
 	var dmg := {}
 	for e in sp.get("effects", []):
@@ -584,8 +792,20 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 	var t := state.creature(step["target"])
 	if t.is_empty() or Creature.is_dead(t):
 		return CONT
-	var sp := spell_def(eng, step["spell_id"])
+	var sp := spell_for(eng, ctx, step["spell_id"], c)
 	var e: Dictionary = step["effect"]
+	if (e.get("not_species", []) as Array).has(str(t.get("species", ""))) or (e.has("not_immune") and Conditions.is_immune(t, str(e["not_immune"]))):
+		eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: na %s kouzlo nepůsobí." % [sp.get("name", ""), t.get("name", "")]})
+		return CONT
+	var mm := str(ctx.vars.get("metamagic", ""))
+	var careful_left := int(ctx.vars.get("careful_left", maxi(1, spell_mod(c))))
+	if mm == "careful" and Creature.is_ally(c, t) and careful_left > 0:
+		ctx.vars["careful_left"] = careful_left - 1
+		eng.emit(state, ctx, EventTypes.NOTE, {"text": "Careful Spell chrání %s." % t.get("name", "")})
+		return CONT
+	var heightened: bool = mm == "heightened" and not bool(ctx.vars.get("heightened_used", false)) and Creature.is_hostile(c, t)
+	if heightened:
+		ctx.vars["heightened_used"] = true
 	var slot := int(step.get("slot", 0))
 	var shared: Dictionary = step.get("shared", {})
 	var cover := 0
@@ -608,13 +828,18 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 	else:
 		on_fail = _outcome_steps(eng, state, ctx, sp, c, t["id"], e.get("on_fail", []), slot, shared)
 		on_succ = _outcome_steps(eng, state, ctx, sp, c, t["id"], e.get("on_success", []), slot, shared)
+	if str(sp.get("id", "")) == "turn_undead" and Creature.has_feature(c, "sear_undead"):
+		# Sear Undead: neúspěch = navíc (Wis)d8 zářivého zranění; zranění odvrácení neruší, proto jde první.
+		on_fail = [{"op": "magic.dice", "kind": "damage", "cid": c["id"], "target": t["id"], "spell_id": "turn_undead", "label": "Sear Undead",
+			"dice": "%dd8" % maxi(1, Creature.amod(c, "wis")), "bonus": 0, "damage_type": "radiant"}] + on_fail
 	var vs := ""
 	for fe2 in e.get("on_fail", []):
 		if str(fe2.get("type", "")) == "add_condition" and vs == "":
 			vs = str(fe2.get("condition", ""))
 	ctx.push_front([{"op": "save.roll", "cid": t["id"], "ability": str(e.get("ability", "dex")),
 		"dc": save_dc(sp, c), "source": c["id"], "label": sp.get("name", ""), "vs_condition": vs,
-		"magic": not bool(sp.get("monster_action", false)), "cover": cover, "ignore_cover": bool(e.get("ignore_cover", false)), "on_fail": on_fail, "on_success": on_succ}])
+		"magic": not bool(sp.get("monster_action", false)), "dis": heightened,
+		"adv": bool(e.get("adv_if_hostile", false)) and Creature.is_hostile(c, t), "cover": cover, "ignore_cover": bool(e.get("ignore_cover", false)), "on_fail": on_fail, "on_success": on_succ}])
 	return CONT
 
 
@@ -634,6 +859,69 @@ static func _outcome_steps(eng, state: CombatState, ctx: ResolutionContext, sp: 
 		out.append({"op": "dmg.apply", "target": tid, "source": caster["id"], "parts": dmg_parts, "crit": false})
 	out.append_array(effect_steps(eng, state, ctx, sp, caster, tid, rest, slot, true))
 	return out
+
+
+static func _burst(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Výbuch kolem cíle (Ice Knife): cíl i tvorové do N stop hází záchranu, zranění se hází jednou.
+	var c := state.creature(step["cid"])
+	var t := state.creature(step["target"])
+	if t.is_empty():
+		return CONT
+	var e: Dictionary = step["effect"]
+	var sp := spell_def(eng, str(step["spell_id"]))
+	var res = eng.roll_cached(state, ctx, step, "r", c["id"], Dice.sides_list(step["dice"]), str(sp.get("name", "")))
+	if res == null:
+		return PAUSE
+	var total := Dice.sum_with_signs(step["dice"], res)
+	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "damage", "dice": step["dice"], "results": res, "modifier": 0,
+		"total": total, "label": sp.get("name", ""), "area": true})
+	var steps: Array = []
+	for o in state.creatures():
+		if Creature.is_dead(o) or (o["id"] != t["id"] and state.gap_ft(o, t) > int(e.get("radius_ft", 5))):
+			continue
+		steps.append({"op": "save.roll", "cid": o["id"], "ability": str(e.get("ability", "dex")), "dc": save_dc(sp, c), "source": c["id"],
+			"label": sp.get("name", ""), "magic": true, "on_fail": [{"op": "dmg.apply", "target": o["id"], "source": c["id"],
+				"parts": [{"amount": total, "type": str(e.get("damage_type", "cold"))}], "crit": false}]})
+	ctx.push_front(steps)
+	return CONT
+
+
+static func _aura_save(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	var c := state.creature(step["cid"])
+	var t := state.creature(step["target"])
+	if c.is_empty() or t.is_empty() or Creature.is_dead(t):
+		return CONT
+	var res = eng.roll_cached(state, ctx, step, "r", c["id"], Dice.sides_list(step["dice"]), str(step.get("label", "")))
+	if res == null:
+		return PAUSE
+	var total := Dice.sum_with_signs(step["dice"], res)
+	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "damage", "dice": step["dice"], "results": res, "modifier": 0,
+		"total": total, "label": str(step.get("label", "")), "target_id": t["id"]})
+	var part := func(v: int): return [{"op": "dmg.apply", "target": t["id"], "source": c["id"], "parts": [{"amount": v, "type": step["damage_type"]}], "crit": false}]
+	ctx.push_front([{"op": "save.roll", "cid": t["id"], "ability": str(step["ability"]), "dc": int(c.get("spellcasting", {}).get("dc", 10)),
+		"source": c["id"], "label": str(step.get("label", "")), "magic": true, "on_fail": part.call(total), "on_success": part.call(int(total / 2))}])
+	return CONT
+
+
+static func _dispel(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Dispel Magic: ukončí na cíli kouzla (efekty a stavy z kouzel) a jeho vlastní koncentraci.
+	var t := state.creature(step["target"])
+	if t.is_empty():
+		return CONT
+	var n := 0
+	for e in t.get("effects", []).duplicate():
+		if str(e.get("spell_id", "")) != "" and str(e.get("kind", "")) != "spell_repeat":
+			eng.remove_effect(state, ctx, t["id"], int(e["eid"]), "dispel")
+			n += 1
+	for cond in t.get("conditions", []).duplicate():
+		if str(cond.get("ends", {}).get("type", "")) == "concentration" or not cond.get("repeat_save", {}).is_empty():
+			eng.remove_condition(state, ctx, t["id"], cond["id"], "dispel")
+			n += 1
+	if not t.get("concentration", {}).is_empty():
+		eng.end_concentration(state, ctx, t["id"], "dispel")
+		n += 1
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "Dispel Magic: ukončeno kouzel: %d." % n if n > 0 else "Dispel Magic: na cíli nic neběží."})
+	return CONT
 
 
 static func _preserve_life(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:

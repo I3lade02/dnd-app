@@ -1,4 +1,4 @@
-# test_level_up.gd – úrovně 2–3 (M9): postup přes server (XP / DM), HP a zdroje, Scholar, kniha kouzel
+# test_level_up.gd – postup na úroveň (M9): postup přes server (XP / DM), HP a zdroje, Scholar, kniha kouzel
 # a Evocation Savant, Channel Divinity a Life Domain; nová kouzla 2. kruhu a schopnosti podtříd v souboji.
 extends "res://tests/test_base.gd"
 
@@ -59,6 +59,21 @@ func test_fighter_level_2_and_3() -> void:
 	var d := CharacterBuilder.derive(_ch(core, "ch_thorin"), core.get_campaign("demo").engine.content)
 	assert_has(d["features"], "improved_critical", "Champion")
 	assert_has(d["features"], "remarkable_athlete")
+	# Úroveň 4: zvýšení vlastností a 4. zbraň mistrovství; bez voleb to nejde
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin"})
+	assert_eq(r["p"].get("code", ""), "invalid_character", "chybí zvýšení vlastností")
+	var wm: Array = _ch(core, "ch_thorin")["weapon_masteries"].duplicate()
+	wm.append("longsword")
+	var str0 := int(_ch(core, "ch_thorin")["abilities"]["str"])
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"asi": {"str": 1, "con": 1}, "weapon_masteries": wm}})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	assert_eq(int(_ch(core, "ch_thorin")["abilities"]["str"]), str0 + 1, "zvýšení se propsalo")
+	assert_eq(int(_ch(core, "ch_thorin")["resources"]["second_wind"]["max"]), 3)
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin"})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	assert_eq(int(_ch(core, "ch_thorin")["abilities"]["str"]), str0 + 1, "na 5. úrovni se nepřičte podruhé")
+	d = CharacterBuilder.derive(_ch(core, "ch_thorin"), core.get_campaign("demo").engine.content)
+	assert_eq(int(d["attacks_per_action"]), 2, "Extra Attack")
 	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin"})
 	assert_eq(r["p"].get("code", ""), "max_level")
 
@@ -69,13 +84,14 @@ func test_wizard_scholar_and_evoker() -> void:
 	assert_eq(r["p"].get("code", ""), "invalid_character", "chybí Scholar a připravené kouzlo")
 	var prep: Array = _ch(core, "ch_elarin")["prepared"].duplicate()
 	prep.append("thunderwave")
-	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_elarin", "changes": {"scholar": "arcana", "prepared": prep}})
+	var book2: Array = _ch(core, "ch_elarin")["spellbook"] + ["find_familiar", "detect_magic"]
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_elarin", "changes": {"scholar": "arcana", "prepared": prep, "spellbook": book2}})
 	assert_eq(r["t"], Protocol.OK, str(r))
 	var db: ContentDB = core.get_campaign("demo").engine.content
 	var d := CharacterBuilder.derive(_ch(core, "ch_elarin"), db)
 	var d1 := int(d["mods"]["int"]) + int(d["pb"]) * 2
 	assert_eq(int(d["skills"]["arcana"]), d1, "Scholar = expertise v Arcana")
-	# Úroveň 3: kniha +2 (+2 Evocation Savant) → všech 9 dostupných kouzel, 6 připravených, sloty 4/2
+	# Úroveň 3: kniha +2 (+2 Evocation Savant) → 12 kouzel, 6 připravených, sloty 4/2
 	var book: Array = _ch(core, "ch_elarin")["spellbook"].duplicate()
 	for s in ["scorching_ray", "shatter", "hold_person", "misty_step"]:
 		book.append(s)
@@ -128,7 +144,8 @@ func _leveled(id: String, level: int, changes: Dictionary = {}) -> Dictionary:
 
 func _wiz3() -> Dictionary:
 	return _leveled("ch_elarin", 3, {"scholar": "arcana",
-		"spellbook": ["magic_missile", "shield", "burning_hands", "thunderwave", "mage_armor", "scorching_ray", "shatter", "hold_person", "misty_step"],
+		"spellbook": ["magic_missile", "shield", "burning_hands", "thunderwave", "mage_armor", "sleep", "find_familiar", "detect_magic",
+			"scorching_ray", "shatter", "hold_person", "misty_step"],
 		"prepared": ["magic_missile", "shield", "burning_hands", "scorching_ray", "hold_person", "misty_step"]})
 
 

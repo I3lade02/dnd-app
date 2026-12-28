@@ -126,3 +126,109 @@ static func find(events: Array, type: String) -> Array:
 		if e.get("type", "") == type:
 			out.append(e)
 	return out
+
+
+# --- Postavy všech povolání -----------------------------------------------------------------
+
+static func auto_choices(cls_id: String, species: String = "human", level: int = 1, over: Dictionary = {}) -> Dictionary:
+	# Platné volby pro libovolné povolání, druh a úroveň (první povolené možnosti); over je přepíše předem.
+	var d := db()
+	var cls := d.klass(cls_id)
+	var vals := [15, 14, 13, 12, 10, 8]
+	var order: Array = (cls["primary"] as Array).duplicate()
+	for ab in ["con", "dex", "wis", "str", "cha", "int"]:
+		if not order.has(ab):
+			order.append(ab)
+	var base := {}
+	for i in 6:
+		base[order[i]] = vals[i]
+	var ch := {"id": "t_" + cls_id, "name": cls_id.capitalize(), "class": cls_id, "species": species, "background": "criminal", "level": level,
+		"ability_method": "standard_array", "base_abilities": base, "background_bonus": {"dex": 2, "con": 1}, "skills": [], "picks": {}}
+	var sp := d.species_def(species)
+	if sp.has("default_lineage"):
+		ch["lineage"] = sp["default_lineage"]
+	if species == "elf":
+		ch["keen_senses"] = "insight"
+	if species == "human":
+		ch["extra_skill"] = "arcana"
+		ch["origin_feat"] = "skilled"
+		ch["skilled_skills"] = ["medicine", "nature", "performance"]
+	if cls_id == "cleric":
+		ch["divine_order"] = "protector"
+	if level >= 4:
+		ch["asi"] = {str(cls["primary"][0]): 2}
+	ch.merge(over, true)
+	for s in CharacterBuilder.skill_list(cls):
+		if ch["skills"].size() < int(cls["skill_choices"]["count"]) and not CharacterBuilder.proficient_skills(ch, d).has(s):
+			ch["skills"].append(s)
+	var fso := CharacterBuilder.fighting_style_options(cls, level)
+	if fso.size() > 0 and not ch.has("fighting_style"):
+		ch["fighting_style"] = fso[1]
+	if cls_id == "wizard" and level >= 2:
+		ch["scholar"] = "arcana" if CharacterBuilder.proficient_skills(ch, d).has("arcana") else "history"
+	if not ch.has("weapon_masteries"):
+		ch["weapon_masteries"] = []
+		for w in d.all("weapons"):
+			if ch["weapon_masteries"].size() < CharacterBuilder.mastery_need(cls, level) and CharacterBuilder.weapon_proficient(cls, w, ch):
+				ch["weapon_masteries"].append(w["id"])
+	var sc = cls.get("spellcasting")
+	if sc is Dictionary and not ch.has("cantrips"):
+		ch["cantrips"] = []
+		for s in d.spells_for_class(sc["list"], 0):
+			if ch["cantrips"].size() < CharacterBuilder.cantrip_need(ch, d):
+				ch["cantrips"].append(s["id"])
+	for round_i in 3:   # volby na sobě mohou záviset (Pact of the Tome → cantripy)
+		for p in CharacterBuilder.pick_defs(ch, d):
+			var key := str(p["key"])
+			if not ch["picks"].has(key):
+				ch["picks"][key] = []
+			for o in CharacterBuilder.pick_options(ch, d, p):
+				if ch["picks"][key].size() < int(p["need"]) and not ch["picks"][key].has(o["id"]):
+					ch["picks"][key].append(o["id"])
+	if sc is Dictionary:
+		var need_c := CharacterBuilder.cantrip_need(ch, d)
+		for s in d.spells_for_class(sc["list"], 0):
+			if ch["cantrips"].size() < need_c and not ch["cantrips"].has(s["id"]):
+				ch["cantrips"].append(s["id"])
+		var pool: Array = []
+		for L in range(1, CharacterBuilder.max_spell_level(cls, level) + 1):
+			for s in d.spells_for_class(sc["list"], L):
+				pool.append(s["id"])
+		if cls_id == "wizard":
+			var book: Array = ch.get("spellbook", []).duplicate()
+			for s in pool:
+				if book.size() < CharacterBuilder.spellbook_size(cls, level) and not book.has(s):
+					book.append(s)
+			ch["spellbook"] = book
+			pool = book
+		var prep: Array = ch.get("prepared", []).duplicate()
+		for s in pool:
+			if prep.size() < int(sc["prepared"][str(level)]) and not prep.has(s):
+				prep.append(s)
+		ch["prepared"] = prep
+	var prof := CharacterBuilder.proficient_skills(ch, d)
+	if not ch.has("expertise"):
+		ch["expertise"] = prof.slice(0, CharacterBuilder.expertise_need(cls, level))
+	return ch
+
+
+static func pc(cls_id: String, cid: String, pos: Array, level: int = 1, over: Dictionary = {}, species: String = "human") -> Dictionary:
+	# Tvor z postavy daného povolání (selže-li stavba, vrátí {} a vypíše chyby).
+	var b := CharacterBuilder.build(auto_choices(cls_id, species, level, over), db())
+	if not b["ok"]:
+		printerr("F.pc %s %d: %s" % [cls_id, level, str(b["errors"])])
+		return {}
+	var c := CharacterBuilder.to_creature(b["character"], db(), cid)
+	c["pos"] = pos.duplicate()
+	return c
+
+
+static func settle(eng: RulesEngine, st: CombatState, r: Dictionary, choice: String = "no") -> Array:
+	# Doběhne akci: na každou výzvu odpoví choice; vrací všechny události.
+	var evs: Array = r["events"].duplicate()
+	var guard := 0
+	while r.get("pending") != null and guard < 30:
+		guard += 1
+		r = eng.resume(st, r["pending"], {"choice": choice}, Dice.new(100 + guard))
+		evs.append_array(r["events"])
+	return evs

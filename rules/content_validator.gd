@@ -9,7 +9,8 @@ const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightnin
 const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage"]
 const EFFECT_TYPES := ["hp_max_drain", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
 	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
-	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile"]
+	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile",
+	"note", "dash", "burst", "heal_half", "dispel", "revive", "end_concentration", "next_attack_disadvantage"]
 const CASTING_TIMES := ["action", "bonus", "reaction", "minute", "hour"]
 
 
@@ -38,7 +39,10 @@ static func validate_db(db: ContentDB) -> Array:
 		_req(errs, "spells", s, ["id", "name", "level", "classes", "casting_time", "target", "effects"])
 		if not CASTING_TIMES.has(s.get("casting_time", "")):
 			errs.append("spells/%s: neplatný casting_time" % s.get("id"))
-		_check_effects(errs, "spells/%s" % s.get("id"), s.get("effects", []))
+		for dt in s.get("choose_type", []):
+			if not DAMAGE_TYPES.has(dt):
+				errs.append("spells/%s: neplatný typ zranění %s" % [s.get("id"), dt])
+		_check_effects(errs, "spells/%s" % s.get("id"), s.get("effects", []), not s.get("choose_type", []).is_empty())
 		var mode: String = s.get("target", {}).get("mode", "")
 		if not ["self", "creature", "area", "point"].has(mode):
 			errs.append("spells/%s: neplatný target.mode" % s.get("id"))
@@ -64,20 +68,23 @@ static func validate_db(db: ContentDB) -> Array:
 		for ab in c.get("saves", []):
 			if not Ability.ABILITIES.has(ab):
 				errs.append("classes/%s: neplatná záchrana %s" % [c.get("id"), ab])
-		for sk in c.get("skill_choices", {}).get("from", []):
+		for sk in CharacterBuilder.skill_list(c):
 			if not Ability.SKILLS.has(sk):
 				errs.append("classes/%s: neznámá dovednost %s" % [c.get("id"), sk])
 		_check_items(errs, db, "classes/%s" % c.get("id"), c.get("equipment_a", []))
 		for fs in c.get("choices", {}).get("fighting_style", []):
 			if db.feat(fs).is_empty():
 				errs.append("classes/%s: neznámý fighting style %s" % [c.get("id"), fs])
+		_check_class_picks(errs, db, "classes/%s" % c.get("id"), c)
+		_check_class_picks(errs, db, "classes/%s/podtřída" % c.get("id"), c.get("subclass", {}))
 		var sc = c.get("spellcasting")
 		if sc is Dictionary and not Ability.ABILITIES.has(sc.get("ability", "")):
 			errs.append("classes/%s: neplatná sesílací vlastnost" % c.get("id"))
 	for sp in db.all("species"):
 		_req(errs, "species", sp, ["id", "name", "size", "speed"])
 		for ln in sp.get("lineages", {}):
-			for ct in sp["lineages"][ln].get("cantrips", []):
+			var lsp: Dictionary = sp["lineages"][ln].get("spells", {})
+			for ct in sp["lineages"][ln].get("cantrips", []) + lsp.values():
 				if db.spell(ct).is_empty():
 					errs.append("species/%s: neznámý cantrip %s" % [sp.get("id"), ct])
 	for b in db.all("backgrounds"):
@@ -93,6 +100,29 @@ static func validate_db(db: ContentDB) -> Array:
 	for f in db.all("feats"):
 		_req(errs, "feats", f, ["id", "name", "category"])
 	return errs
+
+
+static func _check_class_picks(errs: Array, db: ContentDB, who: String, c: Dictionary) -> void:
+	# Volby (picks) a seznamy kouzel povolání/podtřídy: kouzla musí existovat, id voleb nesmí být dvakrát.
+	var ids: Array = []
+	for src in [c.get("always_spells", {}), c.get("spells", {})]:
+		for L in src:
+			ids.append_array(src[L])
+	ids.append_array(c.get("free_casts", {}).keys())
+	for p in c.get("picks", []):
+		_req(errs, who, p, ["key", "level", "count", "title"])
+		var seen := {}
+		for o in p.get("options", []):
+			_req(errs, who, o, ["id", "name"])
+			if seen.has(o.get("id")):
+				errs.append("%s: volba %s je dvakrát" % [who, o.get("id")])
+			seen[o.get("id")] = true
+			ids.append_array(o.get("at_will", []))
+			for L in o.get("spells", {}):
+				ids.append_array(o["spells"][L])
+	for s in ids:
+		if db.spell(str(s)).is_empty():
+			errs.append("%s: neznámé kouzlo %s" % [who, s])
 
 
 static func _check_monster_extras(errs: Array, db: ContentDB, m: Dictionary) -> void:
@@ -289,18 +319,19 @@ static func check_encounter(en: Dictionary, m: Dictionary, db: ContentDB) -> Arr
 	return errs
 
 
-static func _check_effects(errs: Array, where: String, effects: Array) -> void:
+static func _check_effects(errs: Array, where: String, effects: Array, chosen: bool = false) -> void:
+	# chosen: kouzlo má volitelný typ zranění ("chosen" doplní sesilatel)
 	for e in effects:
 		var t: String = e.get("type", "")
 		if not EFFECT_TYPES.has(t):
 			errs.append("%s: neznámý efekt %s" % [where, t])
-		if t == "damage" and not DAMAGE_TYPES.has(e.get("damage_type", "")):
+		if t == "damage" and not DAMAGE_TYPES.has(e.get("damage_type", "")) and not (chosen and e.get("damage_type", "") == "chosen"):
 			errs.append("%s: neplatný typ zranění" % where)
 		if t == "add_condition" and not Conditions.ALL.has(e.get("condition", "")):
 			errs.append("%s: neznámý stav %s" % [where, e.get("condition")])
 		for k in ["on_hit", "on_fail", "on_success"]:
 			if e.has(k):
-				_check_effects(errs, where, e[k])
+				_check_effects(errs, where, e[k], chosen)
 
 
 static func _check_items(errs: Array, db: ContentDB, where: String, items: Array) -> void:

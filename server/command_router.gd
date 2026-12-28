@@ -4,7 +4,8 @@
 class_name CommandRouter
 extends RefCounted
 
-const SHORT_REST_RESOURCES := {"second_wind": 1, "adrenaline_rush": -1, "action_surge": -1, "channel_divinity": 1}
+const SHORT_REST_RESOURCES := {"second_wind": 1, "adrenaline_rush": -1, "action_surge": -1, "channel_divinity": 1,
+	"rage": 1, "wild_shape": 1, "focus": -1}
 
 # ServerCore vlastní router. Slabý zpětný odkaz umožní uvolnit server i kampaně.
 var _server: WeakRef
@@ -153,7 +154,9 @@ func _char_update(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dic
 	_ok(conn_id, rid)
 
 
-const LEVEL_UP_KEYS := ["spellbook", "prepared", "cantrips", "scholar", "subclass"]
+# Volby, které smí změnit postup na úroveň, a jejich typ (ze sítě může přijít cokoli).
+const LEVEL_UP_KEYS := {"spellbook": TYPE_ARRAY, "prepared": TYPE_ARRAY, "cantrips": TYPE_ARRAY, "scholar": TYPE_STRING, "subclass": TYPE_STRING,
+	"expertise": TYPE_ARRAY, "fighting_style": TYPE_STRING, "weapon_masteries": TYPE_ARRAY, "picks": TYPE_DICTIONARY, "asi": TYPE_DICTIONARY}
 
 
 func _char_resource(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
@@ -193,6 +196,12 @@ func _char_resource(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 	var cur2 := int(d["resources"][r]["current"])
 	res[r] = {"max": mx2, "current": clampi(cur2 + delta, 0, mx2)}
 	c2["resources"] = res
+	if r == "magical_cunning" and delta < 0 and cur2 > 0:
+		# Magical Cunning (minutový rituál mimo souboj): vrátí polovinu slotů Pact Magic, zaokrouhleno nahoru.
+		var sl: Dictionary = d["slots"].duplicate(true)
+		for k in sl:
+			sl[k]["current"] = mini(int(sl[k]["max"]), int(sl[k]["current"]) + int(ceil(int(sl[k]["max"]) / 2.0)))
+		c2["slots"] = sl
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": c2}, "all")])
 	_ok(conn_id, rid)
 
@@ -206,7 +215,7 @@ func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 		return
 	var lvl := CharacterBuilder.level_of(old)
 	if lvl >= CharacterBuilder.MAX_LEVEL:
-		_err(conn_id, "max_level", "Ve v1 je nejvyšší úroveň %d." % CharacterBuilder.MAX_LEVEL, rid)
+		_err(conn_id, "max_level", "Nejvyšší úroveň je zatím %d." % CharacterBuilder.MAX_LEVEL, rid)
 		return
 	if not is_dm and not CharacterBuilder.can_level_up(old):
 		_err(conn_id, "no_xp", "Na další úroveň je potřeba %d XP." % Ability.xp_for_level(lvl + 1), rid)
@@ -215,12 +224,13 @@ func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 		_err(conn_id, "in_combat", "Postup na úroveň až po souboji.", rid)
 		return
 	var db: ContentDB = camp.engine.content
-	var ch: Dictionary = old.duplicate(true)
-	ch["level"] = lvl + 1
-	var changes: Dictionary = p.get("changes", {})
-	for k in LEVEL_UP_KEYS:
-		if changes.has(k):
-			ch[k] = changes[k]
+	var raw = p.get("changes", {})
+	var changes := {}
+	if raw is Dictionary:
+		for k in LEVEL_UP_KEYS:
+			if raw.has(k) and typeof(raw[k]) == LEVEL_UP_KEYS[k]:
+				changes[k] = raw[k]
+	var ch := CharacterBuilder.with_level_changes(old, changes, db)
 	if lvl + 1 != Homebrew.SUBCLASS_LEVEL:
 		# Podtřída se volí jen při postupu na její úroveň.
 		if old.has("subclass"):
@@ -256,6 +266,12 @@ func _char_level_up(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 		var cur2 := int(old.get("slots", {}).get(k2, {}).get("current", old_max2))
 		slots[k2] = {"max": mx2, "current": clampi(cur2 + mx2 - old_max2, 0, mx2)}
 	ch["slots"] = slots
+	var free := {}
+	for s in d_new["free_casts"]:
+		var mx3 := int(d_new["free_casts"][s]["max"])
+		var o3: Dictionary = d_old["free_casts"].get(s, {"max": 0, "current": 0})
+		free[s] = {"max": mx3, "current": clampi(int(o3["current"]) + mx3 - int(o3["max"]), 0, mx3)}
+	ch["free_casts"] = free
 	var g := camp.next_group()
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch}, "all", g),
 		camp.emit(Campaign.CHARACTER_LEVELED, {"char_id": ch["id"], "name": ch.get("name", ""), "level": lvl + 1, "hp_gain": gain}, "all", g)])
@@ -1113,14 +1129,12 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 		if long_rest:
 			hp["current"] = hpmax
 			hp["temp"] = 0
-			hd["spent"] = maxi(0, int(hd.get("spent", 0)) - maxi(1, int(int(hd.get("total", 1)) / 2)))
+			hd["spent"] = 0   # pravidla 2024: dlouhý odpočinek vrací všechny kostky životů
 			for r in res:
 				if res[r] is Dictionary:
 					res[r]["current"] = int(res[r].get("max", 0))
-			for k in c.get("slots", {}):
-				c["slots"][k]["current"] = int(c["slots"][k].get("max", 0))
-			for k in c.get("free_casts", {}):
-				c["free_casts"][k]["current"] = int(c["free_casts"][k].get("max", 1))
+			c["slots"] = _refilled(d["slots"])
+			c["free_casts"] = _refilled(d["free_casts"])
 			var conds: Array = []
 			for x in c.get("conditions", []):
 				var cx: Dictionary = x if x is Dictionary else {"id": str(x)}
@@ -1148,12 +1162,54 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 					var amt := int(SHORT_REST_RESOURCES[r])
 					var mx := int(res[r].get("max", 0))
 					res[r]["current"] = mx if amt < 0 else mini(mx, int(res[r].get("current", 0)) + amt)
+			_short_rest_magic(c, d, res, camp.engine.content)
 		hp["max"] = hpmax
 		c["hp"] = hp
 		c["hit_dice"] = hd
 		c["resources"] = res
 		out[chid] = c
 	return out
+
+
+static func _refilled(src: Dictionary) -> Dictionary:
+	var out := {}
+	for k in src:
+		out[k] = {"max": int(src[k].get("max", 0)), "current": int(src[k].get("max", 0))}
+	return out
+
+
+static func _regain_slots(slots: Dictionary, budget: int) -> int:
+	# Vrátí sloty v součtu kruhů nejvýš budget (od nejvyššího kruhu); vrací, kolik kruhů obnovil.
+	var used := 0
+	var keys: Array = slots.keys()
+	keys.sort_custom(func(a, b): return int(a) > int(b))
+	for k in keys:
+		while int(k) <= budget - used and int(slots[k].get("current", 0)) < int(slots[k].get("max", 0)):
+			slots[k]["current"] = int(slots[k].get("current", 0)) + 1
+			used += int(k)
+	return used
+
+
+static func _short_rest_magic(c: Dictionary, d: Dictionary, res: Dictionary, db: ContentDB) -> void:
+	# Krátký odpočinek a kouzelníci: Pact Magic (všechny sloty), Arcane Recovery a Sorcerous Restoration (jednou za
+	# dlouhý odpočinek, použijí se samy, když je co obnovit), Font of Inspiration.
+	var lvl := int(d["level"])
+	var feats: Array = d["features"]
+	var slots: Dictionary = d["slots"].duplicate(true)
+	var sc = db.klass(str(c.get("class", ""))).get("spellcasting")
+	if sc is Dictionary and bool(sc.get("pact_magic", false)):
+		slots = _refilled(slots)
+	if feats.has("arcane_recovery") and int(res.get("arcane_recovery", {}).get("current", 0)) > 0:
+		if _regain_slots(slots, int(ceil(lvl / 2.0))) > 0:
+			res["arcane_recovery"]["current"] = 0
+	c["slots"] = slots
+	if feats.has("font_of_inspiration") and res.has("bardic_inspiration"):
+		res["bardic_inspiration"]["current"] = int(res["bardic_inspiration"].get("max", 0))
+	if feats.has("sorcerous_restoration") and int(res.get("sorcerous_restoration", {}).get("current", 0)) > 0:
+		var sp: Dictionary = res.get("sorcery_points", {})
+		if int(sp.get("current", 0)) < int(sp.get("max", 0)):
+			sp["current"] = mini(int(sp["max"]), int(sp["current"]) + int(lvl / 2))
+			res["sorcerous_restoration"]["current"] = 0
 
 
 func fog_change(camp: Campaign, p: Dictionary, reveal: bool) -> Dictionary:
