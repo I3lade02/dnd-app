@@ -78,7 +78,8 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		"moved":
 			return "%s se přesouvá (%d ft)" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("cost_ft", 0))]
 		"forced_movement":
-			return "%s je odhozen/a" % name_of(cs, str(d.get("creature_id", "")))
+			var fw := name_of(cs, str(d.get("creature_id", "")))
+			return "%s ustupuje na volné místo" % fw if str(d.get("reason", "")) == "space" else "%s je odhozen/a" % fw
 		"attack_declared":
 			return "%s útočí na %s (%s)" % [_b(name_of(cs, str(d.get("attacker_id", ""))), UISkin.TEXT),
 				name_of(cs, str(d.get("target_id", ""))), str(d.get("name", ""))]

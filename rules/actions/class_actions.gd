@@ -123,6 +123,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			var form := str(action.get("form", ""))
 			if not wild_forms(eng.content, int(actor.get("level", 1))).any(func(m): return str(m["id"]) == form):
 				return "Vyber podobu zvířete."
+			var fn := Creature.size_cells({"size": str(eng.content.monster_to_creature(form, "form").get("size", "medium"))})
+			if fn > Creature.size_cells(actor) and state.nearest_free(actor, fn, 0).x < 0:
+				return "Na tuhle podobu tu není dost místa."
 	if str(d.get("target", "")) != "" and not bool(action.get("_cost_only", false)):
 		var tg := state.creature(str(action.get("target_id", "")))
 		if tg.is_empty() or Creature.is_dead(tg):
@@ -242,6 +245,7 @@ static func _shape(eng, state: CombatState, ctx: ResolutionContext, c: Dictionar
 		"abilities": ab, "save_bonus": saves, "skill_bonus": skills, "attacks": b["attacks"], "ac": b["ac"], "ac_mage_armor": 0, "speed": b["speed"],
 		"size": b["size"], "features": feats, "portrait": b["portrait"], "attacks_per_action": maxi(int(b.get("attacks_per_action", 1)), 1),
 		"multiattack": b.get("multiattack", {}), "spells": []}})
+	MoveAction.settle_space(eng, state, ctx, str(c["id"]))
 	var lvl := int(c.get("level", 1))
 	if lvl > int(c.get("temp_hp", 0)):
 		eng.emit(state, ctx, EventTypes.TEMP_HP_SET, {"target_id": c["id"], "temp": lvl, "before": int(c.get("temp_hp", 0))})

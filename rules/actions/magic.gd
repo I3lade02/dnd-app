@@ -657,11 +657,11 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				if e.has("repeat_save"):
 					extra["repeat_save"] = {"ability": str(e["repeat_save"].get("ability", "wis")),
 						"dc": save_dc(sp, caster), "label": str(sp.get("name", sid))}
-				if e.has("escape_dc"):
-					extra["escape_dc"] = int(e["escape_dc"])
 					for k in ["on_fail", "once", "no_los"]:
 						if e["repeat_save"].has(k):
 							extra["repeat_save"][k] = e["repeat_save"][k]
+				if e.has("escape_dc"):
+					extra["escape_dc"] = int(e["escape_dc"])
 				if e.has("tag"):
 					extra["tag"] = str(e["tag"])
 				if bool(e.get("ends_on_damage", false)):

@@ -33,9 +33,8 @@ func _initialize() -> void:
 		if n is AcceptDialog:
 			n.queue_free()
 	var ts := TableScreen.new()
-	ts.cs = cs
-	ts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cm.ui.add_child(ts)
+	ts.setup(cs)
+	cm._set_screen(ts, "table")
 	await _wait(0.2)
 	ts._show_read(hs.back())
 	await _wait(0.4)

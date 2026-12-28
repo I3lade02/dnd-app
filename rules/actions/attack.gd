@@ -119,7 +119,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 # útok, který tam není, je samostatná akce (jeden útok). Postavy (prázdné omezení) útoky kombinují libovolně.
 
 static func multi_caps(c: Dictionary) -> Dictionary:
-	return c.get("multiattack", {}).get("attacks", {})
+	var ma = c.get("multiattack")      # po návratu z Wild Shape tu může být i null
+	return ma.get("attacks", {}) if ma is Dictionary else {}
 
 
 static func _multi_used(eng, state: CombatState, c: Dictionary) -> Dictionary:

@@ -98,6 +98,36 @@ func creature_cells(exclude: Array = []) -> Dictionary:
 	return out
 
 
+func fits(c: Dictionary, cell: Vector2i, n: int) -> bool:
+	# Vejde se tvor (n×n) na místo? Volná políčka na mapě a žádná zeď uvnitř jeho prostoru.
+	var g := grid()
+	var others := creature_cells([c["id"]])
+	for dy in n:
+		for dx in n:
+			var p := cell + Vector2i(dx, dy)
+			if g.is_blocked(p) or others.has(p):
+				return false
+			if (dx > 0 and not g.can_step(p - Vector2i(1, 0), p)) or (dy > 0 and not g.can_step(p - Vector2i(0, 1), p)):
+				return false
+	return true
+
+
+func nearest_free(c: Dictionary, n: int, max_r: int = 3) -> Vector2i:
+	# Nejbližší místo, kam se tvor vejde: nejdřív tak, aby stál i na svém původním políčku. (-1, -1) = není.
+	var pos := Creature.pos(c)
+	for dy in n:
+		for dx in n:
+			if fits(c, pos - Vector2i(dx, dy), n):
+				return pos - Vector2i(dx, dy)
+	for r in range(1, max_r + 1):
+		for y in range(pos.y - r, pos.y + r + 1):
+			for x in range(pos.x - r, pos.x + r + 1):
+				var p := Vector2i(x, y)
+				if TacticalGrid.dist_cells(p, pos) == r and fits(c, p, n) and grid().has_los(pos, p):
+					return p
+	return Vector2i(-1, -1)
+
+
 func creature_at(cell: Vector2i) -> String:
 	for c in creatures():
 		if not Creature.blocks_space(c):

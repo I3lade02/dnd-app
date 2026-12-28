@@ -151,6 +151,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		var exp := TacticalGrid.v2i(step["expect"])
 		if Creature.pos(c) != exp or Creature.current_speed(c) <= 0 or Conditions.is_incapacitated(c) or (step.has("upright") and Conditions.has(c, "prone")):
 			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s zastavuje pohyb." % c.get("name", "")})
+			settle_space(eng, state, ctx, cid)
 			return CONT
 	# Odpověď na výzvu k příležitostnému útoku.
 	if step.has("pending_oa"):
@@ -238,9 +239,26 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	if segment.size() > 0:
 		eng.emit(state, ctx, EventTypes.MOVED, {"creature_id": cid, "path": segment, "cost_ft": seg_cost, "move_left": move_left})
 	_check_grapple_range(eng, state, ctx, cid)
+	if path.size() > 0:
+		settle_space(eng, state, ctx, cid)
 	if not thorns.is_empty():
 		ctx.push_front(_thorn_steps(state, cid, thorns))
 	return CONT
+
+
+static func settle_space(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Kdo zůstal stát v prostoru jiného tvora (přerušený průchod, zvětšení při Wild Shape), uhne na nejbližší volné místo.
+	var c := state.creature(cid)
+	if c.is_empty() or Creature.is_dead(c):
+		return
+	var n := Creature.size_cells(c)
+	var pos := Creature.pos(c)
+	if state.fits(c, pos, n):
+		return
+	var to := state.nearest_free(c, n)
+	if to.x >= 0 and to != pos:
+		eng.emit(state, ctx, EventTypes.FORCED_MOVEMENT, {"creature_id": cid, "from": [pos.x, pos.y], "to": [to.x, to.y], "reason": "space"})
+		_check_grapple_range(eng, state, ctx, cid)
 
 
 static func _thorn_steps(state: CombatState, cid: String, thorns: Dictionary) -> Array:

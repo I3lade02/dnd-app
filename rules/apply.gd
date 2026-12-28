@@ -162,7 +162,10 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			else:
 				var back: Dictionary = c.get("shape_orig", {})
 				for k in back:
-					c[k] = back[k]
+					if back[k] == null:
+						c.erase(k)       # pole, které tvor před proměnou neměl
+					else:
+						c[k] = back[k]
 				c.erase("shape_orig")
 				c.erase("shape")
 		EventTypes.HIDDEN_CHANGED:
