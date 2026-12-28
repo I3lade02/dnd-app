@@ -596,4 +596,9 @@ Pro změny map vznikla větev `maps-v2`.
 - **MON-2 – hoření.** Efekt `start_turn_damage` s `burning: true`, nesčítá se. Akce „Uhasit se“ ho zruší a tvor je Prone.
 - **MON-3 – vysátá Síla.** Efekt `str_drain` zhorší útoky Silou, záchrany a Athletics (`Creature.str_shift`). Do uložené postavy se nepíše.
 - **MON-4 – Redirect Attack.** Ptá se před hodem na útok, i u kouzel s útočným hodem. Volitelné reakce monster bez odpovědi = ne.
+- **KOU-1 – volba při seslání.** `options` v kouzle (seznam, nebo `skills` | `abilities` | `damage_types`), v akci klíč `option`. Hodnota
+  se do efektu dosadí za `$option`, efekt s `option` platí jen pro danou volbu. Bez volby platí první možnost.
+- **KOU-2 – Enlarge/Reduce.** Velikost žetonu se nemění (stejně jako u Large Form), počítá se jen Síla a zranění. Spojenec záchranu nehází
+  (`willing_ok`).
+- **KOU-3 – Plant Growth a Gust of Wind.** Porost je zóna `overgrown` (políčko stojí čtyřnásobek), vítr čára s `width_ft: 10`.
 - **DM-1 – přesun žetonu.** Když se tvor na vybrané pole nevejde, server ho postaví na nejbližší volné místo.

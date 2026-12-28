@@ -459,6 +459,8 @@ func _cast(eng: RulesEngine, st: CombatState, c: Dictionary, tgt: Dictionary, al
 		a["metamagic"] = str(_pick(MagicAction.METAMAGIC.keys()))
 	if sp.get("choose_type", []).size() > 0:
 		a["damage_type"] = str(_pick(sp["choose_type"]))
+	if not MagicAction.options(sp).is_empty() and rng.randf() < 0.9:
+		a["option"] = str(_pick(MagicAction.options(sp))["id"])
 	match str(sp.get("target", {}).get("mode", "creature")):
 		"self":
 			a["targets"] = [c["id"]]

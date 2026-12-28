@@ -585,7 +585,7 @@ func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dic
 	_hint("Vyber cíl")
 
 
-func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false, dtype: String = "") -> void:
+func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false, dtype: String = "", option: String = "") -> void:
 	var sp: Dictionary = eng.content.spell(spell_id)
 	var actor := cs.combat_state().creature(actor_id)
 	var base := {"type": "cast", "spell_id": spell_id, "slot_level": slot, "free": free}
@@ -596,10 +596,16 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 		base["metamagic"] = actions.metamagic
 	var choices: Array = sp.get("choose_type", [])
 	if choices.size() > 0 and dtype == "" and not repeat and str(actor.get("breath_type", "")) == "":
-		_choose_damage_type(choices, func(t): _begin_spell(spell_id, slot, free, repeat, t))
+		_choose(choices.map(func(t): return {"id": str(t), "name": "Zranění: %s" % str(EventFormat.DMG_CS.get(str(t), t))}), func(t): _begin_spell(spell_id, slot, free, repeat, t))
+		return
+	var opts := MagicAction.options(sp)
+	if opts.size() > 0 and option == "" and not repeat:
+		_choose(opts, func(o): _begin_spell(spell_id, slot, free, repeat, dtype, o))
 		return
 	if dtype != "":
 		base["damage_type"] = dtype
+	if option != "":
+		base["option"] = option
 	var tmode := str(sp.get("target", {}).get("mode", "creature"))
 	if tmode == "self":
 		var a := base.duplicate()
@@ -632,11 +638,12 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 		show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
 
 
-func _choose_damage_type(types: Array, cb: Callable) -> void:
+func _choose(opts: Array, cb: Callable) -> void:
+	# Volba při seslání: typ zranění, dovednost, vlastnost…
 	var m := PopupMenu.new()
-	for i in types.size():
-		m.add_item("Zranění: %s" % str(EventFormat.DMG_CS.get(str(types[i]), types[i])), i)
-	m.id_pressed.connect(func(i): cb.call(str(types[i])))
+	for i in opts.size():
+		m.add_item(str(opts[i]["name"]), i)
+	m.id_pressed.connect(func(i): cb.call(str(opts[i]["id"])))
 	m.popup_hide.connect(m.queue_free)
 	add_child(m)
 	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))

@@ -38,10 +38,11 @@ func grid() -> TacticalGrid:
 	if _grid == null:
 		_grid = TacticalGrid.from_data(data.get("grid", {}))
 		for z in Zones.all(self):
-			if bool(z.get("difficult", false)):
+			var bit := TacticalGrid.R_OVERGROWN if bool(z.get("overgrown", false)) else (TacticalGrid.R_DIFFICULT if bool(z.get("difficult", false)) else 0)
+			if bit != 0:
 				for c in Zones.cell_set(z):
 					if _grid.in_bounds(c):
-						_grid.regions[_grid.idx(c)] |= TacticalGrid.R_DIFFICULT
+						_grid.regions[_grid.idx(c)] |= bit
 	return _grid
 
 

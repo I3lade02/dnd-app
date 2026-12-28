@@ -29,6 +29,37 @@ static func spell_for(eng, ctx: ResolutionContext, spell_id: String, caster: Dic
 	return str_to_var(var_to_str(sp).replace("\"chosen\"", "\"%s\"" % dt))
 
 
+const DAMAGE_OPTIONS := {"acid": "kyselina", "bludgeoning": "drtivé", "cold": "chlad", "fire": "oheň", "lightning": "blesk", "necrotic": "nekrotické",
+	"piercing": "bodné", "poison": "jed", "radiant": "zářivé", "slashing": "sečné", "thunder": "hrom"}
+
+
+static func options(sp: Dictionary) -> Array:
+	# Volba při seslání [{id, name}]: seznam v kouzle, nebo "skills" (Guidance) | "abilities" (Enhance Ability) | "damage_types" (Resistance).
+	var o = sp.get("options", [])
+	if o is Array:
+		return o
+	match str(o):
+		"skills":
+			return Ability.SKILL_NAMES.keys().map(func(k): return {"id": k, "name": Ability.SKILL_NAMES[k]})
+		"abilities":
+			return ["str", "dex", "int", "wis", "cha"].map(func(k): return {"id": k, "name": ABILITY_OPTIONS[k]})
+		"damage_types":
+			return DAMAGE_OPTIONS.keys().map(func(k): return {"id": k, "name": DAMAGE_OPTIONS[k]})
+	return []
+
+
+const ABILITY_OPTIONS := {"str": "Síla", "dex": "Obratnost", "int": "Inteligence", "wis": "Moudrost", "cha": "Charisma"}
+
+
+static func option_of(sp: Dictionary, picked: String) -> Dictionary:
+	# Zvolená možnost; bez volby první v seznamu.
+	var all := options(sp)
+	for o in all:
+		if str(o["id"]) == picked:
+			return o
+	return all[0] if not all.is_empty() else {}
+
+
 static func sid_is_item(sp: Dictionary) -> bool:
 	return str(sp.get("id", "")).begins_with("item:")
 
@@ -142,6 +173,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			return "Kouzlo teď neběží."
 		if str(sp.get("repeat", {}).get("when", "")) == "mark_down" and mark_alive(state, actor["id"], sid):
 			return "Přesunout jde až po smrti cíle."
+	var picked := str(action.get("option", ""))
+	if picked != "" and not options(sp).any(func(o): return str(o["id"]) == picked):
+		return "Neznámá volba kouzla."
 	var mmb := _metamagic_block(actor, sp, action)
 	if mmb != "":
 		return mmb
@@ -278,7 +312,7 @@ static func area_cells_for(state: CombatState, actor: Dictionary, sp: Dictionary
 	# Fog Cloud: vyšší slot zvětší oblast.
 	var size := int(t.get("size_ft", 5)) + int(sp.get("upcast", {}).get("size_per_level", 0)) * maxi(0, slot - int(sp.get("level", 0)))
 	return state.grid().area_cells(str(t.get("shape", "sphere")), size, Creature.pos(actor),
-		TacticalGrid.v2i(point), from_self)
+		TacticalGrid.v2i(point), from_self, int(t.get("width_ft", 5)))
 
 
 static func creatures_in_cells(state: CombatState, cells: Array, exclude: String = "") -> Array:
@@ -524,6 +558,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var repeat := bool(a.get("repeat", false))
 	var rep := repeat_effect(c, sid) if repeat else {}
 	ctx.vars["dtype"] = str(rep.get("dtype", a.get("damage_type", "")))
+	ctx.vars["option"] = str(a.get("option", ""))
 	var mm := str(a.get("metamagic", ""))
 	ctx.vars["metamagic"] = mm
 	var sp := spell_for(eng, ctx, sid, c)
@@ -799,17 +834,19 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 						fields["name"] = sid
 					"mage_armor":
 						kind = "mage_armor"
-					"guidance":
-						kind = "guidance"
-						fields["skill"] = str(ctx.action.get("skill", "perception"))
 					"attack":
 						kind = "attack_bonus"
 						fields["value"] = int(e.get("value", 0))
 					_:
 						kind = stat
 						fields["value"] = e.get("value", 0)
+				var opt := option_of(sp, str(ctx.vars.get("option", "")))
+				if not opt.is_empty():
+					if str(e.get("option", opt["id"])) != str(opt["id"]):
+						continue      # účinek patří k jiné volbě
+					fields["name"] = "%s (%s)" % [sp.get("name", sid), opt["name"]]
 				for k in e.get("fields", {}):
-					fields[k] = e["fields"][k]
+					fields[k] = str(opt.get("id", "")) if str(e["fields"][k]) == "$option" else e["fields"][k]
 				if fields.has("dice") and stat == "aura_damage":
 					fields["dice"] = scale_dice(str(fields["dice"]), sp, caster, slot)
 				if stat == "start_turn_temp":
@@ -957,6 +994,10 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 	if heightened:
 		ctx.vars["heightened_used"] = true
 	var slot := int(step.get("slot", 0))
+	if bool(e.get("willing_ok", false)) and not Creature.is_hostile(c, t):
+		# Spojenec se kouzlu nebrání (Enlarge/Reduce).
+		ctx.push_front(effect_steps(eng, state, ctx, sp, c, t["id"], e.get("on_fail", []), slot, false))
+		return CONT
 	var shared: Dictionary = step.get("shared", {})
 	var cover := 0
 	if not bool(e.get("ignore_cover", false)) and str(e.get("ability", "")) == "dex":

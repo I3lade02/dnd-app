@@ -967,6 +967,8 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	if mode == "adv":
 		for b in atk.get("bonus_if_advantage", []):
 			parts.append({"dice": b.get("dice", ""), "bonus": 0, "type": b.get("type", "")})
+	if is_weapon and Creature.has_effect(a, "enlarge") and not parts.is_empty():
+		parts.append({"dice": "1d4", "bonus": 0, "type": parts[0].get("type", "bludgeoning")})
 	if not step.has("_sneak"):
 		step["_sneak"] = sneak_attack_eligible(eng, state, a, t, atk, mode)
 	if not step.has("_riders"):
@@ -1060,6 +1062,8 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 		eng.set_flag(state, ctx, a["id"], "sneak_used")
 	if savage_used:
 		eng.set_flag(state, ctx, a["id"], "savage_used")
+	if is_weapon and Creature.has_effect(a, "reduce") and out_parts.size() > 0:
+		out_parts[0]["amount"] = maxi(mini(1, int(out_parts[0]["amount"])), int(out_parts[0]["amount"]) - eng.dice.roll_die(4))
 	if Creature.has_effect(a, "str_dis") and out_parts.size() > 0:
 		out_parts[0]["amount"] = maxi(0, int(out_parts[0]["amount"]) - eng.dice.roll_die(8))
 	ctx.push_front([{"op": "attack.dmg_react", "target": t["id"], "source": a["id"], "parts": out_parts, "crit": crit},

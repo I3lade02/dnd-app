@@ -160,7 +160,10 @@ static func base_speed(c: Dictionary) -> int:
 static func current_speed(c: Dictionary) -> int:
 	if Conditions.speed_zero(c) or has_effect(c, "speed_zero"):
 		return 0
-	var sp := base_speed(c) - 5 * Conditions.exhaustion_level(c)
+	var base := base_speed(c)
+	for e in effects_of(c, "fly_speed"):
+		base = maxi(base, int(e.get("value", 60)))
+	var sp := base - 5 * Conditions.exhaustion_level(c)
 	# Snížení rychlosti: efekty stejného jména se neskládají (max), různé se sčítají.
 	var by_name := {}
 	for e in effects_of(c, "speed_penalty"):

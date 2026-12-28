@@ -26,7 +26,7 @@ const TOP := {"char_id": S, "to_char_id": S, "op": S, "mod": S, "actor_id": S, "
 	"map": MAP, "encounter": ENCOUNTER, "world": D, "obj": D, "safety": D, "light": D,
 	"to": STR_OR_CELL, "action": ACTION, "choices": CHOICES, "changes": CHANGES}
 
-const ACTION_KEYS := {"type": S, "attack_id": S, "target_id": S, "spell_id": S, "variant": S, "shove": S, "mode": S, "form": S, "damage_type": S,
+const ACTION_KEYS := {"type": S, "attack_id": S, "target_id": S, "spell_id": S, "variant": S, "shove": S, "mode": S, "form": S, "damage_type": S, "option": S,
 	"metamagic": S, "door_id": S, "mount_id": S, "trigger": S, "skill": S, "slot_level": I, "as_bonus": B, "as_haste": B, "free": B, "repeat": B,
 	"targets": AS, "riders": AS, "point": CELL, "to": CELL, "path": AC}
 

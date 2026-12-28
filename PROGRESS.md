@@ -215,6 +215,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Vlastnosti ze statblocků: smrad (Ghast), Rampage (gnoll, hyena), aura a hoření (Fire Elemental, i Alchemist's Fire), vysátá Síla
   a Shadow Stealth (Shadow), kletba mumie, Redirect Attack (Goblin Boss), Gore (Minotaur), kousnutí po sražení (Allosaurus),
   Charge (Troll), rozběh kozy, zobák Blood Hawka, Life Bond přivolaného oře.
+- [x] Kouzla s volbou při seslání: Guidance se konečně ptá na dovednost (do té doby platila jen na Perception), Resistance na typ zranění,
+  Enhance Ability na vlastnost, Enlarge/Reduce na směr. K tomu Suggestion, Fly, Gust of Wind a Plant Growth; Potion of Growth.
 - [ ] Dál řeší DM: spolknutí (obří žába a ropucha), Blink, Ink Cloud, proměny Impa a Quasita, chůze skrz zdi u duchů, vysátá Síla a kletba mumie mezi boji.
 
 ## Známé chyby a omezení

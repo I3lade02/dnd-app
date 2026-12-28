@@ -263,13 +263,16 @@
    {
     "type": "modifier",
     "stat": "guidance",
-    "dice": "1d4",
     "ends": {
      "type": "concentration"
+    },
+    "fields": {
+     "skill": "$option"
     }
    }
   ],
-  "desc": "Dotek: zvolená dovednost +1d4 k ověřením (koncentrace)."
+  "desc": "Dotek: zvolená dovednost +1d4 k ověřením (koncentrace).",
+  "options": "skills"
  },
  {
   "id": "light",
@@ -584,11 +587,25 @@
   "concentration": true,
   "duration": "1 minute",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Dotek: zvolený typ zranění sníží o 1d4 (1× za tah). Ve v1 vyhodnocuje DM."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "resist_die",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "dtype": "$option"
+    }
+   }
+  ],
+  "desc": "Dotek: zvolený typ zranění má spojenec o 1d4 nižší (jednou za tah).",
+  "options": "damage_types"
  },
  {
   "id": "sacred_flame",
@@ -3518,11 +3535,28 @@
   "concentration": true,
   "duration": "concentration, up to 1 hour",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Výhoda na ověření zvolené vlastnosti."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "check_adv",
+    "ends": {
+     "type": "concentration"
+    },
+    "fields": {
+     "ability": "$option"
+    }
+   }
+  ],
+  "desc": "Dotek: výhoda na ověření zvolené vlastnosti.",
+  "options": "abilities",
+  "upcast": {
+   "targets_per_level": 1
+  }
  },
  {
   "id": "enlarge_reduce",
@@ -3545,11 +3579,47 @@
   "concentration": true,
   "duration": "concentration, up to 1 minute",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Zvětší nebo zmenší tvora či předmět."
+  "effects": [
+   {
+    "type": "save",
+    "ability": "con",
+    "willing_ok": true,
+    "on_fail": [
+     {
+      "type": "modifier",
+      "stat": "enlarge",
+      "option": "enlarge",
+      "ends": {
+       "type": "concentration"
+      }
+     },
+     {
+      "type": "modifier",
+      "stat": "reduce",
+      "option": "reduce",
+      "ends": {
+       "type": "concentration"
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Zvětšený má výhodu na ověření a záchrany Síly a +1d4 ke zranění zbraní, zmenšený nevýhodu a −1d4. Nepřítel hází záchranu CON. Velikost na mapě se nemění.",
+  "options": [
+   {
+    "id": "enlarge",
+    "name": "Zvětšit"
+   },
+   {
+    "id": "reduce",
+    "name": "Zmenšit"
+   }
+  ]
  },
  {
   "id": "enthrall",
@@ -3772,11 +3842,33 @@
   "concentration": true,
   "duration": "concentration, up to 1 minute",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "line",
+   "size_ft": 60,
+   "width_ft": 10,
+   "origin": "self"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Pruh silného větru 60 stop odstrkuje."
+  "effects": [
+   {
+    "type": "save",
+    "ability": "str",
+    "on_fail": [
+     {
+      "type": "push",
+      "distance_ft": 15
+     }
+    ]
+   }
+  ],
+  "desc": "Pruh větru 60 × 10 stop: záchrana STR, jinak odhození o 15 stop; znovu i na konci tahu v pruhu. Bonusovou akcí změníš směr.",
+  "zone": {
+   "cast": true,
+   "end": true,
+   "color": "#cfe0ea"
+  },
+  "repeat": {
+   "cast": "bonus"
+  }
  },
  {
   "id": "heat_metal",
@@ -4817,11 +4909,28 @@
   "concentration": true,
   "duration": "concentration, up to 8 hours",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Záchrana WIS, jinak cíl splní rozumný návrh."
+  "effects": [
+   {
+    "type": "save",
+    "ability": "wis",
+    "on_fail": [
+     {
+      "type": "add_condition",
+      "condition": "charmed",
+      "ends": {
+       "type": "concentration"
+      },
+      "ends_on_damage": true
+     }
+    ]
+   }
+  ],
+  "desc": "Záchrana WIS, jinak je cíl Charmed a plní rozumný návrh (co dělá, určí DM). Končí, když ho zraníte."
  },
  {
   "id": "warding_bond",
@@ -5436,11 +5545,25 @@
   "concentration": true,
   "duration": "concentration, up to 10 minutes",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Dotek: rychlost letu 60 stop."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "fly_speed",
+    "ends": {
+     "type": "concentration"
+    },
+    "value": 60
+   }
+  ],
+  "desc": "Dotek: spojenec má rychlost 60 stop letem. Výšku a přelet terénu řeší DM.",
+  "upcast": {
+   "targets_per_level": 1
+  }
  },
  {
   "id": "gaseous_form",
@@ -5832,11 +5955,18 @@
   "concentration": false,
   "duration": "instant",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 100,
+   "origin": "point",
+   "range_ft": 150
   },
   "effects": [],
-  "utility": true,
-  "desc": "Bujný porost, nebo úrodný rok."
+  "desc": "Bujný porost v okruhu 100 stop: každé políčko stojí čtyřnásobek pohybu.",
+  "zone": {
+   "overgrown": true,
+   "color": "#3f7a34"
+  }
  },
  {
   "id": "protection_from_energy",

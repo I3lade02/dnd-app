@@ -1,5 +1,5 @@
 # zones.gd – oblasti kouzel, které zůstávají na mapě (Darkness, Fog Cloud, Web, Grease, Spike Growth, Moonbeam…).
-# Zóna leží v souboji: combat.zones[id] = {id, spell_id, name, source_id, slot, cells: [[x, y]…], obscure, difficult, silence,
+# Zóna leží v souboji: combat.zones[id] = {id, spell_id, name, source_id, slot, cells: [[x, y]…], obscure, difficult, silence, overgrown,
 #   enter, start, end, per_5ft, color, ends}. Vznikne sesláním (spell.zone), zmizí s koncentrací, novým sesláním nebo rukou DM.
 # obscure: "heavy" (mlha – nevidí nikdo dovnitř, ven ani skrz) | "dark" (magická tma – totéž, jen Devil's Sight a truesight ji prohlédnou)
 class_name Zones
@@ -29,7 +29,7 @@ static func at(state: CombatState, cells: Array) -> Array:
 static func make(sp: Dictionary, caster_id: String, slot: int, cells: Array, id: String, concentration: bool) -> Dictionary:
 	var z: Dictionary = sp["zone"]
 	return {"id": id, "spell_id": str(sp.get("id", "")), "name": str(sp.get("name", "")), "source_id": caster_id, "slot": slot, "cells": cells,
-		"obscure": str(z.get("obscure", "")), "difficult": bool(z.get("difficult", false)), "silence": bool(z.get("silence", false)),
+		"obscure": str(z.get("obscure", "")), "difficult": bool(z.get("difficult", false)), "silence": bool(z.get("silence", false)), "overgrown": bool(z.get("overgrown", false)),
 		"enter": bool(z.get("enter", false)), "start": bool(z.get("start", false)), "end": bool(z.get("end", false)),
 		"per_5ft": z.get("per_5ft", {}).duplicate(), "color": str(z.get("color", "#8899aa")),
 		"ends": {"type": "concentration", "of": caster_id} if concentration else {"type": "long"}}

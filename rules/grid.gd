@@ -21,6 +21,7 @@ const R_DIFFICULT := 1
 const R_WATER := 2
 const R_BLOCKED := 4
 const R_HAZARD := 8
+const R_OVERGROWN := 16      # jen ze zóny Plant Growth: každé políčko stojí čtyřnásobek
 const REGION_BITS := {"difficult": R_DIFFICULT, "water": R_WATER, "blocked": R_BLOCKED, "hazard": R_HAZARD}
 
 var w: int = 1
@@ -326,6 +327,10 @@ func is_difficult(c: Vector2i) -> bool:
 	return in_bounds(c) and (regions[idx(c)] & (R_DIFFICULT | R_WATER)) != 0
 
 
+func is_overgrown(c: Vector2i) -> bool:
+	return in_bounds(c) and (regions[idx(c)] & R_OVERGROWN) != 0
+
+
 func is_water(c: Vector2i) -> bool:
 	return in_bounds(c) and (regions[idx(c)] & R_WATER) != 0
 
@@ -459,7 +464,7 @@ static func cover_bonus(level: int) -> int:
 
 # --- Plošné oblasti -------------------------------------------------------------------------------
 
-func area_cells(shape: String, size_ft: int, origin_cell: Vector2i, aim_cell: Vector2i, from_self: bool) -> Array:
+func area_cells(shape: String, size_ft: int, origin_cell: Vector2i, aim_cell: Vector2i, from_self: bool, width_ft: int = 5) -> Array:
 	# Políčko patří do oblasti, když jeho střed leží v tvaru A čára z počátku oblasti do středu políčka
 	# neprotne úsečku, která dává krytí (zdi zastaví Burning Hands i Thunderwave).
 	var out: Array = []
@@ -526,7 +531,12 @@ func area_cells(shape: String, size_ft: int, origin_cell: Vector2i, aim_cell: Ve
 						if perp <= t / 2.0 + 0.01:
 							out.append(cc)
 					else:
-						if perp <= 0.5 + 0.01:
+						# Sudá šířka (Gust of Wind, 10 stop) je posunutá o půl políčka na jednu stranu.
+						var w2 := width_ft / 10.0
+						if width_ft <= 5:
+							if perp <= 0.5 + 0.01:
+								out.append(cc)
+						elif absf(rel.x * dir2.y - rel.y * dir2.x - (0.5 if width_ft % 10 == 0 else 0.0)) <= w2 - 0.01:
 							out.append(cc)
 	var filtered: Array = []
 	for cc in out:
@@ -646,14 +656,19 @@ func step_cost(to: Vector2i, n: int, occupancy: Dictionary, crawl: bool) -> int:
 	var extra := 0
 	var diff := false
 	var pass_through := false
+	var thick := false
 	for dy in n:
 		for dx in n:
 			var c := Vector2i(to.x + dx, to.y + dy)
 			if is_difficult(c):
 				diff = true
+			if is_overgrown(c):
+				thick = true
 			if occupancy.get(c, "") == "pass":
 				pass_through = true
-	if diff or pass_through:
+	if thick:
+		extra += 15
+	elif diff or pass_through:
 		extra += 5
 	if crawl:
 		extra += 5

@@ -802,6 +802,19 @@ func damage_after_defenses(t: Dictionary, amount: int, dtype: String) -> int:
 	return v
 
 
+func _resist_die(state: CombatState, ctx: ResolutionContext, t: Dictionary, amount: int, dtype: String) -> int:
+	# Resistance (cantrip): zvolený typ zranění −1d4, jednou za tah. Odečítá se před rezistencemi.
+	if amount <= 0 or flag(state, t["id"], "resist_die"):
+		return amount
+	for e in Creature.effects_of(t, "resist_die"):
+		if str(e.get("dtype", "")) == dtype:
+			var r := mini(amount, dice.roll_die(4))
+			set_flag(state, ctx, t["id"], "resist_die")
+			emit(state, ctx, EventTypes.NOTE, {"text": "Resistance: %s utrží o %d míň." % [t.get("name", ""), r]})
+			return amount - r
+	return amount
+
+
 func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	# step: {target, parts: [{amount, type}], source, crit, magic_missile}
 	var tid: String = step["target"]
@@ -815,7 +828,7 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	var types: Array = []
 	for p in step.get("parts", []):
 		var dt: String = p.get("type", "")
-		var v := damage_after_defenses(t, int(p.get("amount", 0)), dt)
+		var v := damage_after_defenses(t, _resist_die(state, ctx, t, int(p.get("amount", 0)), dt), dt)
 		if dt == "thunder" and v > 0 and Zones.in_silence(state, t):
 			v = 0   # Silence: uvnitř imunita vůči hromu
 		total += v
@@ -990,6 +1003,12 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 	if state.sun_hurts(c, true):
 		dis = true
 		reasons.append("slunce")
+	if ability == "str" and Creature.has_effect(c, "enlarge"):
+		adv = true
+		reasons.append("Enlarge")
+	if ability == "str" and Creature.has_effect(c, "reduce"):
+		dis = true
+		reasons.append("Reduce")
 	if ability == "str" and Creature.has_effect(c, "str_dis"):
 		dis = true
 		reasons.append("Ray of Enfeeblement")
@@ -1132,7 +1151,7 @@ func inspiration_bonus(state: CombatState, ctx: ResolutionContext, step: Diction
 	return v
 
 
-func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
+func check_mode(state: CombatState, c: Dictionary, skill: String, ability: String = "") -> Dictionary:
 	var adv := false
 	var dis := false
 	var reasons: Array = []
@@ -1145,6 +1164,17 @@ func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
 	if Conditions.has(c, "frightened"):
 		dis = true
 		reasons.append("Frightened")
+	var ab := ability if ability != "" else str(Ability.SKILLS.get(skill, ""))
+	for e in Creature.effects_of(c, "check_adv"):
+		if str(e.get("ability", "")) == ab:
+			adv = true
+			reasons.append("Enhance Ability")
+	if ab == "str" and Creature.has_effect(c, "enlarge"):
+		adv = true
+		reasons.append("Enlarge")
+	if ab == "str" and Creature.has_effect(c, "reduce"):
+		dis = true
+		reasons.append("Reduce")
 	for e in Creature.effects_of(c, "help_check"):
 		adv = true
 		reasons.append("Help")
@@ -1171,7 +1201,7 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 		return CONT
 	var skill: String = step.get("skill", "")
 	var ability: String = step.get("ability", Ability.SKILLS.get(skill, "str"))
-	var m := check_mode(state, c, skill)
+	var m := check_mode(state, c, skill, ability)
 	var mode: String = m["mode"]
 	var sides: Array = [20] if Dice.d20_count(mode) == 1 else [20, 20]
 	var guidance := false
