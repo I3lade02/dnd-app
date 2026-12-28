@@ -156,7 +156,7 @@ func test_old_grid_in_combat_events() -> void:
 
 
 func test_old_campaign_loads_as_v2() -> void:
-	var dir := "user://test_map_migration_%d" % Time.get_ticks_usec()
+	var dir := tmp_dir("test_map_migration")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var v1 := _v1()
 	var evs := [

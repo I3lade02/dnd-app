@@ -7,7 +7,7 @@ var inbox: Dictionary = {}
 
 
 func _core() -> ServerCore:
-	var dir := OS.get_user_data_dir().path_join("test_assets_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("test_assets")
 	inbox = {}
 	var c := ServerCore.new(dir, true, func(cid: int, text: String):
 		if not inbox.has(cid):
@@ -65,7 +65,7 @@ func _upload(core: ServerCore, conn: int, bytes: PackedByteArray, sha: String = 
 
 
 func test_store_checks() -> void:
-	var st := AssetStore.new(OS.get_user_data_dir().path_join("test_assets_st_%d" % Time.get_ticks_usec()))
+	var st := AssetStore.new(tmp_dir("test_assets_st"))
 	var png := _png(40, 30)
 	assert_eq(AssetStore.sniff_mime(png), "image/png")
 	var r := st.store(png, "image/png", "u1", "c1")
@@ -207,7 +207,7 @@ func test_download_access_and_resume() -> void:
 func test_client_cache_loopback() -> void:
 	# DM nahraje přes AssetCache (loopback), hráč stáhne do vlastní cache a dostane texturu; přerušené stahování
 	# pokračuje po resume().
-	var dir := OS.get_user_data_dir().path_join("test_assets_lb_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("test_assets_lb")
 	var core := ServerCore.new(dir, true)
 	core.log_enabled = false
 	var dm := LoopbackClient.new(core)

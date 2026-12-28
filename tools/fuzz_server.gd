@@ -28,6 +28,8 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
 	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way"]
 
+const TestBase = preload("res://tests/test_base.gd")      # dočasná složka, po běhu se smaže
+
 var catcher := Runner.ErrorCatcher.new()
 var rng := RandomNumberGenerator.new()
 var problems := {}
@@ -49,6 +51,7 @@ func _initialize() -> void:
 			trace = FileAccess.open(a.substr(8), FileAccess.WRITE)
 	run(n, seed0)
 	print("Zpráv %d, druhů problémů: %d" % [n, problems.size()])
+	TestBase.remove_tmp()
 	for p in problems:
 		print("  %d× %s\n      poprvé: %s" % [problems[p][0], p, problems[p][1]])
 	quit(1 if problems.size() > 0 else 0)
@@ -56,7 +59,7 @@ func _initialize() -> void:
 
 func run(n: int, seed_v: int) -> void:
 	rng.seed = seed_v
-	var dir := OS.get_user_data_dir().path_join("fuzz_srv_%d_%d" % [seed_v, Time.get_ticks_usec()])
+	var dir: String = TestBase.tmp_dir("fuzz_srv_%d" % seed_v)
 	core = _start(dir)
 	for i in n:
 		_one()

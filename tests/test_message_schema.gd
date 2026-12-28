@@ -6,7 +6,7 @@ const F = preload("res://tests/fixtures.gd")
 
 
 func _core() -> ServerCore:
-	var core := ServerCore.new(OS.get_user_data_dir().path_join("test_ms_%d" % Time.get_ticks_usec()), true, func(_c, _t): pass)
+	var core := ServerCore.new(tmp_dir("test_ms"), true, func(_c, _t): pass)
 	core.log_enabled = false
 	for pair in [[1, "dm"], [2, "hrac1"]]:
 		core.connect_client(pair[0])

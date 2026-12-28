@@ -9,7 +9,7 @@ var inbox: Dictionary = {}
 
 func _core() -> ServerCore:
 	inbox = {}
-	var c := ServerCore.new(OS.get_user_data_dir().path_join("test_co_%d" % Time.get_ticks_usec()), true, func(cid: int, text: String):
+	var c := ServerCore.new(tmp_dir("test_co"), true, func(cid: int, text: String):
 		if not inbox.has(cid):
 			inbox[cid] = []
 		inbox[cid].append(Protocol.parse(text)))

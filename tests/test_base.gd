@@ -6,6 +6,39 @@ var failures: Array = []
 var current_test: String = ""
 
 
+static var _tmp_root := ""
+static var _tmp_n := 0
+
+
+static func tmp_dir(name: String) -> String:
+	# Vlastní dočasná složka: jméno se nikdy nezopakuje a po testech ji runner celou smaže.
+	if _tmp_root == "":
+		_tmp_root = OS.get_user_data_dir().path_join("test_run_%d_%d" % [int(Time.get_unix_time_from_system()), OS.get_process_id()])
+	_tmp_n += 1
+	return _tmp_root.path_join("%s_%d" % [name, _tmp_n])
+
+
+static func remove_tmp() -> void:
+	if _tmp_root != "" and _tmp_root.get_file().begins_with("test_run_"):
+		_remove(_tmp_root)
+	_tmp_root = ""
+
+
+static func _remove(path: String) -> void:
+	var d := DirAccess.open(path)
+	if d == null:
+		return
+	d.include_hidden = true
+	for f in d.get_files():
+		d.remove(f)
+	for s in d.get_directories():
+		if d.is_link(s):
+			d.remove(s)
+		else:
+			_remove(path.path_join(s))
+	DirAccess.remove_absolute(path)
+
+
 func fail(msg: String) -> void:
 	failures.append("%s: %s" % [current_test, msg])
 

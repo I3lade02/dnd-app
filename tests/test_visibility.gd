@@ -6,7 +6,7 @@ const F = preload("res://tests/fixtures.gd")
 
 
 func _core() -> ServerCore:
-	var dir := OS.get_user_data_dir().path_join("test_vis_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("test_vis")
 	var c := ServerCore.new(dir, true)
 	c.log_enabled = false
 	return c

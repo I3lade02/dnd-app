@@ -7,7 +7,7 @@ var inbox: Dictionary = {}
 
 
 func _core() -> ServerCore:
-	var dir := OS.get_user_data_dir().path_join("test_ex_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("test_ex")
 	inbox = {}
 	var c := ServerCore.new(dir, true, func(cid: int, text: String):
 		if not inbox.has(cid):

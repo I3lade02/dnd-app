@@ -9,7 +9,7 @@ var dir := ""
 
 func _core(reuse: bool = false) -> ServerCore:
 	if not reuse:
-		dir = OS.get_user_data_dir().path_join("test_por_%d" % Time.get_ticks_usec())
+		dir = tmp_dir("test_por")
 	inbox = {}
 	var c := ServerCore.new(dir, true, func(cid: int, text: String):
 		if not inbox.has(cid):

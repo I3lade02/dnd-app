@@ -14,7 +14,7 @@ func _pump(clients: Array, caches: Array, n: int = 60) -> void:
 
 func test_image_map_end_to_end() -> void:
 	Vision.clear_cache()
-	var dir := OS.get_user_data_dir().path_join("test_maps_int_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("test_maps_int")
 	var core := ServerCore.new(dir, true)
 	core.log_enabled = false
 	var dm := LoopbackClient.new(core)

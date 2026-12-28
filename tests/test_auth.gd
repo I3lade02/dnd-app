@@ -73,7 +73,7 @@ func test_rate_limit() -> void:
 
 
 func test_persistence() -> void:
-	var dir := OS.get_user_data_dir().path_join("test_auth_tmp")
+	var dir := tmp_dir("test_auth")
 	DirAccess.make_dir_recursive_absolute(dir)
 	for f in ["users.json", "tokens.json"]:
 		if FileAccess.file_exists(dir.path_join(f)):

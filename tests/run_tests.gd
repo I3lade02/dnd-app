@@ -84,6 +84,7 @@ func _initialize() -> void:
 			else:
 				print("  ok   ", inst.current_test)
 	var dt := Time.get_ticks_msec() - t0
+	load("res://tests/test_base.gd").remove_tmp()
 	print("")
 	print("Testy: %d, selhalo: %d (%.1f s)" % [total, failed, dt / 1000.0])
 	if failed > 0:

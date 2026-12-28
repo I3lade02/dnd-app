@@ -142,7 +142,7 @@ func _msg(core: ServerCore, conn: int, t: String, p: Dictionary) -> Dictionary:
 
 func test_over_the_network() -> void:
 	inbox = {}
-	var core := ServerCore.new(OS.get_user_data_dir().path_join("test_cm_%d" % Time.get_ticks_usec()), true, func(cid: int, text: String):
+	var core := ServerCore.new(tmp_dir("test_cm"), true, func(cid: int, text: String):
 		if not inbox.has(cid):
 			inbox[cid] = []
 		inbox[cid].append(Protocol.parse(text)))

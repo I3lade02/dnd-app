@@ -14,7 +14,7 @@ var errors: Array = []
 
 func _start_server() -> void:
 	tree = Engine.get_main_loop() as SceneTree
-	var dir := OS.get_user_data_dir().path_join("itest_%d" % Time.get_ticks_usec())
+	var dir := tmp_dir("itest")
 	server_node = Node.new()
 	server_node.set_script(load("res://server/server_main.gd"))
 	server_node.args = {"port": PORT, "data-dir": dir, "dev": true, "bind": "127.0.0.1"}
@@ -126,18 +126,39 @@ func test_network_fight() -> void:
 		turns += 1
 		if cur == "pc_ch_thorin" and not oa_done:
 			var tp: Array = cr["pos"]
-			var rm := await _req(dm, "dm.move_token", {"creature_id": "m1", "to": [tp[0] + 1, tp[1]]})
+			# Kostky padají pokaždé jinak, takže se situace připraví: Thorin na nohou, živý goblin s reakcí hned vedle a volné pole
+			# přesně na druhé straně (jinak by Thorin z dosahu neodešel).
+			if int(cr.get("hp", 0)) <= 0:
+				await _req(dm, "dm.set_hp", {"creature_id": cur, "hp": 13})
+			var gid := "m1"
+			for g in ["m3", "m2", "m1"]:
+				if Creature.has_reaction(dm["st"].creature(g)) and int(dm["st"].creature(g).get("hp", 0)) > 0:
+					gid = g
+			if int(dm["st"].creature(gid).get("hp", 0)) <= 0:
+				await _req(dm, "dm.set_hp", {"creature_id": gid, "hp": 10})
+			var dir := Vector2i.ZERO
+			var spots := [tp]
+			for y in dm["st"].combat_state().grid().h:
+				for x in dm["st"].combat_state().grid().w:
+					if _free(dm["st"], [x, y]) and dm["st"].combat_state().grid().has_los(TacticalGrid.v2i(tp), Vector2i(x, y)):
+						spots.append([x, y])
+			for sp in spots:
+				for dv in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+					if dir == Vector2i.ZERO and _free(dm["st"], [sp[0] + dv.x, sp[1] + dv.y]) and _free(dm["st"], [sp[0] - dv.x, sp[1] - dv.y]):
+						dir = dv
+						if sp != tp:
+							await _req(dm, "dm.move_token", {"creature_id": cur, "to": sp})
+							tp = sp
+				if dir != Vector2i.ZERO:
+					break
+			var rm := await _req(dm, "dm.move_token", {"creature_id": gid, "to": [tp[0] + dir.x, tp[1] + dir.y]})
 			assert_eq(rm["t"], Protocol.OK, str(rm["p"]))
 			await _pump(3)
-			var dest := [tp[0] - 1, tp[1]]
-			if tp[0] - 1 < 0 or not _free(dm["st"], dest):
-				dest = [tp[0], tp[1] + 1] if _free(dm["st"], [tp[0], tp[1] + 1]) else [tp[0], tp[1] - 1]
-			# Ustoupit o 2 pole, aby opustil dosah.
-			var dest2 := [dest[0] + (dest[0] - tp[0]), dest[1] + (dest[1] - tp[1])]
-			var mv := await _req(p1, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "move", "to": dest2 if _free(dm["st"], dest2) else dest}})
+			var mv := await _req(p1, Protocol.ACTION_REQUEST, {"actor_id": cur, "action": {"type": "move", "to": [tp[0] - dir.x, tp[1] - dir.y]}})
 			assert_eq(mv["t"], Protocol.OK, str(mv["p"]))
 			await _pump(4)
-			assert_false(dm["st"].prompt.is_empty(), "DM dostal výzvu k příležitostnému útoku")
+			assert_false(dm["st"].prompt.is_empty(), "DM dostal výzvu k příležitostnému útoku (goblin %s, Thorin %s → %s)" % [
+				str(dm["st"].creature(gid)["pos"]), str(tp), str(dir)])
 			assert_eq(str(dm["st"].prompt.get("kind", "")), "opportunity_attack")
 			assert_true(p1["st"].prompt.is_empty(), "hráč výzvu DM nevidí")
 			var pr2: Dictionary = dm["st"].prompt
@@ -145,12 +166,12 @@ func test_network_fight() -> void:
 			await _pump(4)
 			var found := false
 			for e in p1["st"].log:
-				if e.get("type", "") == "attack_resolved" and str(e["data"].get("attacker_id", "")) == "m1":
+				if e.get("type", "") == "attack_resolved" and str(e["data"].get("attacker_id", "")) == gid:
 					found = true
 			assert_true(found, "hráč vidí výsledek příležitostného útoku")
 			oa_done = true
-		elif cur == "pc_ch_pip" and not reconnected and p2_dropped_at < 0:
-			# Výpadek hráče 2 uprostřed souboje.
+		elif (cur == "pc_ch_pip" or turns > 6) and not reconnected and p2_dropped_at < 0:
+			# Výpadek hráče 2 uprostřed souboje (nejlíp na jeho tahu, ale Pip se ho nemusí dožít).
 			p2_dropped_at = dm["st"].seq
 			p2["net"].drop_connection()
 			await _pump(5)

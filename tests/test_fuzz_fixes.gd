@@ -78,7 +78,7 @@ func test_sudden_death_ends_concentration() -> void:
 
 
 func test_dm_sets_zero_hp_and_removes_caster() -> void:
-	var core := ServerCore.new(OS.get_user_data_dir().path_join("test_ff_%d" % Time.get_ticks_usec()), true, func(_c, _t): pass)
+	var core := ServerCore.new(tmp_dir("test_ff"), true, func(_c, _t): pass)
 	core.log_enabled = false
 	core.connect_client(1)
 	core.handle(1, {"t": Protocol.AUTH_DEV, "p": {"username": "dm"}, "id": "q"})
