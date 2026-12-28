@@ -61,9 +61,26 @@ static func save_text_atomic(path: String, text: String) -> bool:
 		return false
 	f.store_string(text)
 	f.close()
+	# Přejmenování přes existující soubor je atomické – starý se předem nemaže, aby po výpadku proudu nezmizel.
+	if DirAccess.rename_absolute(tmp, path) == OK:
+		return true
 	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+		DirAccess.remove_absolute(path)   # systém, který přes existující soubor přejmenovat neumí
 	return DirAccess.rename_absolute(tmp, path) == OK
+
+
+static func repair_lines(path: String) -> void:
+	# Po pádu uprostřed zápisu může poslední řádek zůstat bez konce – další událost by se k němu přilepila.
+	if not FileAccess.file_exists(path):
+		return
+	var f := FileAccess.open(path, FileAccess.READ_WRITE)
+	if f == null or f.get_length() == 0:
+		return
+	f.seek(f.get_length() - 1)
+	if f.get_8() != 10:
+		f.seek_end()
+		f.store_8(10)
+	f.close()
 
 
 static func append_line(path: String, v) -> bool:

@@ -1,0 +1,33 @@
+# Pomocný Pod pro obnovu: přístup k datům serveru, když server stojí. Vytváří a maže ho `deploy/zaloha.sh obnov`.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dnd-obnova
+  namespace: dnd
+  labels:
+    app: dnd-obnova
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  nodeSelector:
+    kubernetes.io/hostname: node4
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containers:
+    - name: obnova
+      image: busybox:1.37.0
+      command: ["sleep", "3600"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: dnd-data

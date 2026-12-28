@@ -172,3 +172,22 @@ func test_wiki_player_filter_and_delete() -> void:
 	assert_eq(r["t"], Protocol.OK)
 	assert_false(camp.state["wiki"].has("npc_x"))
 	assert_false(_view(2)["wiki"].has("npc_x"))
+
+
+func test_atomic_save_and_torn_log_line() -> void:
+	# Přepis souboru a oprava logu, kterému pád uťal poslední řádek.
+	var dir := OS.get_user_data_dir().path_join("test_json_%d" % Time.get_ticks_usec())
+	var p := dir.path_join("x.json")
+	assert_true(JsonUtil.save_file_atomic(p, {"a": 1}))
+	assert_true(JsonUtil.save_file_atomic(p, {"a": 2}))
+	assert_eq(int(JsonUtil.load_file(p, {}).get("a", 0)), 2)
+	assert_false(FileAccess.file_exists(p + ".tmp"))
+	var l := dir.path_join("e.jsonl")
+	JsonUtil.append_line(l, {"seq": 1})
+	var f := FileAccess.open(l, FileAccess.READ_WRITE)
+	f.seek_end()
+	f.store_string("{\"seq\": 2, \"ty")
+	f.close()
+	JsonUtil.repair_lines(l)
+	JsonUtil.append_line(l, {"seq": 3})
+	assert_eq(JsonUtil.load_lines(l).map(func(e): return int(e["seq"])), [1, 3], "utržený řádek se zahodí, další zůstane celý")

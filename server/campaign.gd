@@ -288,6 +288,7 @@ func save_pending() -> void:
 # --- Načtení ---------------------------------------------------------------------------
 
 func load_from_disk() -> bool:
+	JsonUtil.repair_lines(dir.path_join("events.jsonl"))
 	var lines := JsonUtil.load_lines(dir.path_join("events.jsonl"))
 	var snap: Dictionary = JsonUtil.load_file(dir.path_join("snapshot.json"), {})
 	var start_seq := 0

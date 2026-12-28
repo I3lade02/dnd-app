@@ -109,6 +109,26 @@ deploy/deploy.sh                # Recreate: krátký výpadek (~10 s), klienti s
 
 ### 2.7 Záloha a obnova dat
 
+**Noční zálohy na jiný uzel** (data jsou jen na disku node4 – když odejde, bez zálohy je kampaň pryč):
+
+```bash
+deploy/zaloha.sh nasad      # jednou: příjemce záloh na node5 + CronJob na node4 (každý den 4:23)
+deploy/zaloha.sh ted        # vyzkoušet hned
+deploy/zaloha.sh seznam     # co je uložené
+deploy/zaloha.sh stahni     # nejnovější zálohu na Mac do ~/dnd-zalohy
+deploy/zaloha.sh obnov ~/dnd-zalohy/dnd-….tar.gz   # obnova (server mezitím stojí, ptá se na potvrzení)
+```
+
+- Zůstává 14 posledních denních záloh a k nim 8 pondělních. Archiv obsahuje účty (hesla jen jako hash), kampaně,
+  logy událostí a obrázky map. **Přihlašovací tokeny v něm nejsou** – po obnově se každý přihlásí heslem.
+- CronJob čte data jen pro čtení a server kvůli němu nestojí. Data jdou přímo mezi dvěma Pody, síťová politika
+  jiný provoz nepustí. Používá se oficiální image `busybox:1.37.0` (uzly si ho stáhnou z Docker Hubu).
+- Obnova stará data nemaže, přesune je do `/data/pred-obnovou-<datum>`.
+- Uzly se dají změnit v `deploy/zaloha/zaloha.yaml` (`kubernetes.io/hostname`). `deploy/deploy.sh` zálohy nenasazuje.
+- Zálohy jsou pořád ve stejném bytě a na SD kartách. Občas si jednu stáhni na Mac.
+
+**Ručně bez CronJobu:**
+
 ```bash
 POD=$(kubectl -n dnd get pod -l app=dnd -o jsonpath='{.items[0].metadata.name}')
 kubectl -n dnd cp -c server "$POD":/data ./dnd-backup-$(date +%F)     # záloha

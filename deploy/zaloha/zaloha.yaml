@@ -1,0 +1,197 @@
+# Noční záloha dat Tabletopu na jiný uzel. Data leží na node4 (local-path = jeden disk), zálohy na node5.
+# CronJob na node4 sbalí /data (jen pro čtení) a pošle ho malému příjemci na node5; ven do sítě nejde nic.
+# Skripty (posli.sh, prijmi.sh) jsou v ConfigMapě dnd-zaloha-skripty – vytvoří ji deploy/zaloha.sh.
+# Nasazuje se zvlášť: deploy/zaloha.sh nasad   (deploy.sh tuhle složku nechává být)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dnd-zalohy
+  namespace: dnd
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dnd-zalohy
+  namespace: dnd
+spec:
+  selector:
+    app: dnd-zalohy
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dnd-zalohy
+  namespace: dnd
+  labels:
+    app: dnd-zalohy
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dnd-zalohy
+  template:
+    metadata:
+      labels:
+        app: dnd-zalohy
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: node5
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: prijem
+          image: busybox:1.37.0
+          command: ["nc", "-ll", "-p", "9000", "-e", "/bin/sh", "/skripty/prijmi.sh"]
+          env:
+            - name: ZALOHY_DIR
+              value: /zalohy
+            - name: DENNICH
+              value: "14"
+            - name: TYDENNICH
+              value: "8"
+            - name: TZ
+              value: "CET-1CEST,M3.5.0,M10.5.0/3"
+          ports:
+            - containerPort: 9000
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              cpu: 500m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: zalohy
+              mountPath: /zalohy
+            - name: skripty
+              mountPath: /skripty
+              readOnly: true
+      volumes:
+        - name: zalohy
+          persistentVolumeClaim:
+            claimName: dnd-zalohy
+        - name: skripty
+          configMap:
+            name: dnd-zaloha-skripty
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dnd-zaloha
+  namespace: dnd
+spec:
+  schedule: "23 4 * * *"
+  timeZone: "Europe/Prague"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: dnd-zaloha
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector:
+            kubernetes.io/hostname: node4
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+          containers:
+            - name: posli
+              image: busybox:1.37.0
+              command: ["/bin/sh", "/skripty/posli.sh"]
+              env:
+                - name: DATA_DIR
+                  value: /data
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 16Mi
+                limits:
+                  cpu: "1"
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /data
+                  readOnly: true
+                - name: skripty
+                  mountPath: /skripty
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: dnd-data
+                readOnly: true
+            - name: skripty
+              configMap:
+                name: dnd-zaloha-skripty
+---
+# Výjimka z dnd-izolace: odesílatel smí mluvit jen s příjemcem…
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dnd-zaloha-ven
+  namespace: dnd
+spec:
+  podSelector:
+    matchLabels:
+      app: dnd-zaloha
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: dnd-zalohy
+      ports:
+        - port: 9000
+---
+# …a příjemce přijímá jen od odesílatele.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dnd-zaloha-dovnitr
+  namespace: dnd
+spec:
+  podSelector:
+    matchLabels:
+      app: dnd-zalohy
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: dnd-zaloha
+      ports:
+        - port: 9000
