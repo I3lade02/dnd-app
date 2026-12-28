@@ -49,6 +49,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_update(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LEVEL_UP:
 			_char_level_up(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_LIGHT:
+			_char_light(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_RESOURCE:
 			_char_resource(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_CLAIM:
@@ -203,6 +205,25 @@ func _char_resource(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 			sl[k]["current"] = mini(int(sl[k]["max"]), int(sl[k]["current"]) + int(ceil(int(sl[k]["max"]) / 2.0)))
 		c2["slots"] = sl
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": c2}, "all")])
+	_ok(conn_id, rid)
+
+
+func _char_light(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	# Postava rozsvítí nebo zhasne světlo, které má ve výbavě (nebo umí cantrip Light); DM může dát jakékoli.
+	var ch: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+	if ch.is_empty() or (str(ch.get("owner_user_id", "")) != uid and not is_dm):
+		_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+		return
+	var kind := str(p.get("kind", ""))
+	if kind != "" and not (LightMap.CARRIED.has(kind) if is_dm else CharacterBuilder.light_kinds(ch, camp.engine.content).has(kind)):
+		_err(conn_id, "no_light", "Takové světlo postava nemá.", rid)
+		return
+	var g := camp.next_group()
+	var evs: Array = [camp.emit(Campaign.CHARACTER_LIGHT, {"char_id": ch["id"], "kind": kind}, "all", g)]
+	var cid := "pc_" + str(ch["id"])
+	if camp.combat.is_active() and camp.combat.has_creature(cid):
+		evs.append(camp.emit(EventTypes.LIGHT_SET, {"creature_id": cid, "light": LightMap.carried(kind)}, "all", g))
+	_commit(camp, evs)
 	_ok(conn_id, rid)
 
 
@@ -707,6 +728,45 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				var md := dd.duplicate()
 				md["map_id"] = mid
 				evs.append(camp.emit(Campaign.DOOR_TOGGLED, md, "dm" if in_combat else "all", g))
+		"light":
+			# Osvětlení: {map_id?, ambient} | {map_id?, source_id, on} | {creature_id, kind} | {token_id, kind} (NPC, monstra).
+			var lkind := str(p.get("kind", ""))
+			if p.has("kind") and lkind != "" and not LightMap.CARRIED.has(lkind):
+				_err(conn_id, "bad_light", "Neznámé světlo.", rid)
+				return
+			if str(p.get("creature_id", "")) != "":
+				if not cs.has_creature(cid):
+					_err(conn_id, "bad_creature", "Neznámý tvor.", rid)
+					return
+				evs.append(camp.emit(EventTypes.LIGHT_SET, {"creature_id": cid, "light": LightMap.carried(lkind)}, "all", g))
+				var lch := str(cs.creature(cid).get("char_id", ""))
+				if camp.state["characters"].has(lch):
+					evs.append(camp.emit(Campaign.CHARACTER_LIGHT, {"char_id": lch, "kind": lkind}, "all", g))
+			elif str(p.get("token_id", "")) != "":
+				var ltok: Dictionary = camp.state.get("explore", {}).get("tokens", {}).get(str(p["token_id"]), {}).duplicate(true)
+				if ltok.is_empty():
+					_err(conn_id, "bad_token", "Neznámý token.", rid)
+					return
+				if str(ltok.get("char_id", "")) != "":
+					evs.append(camp.emit(Campaign.CHARACTER_LIGHT, {"char_id": str(ltok["char_id"]), "kind": lkind}, "all", g))
+				else:
+					ltok["light_kind"] = lkind
+					evs.append(camp.emit(Exploration.TOKEN_SET, {"token": ltok}, "dm" if bool(ltok.get("hidden", false)) else "all", g))
+			else:
+				var lmid := str(p.get("map_id", cs.data.get("map_id", "") if in_combat else camp.state.get("explore", {}).get("map_id", "")))
+				var lmap: Dictionary = camp.state["maps"].get(lmid, {})
+				if lmap.is_empty():
+					_err(conn_id, "bad_map", "Neznámá mapa.", rid)
+					return
+				var nl := LightMap.normalize(lmap.get("light"))
+				if LightMap.AMBIENT.has(str(p.get("ambient", ""))):
+					nl["ambient"] = str(p["ambient"])
+				for ls in nl["sources"]:
+					if ls["id"] == str(p.get("source_id", "")):
+						ls["on"] = bool(p.get("on", not bool(ls["on"])))
+				evs.append(camp.emit(Campaign.LIGHT_CHANGED, {"map_id": lmid, "light": nl}, "dm", g))
+				if in_combat and str(cs.data.get("map_id", "")) == lmid:
+					evs.append(camp.emit(EventTypes.MAP_LIGHT, {"light": nl}, "dm", g))
 		"save_map":
 			var mp: Dictionary = MapData.normalize(p.get("map", {}))
 			var errs := ContentValidator.validate_map(mp)

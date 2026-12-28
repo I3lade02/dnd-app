@@ -222,6 +222,9 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["attacks"] = attacks
 	c["bonus_actions"] = m.get("bonus_actions", []).duplicate(true)
 	var tt: Array = []
+	for sn in ["darkvision", "blindsight", "truesight"]:
+		if int(m.get("senses", {}).get(sn, 0)) > 0:
+			c[sn] = int(m["senses"][sn])
 	var ma: Dictionary = m.get("multiattack", {})
 	if not ma.is_empty():
 		c["multiattack"] = {"count": int(ma.get("count", 1)), "attacks": ma.get("attacks", {}).duplicate()}

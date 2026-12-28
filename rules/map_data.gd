@@ -7,6 +7,7 @@
 #  walls: [{id, a: [x, y], b: [x, y], kind, state}],          # kind viz WALL_KINDS, state u dveří
 #  regions: {difficult: [[x, y]…], water, blocked, hazard},
 #  areas, spawns, objects (pasti, dekorace),
+#  light: {ambient: bright|dim|dark, sources: [{id, name, pos, bright, dim, on, color}]},   # viz LightMap
 #  vision: {mode: dynamic|manual, enabled, explored: [[x, y]…], revealed: [[x, y]…]}}
 class_name MapData
 extends RefCounted
@@ -67,7 +68,7 @@ static func default_vision(mode: String = "dynamic") -> Dictionary:
 static func blank(id: String, name: String, c: int, r: int, color: String = BLANK_COLOR) -> Dictionary:
 	return {"id": id, "name": name, "version": VERSION, "cell_ft": 5, "background": null, "blank": {"color": color},
 		"grid": default_grid(c, r), "walls": [], "regions": empty_regions(), "areas": [], "spawns": [], "objects": [],
-		"vision": default_vision()}
+		"light": LightMap.default_light(), "vision": default_vision()}
 
 
 static func empty_regions() -> Dictionary:
@@ -99,6 +100,7 @@ static func normalize(m: Dictionary) -> Dictionary:
 			if out["regions"].get(k) is Array:
 				reg[k] = out["regions"][k]
 	out["regions"] = reg
+	out["light"] = LightMap.normalize(out.get("light"))
 	var vis: Dictionary = default_vision()
 	if out.get("vision") is Dictionary:
 		vis.merge(out["vision"], true)
@@ -113,8 +115,11 @@ static func normalize(m: Dictionary) -> Dictionary:
 static func grid_data(m: Dictionary) -> Dictionary:
 	# Data mřížky pro pravidla (souboj, průzkum): rozměr, zdi se stavem dveří a terén.
 	var n := normalize(m) if not is_v2(m) else m
-	return {"version": VERSION, "w": cols(n), "h": rows(n), "walls": (n.get("walls", []) as Array).duplicate(true),
+	var out := {"version": VERSION, "w": cols(n), "h": rows(n), "walls": (n.get("walls", []) as Array).duplicate(true),
 		"regions": (n.get("regions", empty_regions()) as Dictionary).duplicate(true)}
+	if not LightMap.is_plain(n.get("light")):
+		out["light"] = (n["light"] as Dictionary).duplicate(true)
+	return out
 
 
 static func find_wall(walls: Array, id: String) -> Dictionary:

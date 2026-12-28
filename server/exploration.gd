@@ -260,7 +260,7 @@ static func view(s: Dictionary, user_id: String, is_dm: bool) -> Dictionary:
 				continue
 			if fog_on and not own and not rev.has(Vector2i(int(p[0]), int(p[1]))):
 				continue
-		toks[tid] = t.duplicate(true)
+		toks[tid] = Vision.with_light(s, t).duplicate(true)
 	return {"map_id": mid, "tokens": toks, "grid": grid if is_dm else Visibility.filter_grid(grid, sight)}
 
 

@@ -570,6 +570,29 @@ static func final_or_stored(c: Dictionary) -> Dictionary:
 
 # --- Odvozené hodnoty ------------------------------------------------------------------
 
+static func darkvision_of(ch: Dictionary, db: ContentDB = null) -> int:
+	# Jen dosah darkvision (výhled v průzkumu ho potřebuje často, celé derive by bylo zbytečné).
+	if db == null:
+		db = ContentDB.load_default()
+	var sp := db.species_def(str(ch.get("species", "")))
+	var dv := int(lineage_of(ch, sp).get("darkvision", sp.get("darkvision", 0)))
+	return maxi(dv, 120) if has_pick(ch, "devils_sight") else dv
+
+
+static func light_kinds(ch: Dictionary, db: ContentDB) -> Array:
+	# Světla, která může postava nést: z výbavy (i z balíčků) a cantrip Light.
+	var out: Array = []
+	for it in ch.get("inventory", []):
+		if int(it.get("qty", 1)) <= 0:
+			continue
+		for k in db.get_def("gear", str(it.get("item", ""))).get("light", []):
+			if not out.has(k):
+				out.append(k)
+	if derive(ch, db)["spells"].has("light"):
+		out.append("light")
+	return out
+
+
 static func _res_value(v, pb: int, mods: Dictionary) -> int:
 	# Počet použití zdroje: číslo, "pb" (zdatnostní bonus) nebo vlastnost ("cha" → modifikátor, aspoň 1).
 	if str(v) == "pb":
@@ -807,9 +830,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	if features.has("sneak_attack"):
 		sneak = str(cls.get("sneak_attack", {}).get(str(lvl), "1d6"))
 	var init := int(mods["dex"]) + (pb if features.has("alert") else 0)
-	var darkvision := int(lin.get("darkvision", sp.get("darkvision", 0)))
-	if features.has("devils_sight"):
-		darkvision = maxi(darkvision, 120)
+	var darkvision := darkvision_of(c, db)
 	var resist: Array = sp.get("resistances", []).duplicate()
 	for x in lin.get("resistances", []):
 		if not resist.has(x):
@@ -996,6 +1017,9 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["masteries"] = c.get("weapon_masteries", []).duplicate()
 	cr["sneak_dice"] = d["sneak_dice"]
 	cr["darkvision"] = int(d["darkvision"])
+	var lt := LightMap.carried(str(c.get("light", "")))
+	if not lt.is_empty():
+		cr["light"] = lt
 	for k in ["martial", "unarmed", "martial_die", "bardic_die", "rage_damage", "heavy_armor", "breath_type", "at_will"]:
 		if d.has(k):
 			cr[k] = d[k].duplicate(true) if d[k] is Dictionary or d[k] is Array else d[k]

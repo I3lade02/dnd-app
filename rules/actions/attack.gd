@@ -333,9 +333,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 		dis = true
 		reasons.append("-Protection from Evil and Good")
 	# Útočník
-	if Conditions.has(a, "invisible") and not state.can_see(t, a):
+	if not state.can_see(t, a):
 		adv = true
-		reasons.append("+neviditelný útočník")
+		reasons.append("+neviditelný útočník" if Conditions.has(a, "invisible") else "+cíl útočníka nevidí")
 	if not state.can_see(a, t):
 		dis = true
 		reasons.append("-nevidí cíl")
@@ -393,8 +393,6 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 		adv = true
 		reasons.append("+Aura of Authority")
 	# Cíl
-	if Conditions.has(t, "invisible") and not state.can_see(a, t):
-		pass  # už pokryto "nevidí cíl"
 	for cnd in ["blinded", "paralyzed", "petrified", "restrained", "stunned", "unconscious"]:
 		if Conditions.has(t, cnd):
 			adv = true

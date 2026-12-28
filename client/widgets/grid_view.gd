@@ -64,6 +64,10 @@ var clip_to_map := true               # obrázek jen pod mřížkou (editor při
 var bg_override: Texture2D = null     # editor: nový obrázek před nahráním (zarovnání mřížky)
 var _sight_key := ""
 var _sight_val: Dictionary = {}
+var _light_tex: ImageTexture = null
+var _light_key := ""
+var _light_lv := PackedByteArray()
+static var _glow_tex: GradientTexture2D = null
 var _fog_tex: ImageTexture = null
 var _fog_key := ""
 
@@ -508,7 +512,8 @@ func _draw() -> void:
 	# Hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:
 		draw_rect(Rect2(world_to_screen(Vector2(hover) * CELL), Vector2(cz, cz)), Color(1, 1, 1, 0.5), false, 1.5)
-	# Mlha (pod tokeny, ať jsou vlastní postavy vždy čitelné) a ikony dveří nad ní
+	# Osvětlení a mlha (pod tokeny, ať jsou vlastní postavy vždy čitelné) a ikony dveří nad ní
+	_draw_light(g, w, h, cz)
 	_draw_fog(sight, w, h)
 	_draw_door_icons(g, blank, cz)
 	# Tokeny (mrtví pod živými)
@@ -754,7 +759,10 @@ func _sight() -> Dictionary:
 	if key2 != _sight_key:
 		_sight_key = key2
 		var cmb: Dictionary = cs.combat if str(cs.combat.get("map_id", "")) == mid else {}
-		var sg := Vision.sight_for(cs.campaign, mid, "", cmb)
+		# Průzkum přichází ve stavu zvlášť (cs.explore) – bez něj by výhled neměl čí oči použít.
+		var s: Dictionary = cs.campaign.duplicate(false)
+		s["explore"] = cs.explore
+		var sg := Vision.sight_for(s, mid, "", cmb)
 		var vis := PackedByteArray()
 		vis.resize(w * h)
 		var exp := PackedByteArray()
@@ -767,6 +775,60 @@ func _sight() -> Dictionary:
 				exp[c.y * w + c.x] = 1
 		_sight_val = {"active": Visibility.fog_active(sg), "visible": vis, "explored": exp}
 	return _sight_val
+
+
+func _draw_light(g: Dictionary, w: int, h: int, cz: float) -> void:
+	# Šero a tma jako jemný tmavý závoj (1 pixel = políčko, lineární filtr), nad ním teplá záře zdrojů.
+	# Hráč: tmavá políčka v dohledu = vidí je darkvision (chladný šedý nádech). DM vidí vše, jen slabší.
+	var l = g.get("light")
+	if LightMap.is_plain(l):
+		return
+	var crs: Array = view().get("creatures", {}).values()
+	var tg := Vision.grid_for(g)
+	var carr := LightMap.carriers(crs)
+	var dm := _dm() and not player_view
+	var key := "%d|%d|%s|%d|%d" % [hash(l), hash(carr), tg.geom_key, w, int(dm)]
+	if key != _light_key or _light_tex == null:
+		_light_key = key
+		_light_lv = LightMap.levels(g, tg, carr)
+		var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var cols := [Color(0.05, 0.07, 0.15, 0.42 if dm else 0.58), Color(0.04, 0.05, 0.12, 0.2 if dm else 0.3), Color(0.04, 0.05, 0.12, 0.0)]
+		for i in _light_lv.size():
+			img.set_pixel(i % w, i / w, cols[_light_lv[i]])
+		_light_tex = ImageTexture.create_from_image(img)
+	draw_texture_rect(_light_tex, map_rect_screen(w, h), false)
+	if _glow_tex == null:
+		_glow_tex = GradientTexture2D.new()
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 0.85))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.35, Color(1, 1, 1, 0.38))
+		_glow_tex.gradient = gr
+		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_glow_tex.fill_from = Vector2(0.5, 0.5)
+		_glow_tex.fill_to = Vector2(1.0, 0.5)
+		_glow_tex.width = 128
+		_glow_tex.height = 128
+	for s in l.get("glow", []):
+		_glow(Vector2(float(s[0]), float(s[1])), float(s[2]), Color.html(str(s[3])), cz)
+	for s in l.get("sources", []):
+		if bool(s.get("on", true)):
+			_glow(MapData.pt(s.get("pos", [0, 0])), float(s.get("dim", 0)), Color.html(str(s.get("color", "#ffab57"))), cz)
+	for c in crs:
+		var r := LightMap.of_creature(c)
+		if r.y > 0:
+			var n := Creature.size_cells(c)
+			var p: Vector2 = vis_pos.get(str(c.get("id", "")), Vector2(Creature.pos(c)))
+			var lc = c.get("light")
+			_glow(p + Vector2(n, n) * 0.5, r.y, Color.html(str(lc.get("color", "#ffab57"))) if lc is Dictionary and lc.has("color") else Color("#dfe9ff"), cz)
+
+
+func _glow(at: Vector2, dim_ft: float, col: Color, cz: float) -> void:
+	# Záře jen u zdroje (třetina dosahu) – nesmí prosvítat daleko za zdi.
+	var r := maxf(0.9, dim_ft / 5.0 * 0.3) * cz
+	var flick := 1.0 + 0.04 * sin(_time * 7.0 + at.x * 3.0) + 0.03 * sin(_time * 11.3 + at.y * 5.0)
+	var c := world_to_screen(at * CELL)
+	draw_texture_rect(_glow_tex, Rect2(c - Vector2(r, r) * flick, Vector2(r, r) * 2.0 * flick), false, Color(col, 0.22))
 
 
 func _fog_hides(sight: Dictionary, x: int, y: int, w: int) -> bool:

@@ -197,6 +197,14 @@ static func unarmed_attack(c: Dictionary) -> Dictionary:
 		"weapon_id": "", "source": "unarmed"}
 
 
+static func darkvision(c: Dictionary) -> int:
+	# Dosah vidění ve tmě ve stopách: vrozený, nebo z kouzla Darkvision.
+	var dv := int(c.get("darkvision", 0))
+	for e in effects_of(c, "darkvision"):
+		dv = maxi(dv, int(e.get("value", 0)))
+	return dv
+
+
 static func turn_value(c: Dictionary, key: String, default_value = 0):
 	return c.get("turn", {}).get(key, default_value)
 

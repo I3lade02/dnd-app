@@ -479,3 +479,43 @@ Pro změny map vznikla větev `maps-v2`.
 - **MAP-7 – kontrola na šířce 430 px.** Pevné postranní panely zakryly náhled mapy. Při nedostatku místa
   se nástroje přesunou pod mapu a v editoru souboje se přepíná mezi monstry a družinou. Iniciativa má
   samostatný řádek a limit oddálení 0,1 umožní zobrazit vchod do jeskyně i na telefonu.
+
+## Obsah do 5. úrovně, světlo a zálohy (28. 12. 2026, větev `obsah-uroven-5`)
+
+- **LVL-1 – zdroj obsahu.** Všechna čísla (monstra, kouzla, povolání, druhy) jsou opsaná ze SRD 5.2.1 a zkontrolovaná
+  proti jeho tabulkám. České popisy jsou vlastní krátká shrnutí.
+- **LVL-2 – Multiattack.** Monstrum má `multiattack {count, attacks{id: max}}`, postava `attacks_per_action`. Jedna akce
+  Attack otevře počítadlo útoků v tahu; útok mimo seznam Multiattacku je samostatná akce. Zvláštní akce (dech, pavučina)
+  jsou kouzla s id `<monstrum>:<akce>` a obnovou hodem d6 na začátku tahu.
+- **LVL-3 – volby povolání z dat.** `picks` v `classes.json` (povolání i podtřída): klíč, úroveň, počet podle úrovně,
+  možnosti nebo zdroj (`skills`, `class_skills`, `cantrips:<seznam>`, `rituals:1`). Postava je drží v `picks{klíč: [id]}`,
+  id volby je zároveň schopnost. Validace, tvorba postavy i postup na úroveň z toho staví stejné mřížky.
+- **LVL-4 – „při zásahu“.** Smity, Stunning Strike, Cunning Strike, Open Hand a dary Goliathů se zapnou předem u útoku
+  (`action.riders`) a platí se, až když útok zasáhne. Nepotřebují proto výzvu uprostřed hodu.
+- **LVL-5 – reakce na zranění.** Uncanny Dodge, Deflect Attacks a Stone's Endurance přijdou jako jedna výzva s možnostmi,
+  Hellish Rebuke a Storm's Thunder jako druhá po zranění. Cutting Words a Bardic Inspiration se nabídnou jen tehdy,
+  když kostka může výsledek změnit.
+- **LVL-6 – Wild Shape.** Podoby jsou zvířata z dat bez létání do CR ¼ (od 4. úrovně ½). Mění se pole tvora, původní
+  hodnoty drží `shape_orig`; vlastní HP, Int, Wis, Cha a schopnosti zůstávají, dočasné HP = úroveň druida.
+- **LVL-7 – co řeší DM.** Pět metamagií bez automatiky (Empowered, Extended, Seeking, Subtle, Transmuted), Divine Sense,
+  přivolaní tvorové (Find Familiar, Find Steed), jazyky a nástroje. Kouzla bez automatického účinku mají `utility` a v UI „·“.
+  Na 4. úrovni je jen zvýšení vlastností, ne jiné featy.
+- **LVL-8 – odpočinek.** Dlouhý vrací všechny kostky životů (pravidla 2024, dřív se vracela polovina). Krátký sám použije
+  Arcane Recovery a Sorcerous Restoration, když je co obnovit, a vrátí sloty Pact Magic. Magical Cunning se spustí
+  utracením zdroje na kartě postavy.
+- **LVL-9 – portréty.** Nová povolání si půjčují obrázek nejbližšího ze čtyř původních (`PORTRAIT_CLASS`). Nové druhy
+  a nová monstra zatím nemají portrét, žeton ukazuje iniciály. Meshy se kvůli kreditům nespouštělo.
+- **SVT-1 – světlo.** `light {ambient, sources[]}` v mapě a v mřížce souboje, úrovně 0 tma / 1 šero / 2 jasno po políčkách
+  (`rules/light.gd`). Jasná mapa nic nepočítá a chová se jako dřív. Zdroj svítí do kruhu, zdi stíní stejným výhledem jako vidění.
+- **SVT-2 – kdo vidí.** Políčko je vidět, když je na něm aspoň šero, nebo je v dosahu darkvision či blindsight. Ve tmě
+  tedy platí nevýhoda na útok proti nespatřenému cíli, výhoda proti tomu, kdo útočníka nevidí, a jde se skrýt.
+  Nevýhodu na Perception v šeru určuje DM.
+- **SVT-3 – co dostane hráč.** Místo zdrojů světla jen masky jasno / šero pro políčka, která právě vidí, a záři viditelných
+  zdrojů. Cizí pochodeň mimo dohled tak neprozradí. Nesené světlo má postava na kartě (`light`), NPC na tokenu.
+- **SVT-4 – UVTT.** Světla se importují (`range` = šero, půlka = jasno), okolí podle `environment.ambient_light`.
+- **ZAL-1 – zálohy.** Data jsou na local-path jednoho uzlu, proto CronJob na node4 posílá archiv přes TCP příjemci na node5.
+  Příjemce nic nevydává, jen přijímá. Tokeny přihlášení v záloze nejsou. Nasazuje se zvlášť přes `deploy/zaloha.sh`.
+- **ZAL-2 – zápis dat.** `save_text_atomic` dřív cílový soubor před přejmenováním smazal, po výpadku proudu mohl zmizet.
+  Teď se přepisuje přejmenováním. Neúplný poslední řádek `events.jsonl` se při načtení ukončí, aby se k němu
+  nepřilepila další událost.
+- **UI-1 – míření kuželů.** Kužel, krychle a čára od sesílatele se teď míří myší. Dřív letěly vždy doprava.

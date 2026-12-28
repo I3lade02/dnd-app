@@ -222,6 +222,10 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 						return "Na %s nevidíš." % t.get("name", "")
 					if state.cover_between(actor, t) >= 3:
 						return "%s je za úplným krytím." % t.get("name", "")
+					# Kouzla bez útoku míří na tvora, kterého vidíš (ne spojence ani dotek); útok kouzlem jde i poslepu s nevýhodou.
+					if Creature.is_hostile(actor, t) and rng > 5 and not sp.get("effects", []).any(func(e): return str(e.get("type", "")) == "attack") \
+							and not state.can_see(actor, t):
+						return "%s nevidíš (tma nebo neviditelnost)." % t.get("name", "")
 		"point":
 			# Teleport (Misty Step): volné průchozí pole v dosahu a na dohled.
 			if not action.has("point"):

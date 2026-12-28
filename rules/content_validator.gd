@@ -234,6 +234,12 @@ static func validate_map(m: Dictionary) -> Array:
 			if not (c is Array) or c.size() != 2 or int(c[0]) < 0 or int(c[1]) < 0 or int(c[0]) >= w or int(c[1]) >= h:
 				errs.append("map/%s: terén %s mimo mapu" % [mid, k])
 				break
+	var lt = m.get("light")
+	if lt is Dictionary:
+		if not LightMap.AMBIENT.has(str(lt.get("ambient", "bright"))):
+			errs.append("map/%s: neznámé okolní světlo" % mid)
+		if (lt.get("sources", []) as Array).size() > LightMap.MAX_SOURCES:
+			errs.append("map/%s: příliš mnoho světel (max %d)" % [mid, LightMap.MAX_SOURCES])
 	var seen := {}
 	for o in m.get("objects", []):
 		var c2: Array = o.get("cell", [])

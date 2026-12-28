@@ -1,5 +1,5 @@
 # test_uvtt_import.gd – import podkladu mapy (zadání map, kap. 4 a 7.3): Universal VTT (mřížka, posun, zdi,
-# dveře, přeskočená světla), zarovnání mřížky tahem a počtem políček, zmenšení do WebP, balíček .zip
+# dveře, světla), zarovnání mřížky tahem a počtem políček, zmenšení do WebP, balíček .zip
 # a umístění dveří na zeď v editoru.
 extends "res://tests/test_base.gd"
 
@@ -51,7 +51,11 @@ func test_parse_uvtt() -> void:
 	assert_eq(closed[0]["a"], [2.0, 2.0])
 	assert_eq(closed[0]["b"], [2.0, 3.0])
 	assert_eq(walls.filter(func(w): return str(w.get("state", "")) == "open").size(), 1)
-	assert_eq((r["ignored"] as Array).size(), 2, "světla a prostředí se přeskočí: " + str(r["ignored"]))
+	assert_eq((r["ignored"] as Array).size(), 0)
+	# Světlo: posun jako u zdí, dosah 3 políčka = šero 15 stop, půlka jasno; černé okolí = tma
+	assert_eq(r["light"]["ambient"], "dark")
+	assert_eq(r["light"]["sources"][0]["pos"], [1.0, 1.0])
+	assert_eq([r["light"]["sources"][0]["bright"], r["light"]["sources"][0]["dim"], r["light"]["sources"][0]["color"]], [7, 15, "#ffffff"])
 	# Výsledek je platná mapa v2.
 	var m := MapData.blank("m_uv", "UVTT", int(r["cols"]), int(r["rows"]))
 	m["walls"] = walls

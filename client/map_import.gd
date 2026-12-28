@@ -151,12 +151,31 @@ static func parse_uvtt(text: String) -> Dictionary:
 	if walls.size() > MapData.MAX_WALLS:
 		return {"ok": false, "error": "Mapa má příliš mnoho zdí (%d, nejvýš %d)." % [walls.size(), MapData.MAX_WALLS]}
 	var ignored: Array = []
-	if d.get("lights") is Array and (d["lights"] as Array).size() > 0:
-		ignored.append("světla (%d)" % d["lights"].size())
-	if d.get("environment") is Dictionary and not (d["environment"] as Dictionary).is_empty():
-		ignored.append("prostředí (osvětlení)")
+	var light := parse_lights(d, k, bounds)
 	return {"ok": true, "image_bytes": bytes, "cell_px": ppg, "offset_px": [snappedf(shift.x * ppg, 0.01), snappedf(shift.y * ppg, 0.01)],
-		"cols": cols, "rows": rows, "walls": walls, "doors": doors, "ignored": ignored}
+		"cols": cols, "rows": rows, "walls": walls, "doors": doors, "light": light, "ignored": ignored}
+
+
+static func parse_lights(d: Dictionary, k: Vector2, bounds: Vector2) -> Dictionary:
+	# Světla UVTT: {position, range (políčka), color „aarrggbb“}. Dosah = šero, půlka = jasno. Okolní světlo podle
+	# environment.ambient_light (barva): tmavá → tma, střední → šero. Bez světel zůstane mapa jasná.
+	var out := LightMap.default_light()
+	for l in d.get("lights", []) if d.get("lights") is Array else []:
+		if not (l is Dictionary):
+			continue
+		var p := _uv_pt(l.get("position", {})) - k
+		if p.x < 0 or p.y < 0 or p.x >= bounds.x or p.y >= bounds.y or float(l.get("range", 0)) <= 0.0:
+			continue
+		var dim := int(round(float(l["range"]) * 5.0))
+		var col := str(l.get("color", "")).trim_prefix("#")
+		out["sources"].append({"id": "l%d" % (out["sources"].size() + 1), "name": "", "pos": [p.x, p.y], "bright": int(dim / 2.0), "dim": dim,
+			"on": true, "color": "#" + (col.substr(2) if col.length() == 8 else col)})
+	if out["sources"].size() > 0 and d.get("environment") is Dictionary:
+		var amb := str(d["environment"].get("ambient_light", "")).trim_prefix("#")
+		if amb.length() == 8 and Color.html_is_valid(amb.substr(2)):
+			var lum := Color.html(amb.substr(2)).get_luminance() * (amb.substr(0, 2).hex_to_int() / 255.0)
+			out["ambient"] = "dark" if lum < 0.2 else ("dim" if lum < 0.6 else "bright")
+	return LightMap.normalize(out)
 
 
 static func _uv_pt(p) -> Vector2:

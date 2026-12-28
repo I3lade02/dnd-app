@@ -175,7 +175,17 @@ Poslední aktualizace: 2026-12-21
 - West Marches: plánovač jen po dnech (ne po hodinách); pozice družiny na mapě světa a cestování (dny, setkání)
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
-- Monstra s Multiattack (engine zatím neumí více útoků jednou akcí); úrovně nad 3.
+- Úrovně nad 5, jiné featy než zvýšení vlastností, přivolaní tvorové (Find Familiar, Find Steed) jako tokeny.
+- Portréty pro 4 nové druhy a 57 nových monster (Meshy, stojí kredity).
+
+## Obsah do 5. úrovně, světlo, zálohy (28. 12. 2026) – větev `obsah-uroven-5`, nenasazeno
+
+- [x] 57 nových monster ze SRD (celkem 70, do CR 5), Multiattack, dech a další akce s obnovou, Parry, regenerace.
+- [x] Všech 12 povolání s podtřídou a 9 druhů s liniemi, úrovně 1–5, 150 nových kouzel (všechna SRD do 3. kruhu).
+- [x] Akce povolání, volby „při zásahu“, Metamagic, výběr slotu, opakování běžících kouzel, míření kuželů.
+- [x] Tvorba postavy a postup na úroveň s volbami z dat (invokace, metamagie, zvýšení vlastností…).
+- [x] Světlo a tma: editor, import z UVTT, darkvision, pochodně, útoky a skrývání ve tmě.
+- [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení
 

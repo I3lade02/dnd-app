@@ -180,9 +180,12 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 		"lay_on_hands_cure":
 			eng.remove_condition(state, ctx, str(a["target_id"]), "poisoned", "lay_on_hands")
 		"sacred_weapon":
-			for e in Creature.effects_of(c, "sacred_weapon"):
-				eng.remove_effect(state, ctx, cid, int(e["eid"]), "again")
+			for k in ["sacred_weapon", "light"]:
+				for e in Creature.effects_of(c, k):
+					if str(e.get("source_id", "")) == cid and str(e.get("spell_id", "")) == "":
+						eng.remove_effect(state, ctx, cid, int(e["eid"]), "again")
 			eng.add_effect(state, ctx, cid, "sacred_weapon", {"name": "Sacred Weapon", "value": maxi(1, Creature.amod(c, "cha")), "source_id": cid, "ends": long})
+			eng.add_effect(state, ctx, cid, "light", {"name": "", "bright": 20, "dim": 40, "source_id": cid, "ends": long})
 		"bardic_inspiration":
 			eng.add_effect(state, ctx, str(a["target_id"]), "bardic_inspiration", {"name": "Inspirace d%d" % int(c.get("bardic_die", 6)),
 				"value": int(c.get("bardic_die", 6)), "source_id": cid, "ends": long})

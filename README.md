@@ -26,11 +26,15 @@ Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT
 
 - **Universal VTT** je nejrychlejší cesta. V Dungeondraftu nebo Dungeon Alchemistu vyexportuj mapu
   jako `.dd2vtt` nebo `.uvtt`. Otevři soubor v editoru, zkontroluj mřížku a klikni na **Použít obrázek**.
-  Zdi a dveře se přenesou ze souboru, světla se zatím vynechají.
+  Zdi, dveře a světla se přenesou ze souboru.
 - **Obrázek** z Inkarnate, Meshy nebo vlastní mapu načti jako PNG, JPEG či WebP. V nástroji **Mřížka**
   přetáhni obdélník přes 3 × 3 vytištěná políčka. U obrázku bez mřížky zadej počet sloupců a řádků
   a klikni na **Rozpočítat**. Potvrď **Použít obrázek**, obkresli **Zdi** a kliknutím na zeď přidej **Dveře**.
   S Altem můžeš kreslit i mimo průsečíky mřížky.
+
+Nástroj **Světla** nastaví okolní světlo (jasno, šero, tma) a zdroje na mapě. Ve tmě hráči vidí jen to,
+co je osvětlené, co mají v dosahu darkvision nebo kam dosvítí jejich pochodeň. Za hry osvětlení mění DM
+tlačítkem **Světlo** (souboj) nebo **Osvětlení…** (průzkum), hráč si rozsvítí u své postavy.
 
 Doplň **Spawny** pro družinu. V nástroji **Výhled** vyzkoušej testovací oko u zavřených dveří.
 Klikni na **Uložit** a v seznamu map na **Začít průzkum**. Pro přenos obrázku se zdmi použij
@@ -57,7 +61,7 @@ scripts/test.sh --no-integration # jen jednotkové
 ```
 
 UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui_bot.gd` (DM/hráč přes server),
-`tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
+`tools/ui_classes.gd` (povolání), `tools/ui_light.gd` (osvětlení), `tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
 
 ## Struktura
 

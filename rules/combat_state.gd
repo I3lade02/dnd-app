@@ -155,15 +155,42 @@ func has_los_between(a: Dictionary, b: Dictionary) -> bool:
 	return false
 
 
+func light_levels() -> PackedByteArray:
+	# Osvětlení políček (prázdné = všude jasno) – LightMap si výsledek pamatuje.
+	if LightMap.is_plain(data.get("grid", {}).get("light")):
+		return PackedByteArray()
+	return LightMap.levels(data["grid"], grid(), LightMap.carriers(creatures()))
+
+
 func can_see(viewer: Dictionary, target: Dictionary) -> bool:
-	# Zjednodušení v1: žádné světlo/tma; vidí, když není oslepený, cíl není neviditelný a je výhled.
+	# Vidí, když je výhled, tvor není oslepený, cíl není neviditelný a není ve tmě mimo dosah darkvision.
+	# Blindsight a truesight platí ve svém dosahu i bez světla a proti neviditelným (blindsight i pro oslepené).
 	if viewer.is_empty() or target.is_empty():
 		return false
+	if not has_los_between(viewer, target):
+		return false
+	var dist := gap_ft(viewer, target)
+	if dist <= int(viewer.get("blindsight", 0)):
+		return true
 	if Conditions.has(viewer, "blinded"):
 		return false
-	if Conditions.has(target, "invisible") and not Creature.has_feature(viewer, "truesight"):
+	var truesight := Creature.has_feature(viewer, "truesight") or dist <= int(viewer.get("truesight", 0))
+	if Conditions.has(target, "invisible") and not truesight and not Creature.has_effect(viewer, "see_invisible"):
 		return false
-	return has_los_between(viewer, target)
+	return truesight or target_lit(viewer, target)
+
+
+func target_lit(viewer: Dictionary, target: Dictionary) -> bool:
+	# Je aspoň jedno políčko cíle osvětlené, nebo v dosahu darkvision?
+	var lv := light_levels()
+	if lv.is_empty():
+		return true
+	var dv := Creature.darkvision(viewer)
+	for cell in Creature.footprint(target):
+		if grid().in_bounds(cell) and LightMap.seen_at(lv[grid().idx(cell)],
+				TacticalGrid.rect_gap(Creature.pos(viewer), Creature.size_cells(viewer), cell, 1) * 5, dv):
+			return true
+	return false
 
 
 func wall_cover_between(attacker: Dictionary, target: Dictionary) -> int:

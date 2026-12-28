@@ -1,7 +1,7 @@
 # vision.gd – co družina na mapě vidí (zadání map, kap. 6). Režim „manual“: odkryté buňky od DM.
 # Režim „dynamic“: polygon viditelnosti z každého tokenu družiny (paprsky k vrcholům úseček ±ε, aktivní množina
-# úseček z úhlového průchodu), políčko je vidět, když jeho střed leží v polygonu. Bez světla a darkvision
-# (dohled je neomezený). Výsledky se cachují podle polohy tokenu a geometrie mapy.
+# úseček z úhlového průchodu), políčko je vidět, když jeho střed leží v polygonu a je na něm světlo, nebo ho token
+# vidí darkvision (LightMap). Výsledky se cachují podle polohy tokenu a geometrie mapy.
 class_name Vision
 extends RefCounted
 
@@ -183,10 +183,11 @@ static func clear_cache() -> void:
 	_cells_cache.clear()
 	_grid_cache.clear()
 	_sight_cache.clear()
+	LightMap._cache.clear()
 
 
 static func party_viewers(s: Dictionary, map_id: String, user_id: String, cd: Dictionary) -> Array:
-	# [[buňka, velikost], …] – tokeny družiny na mapě (souboj na mapě má přednost před průzkumem).
+	# [[buňka, velikost, darkvision ft], …] – tokeny družiny na mapě (souboj na mapě má přednost před průzkumem).
 	# Nastavení kampaně „Každý vidí jen očima svých postav“: hráč jen svými postavami (DM vždy celou družinou).
 	var own_only := bool(s.get("settings", {}).get("vision_own_only", false)) and user_id != ""
 	var out: Array = []
@@ -197,7 +198,7 @@ static func party_viewers(s: Dictionary, map_id: String, user_id: String, cd: Di
 				continue
 			if own_only and str(c.get("controller", "")) != user_id and str(c.get("owner_user_id", "")) != user_id:
 				continue
-			out.append([Creature.pos(c), Creature.size_cells(c)])
+			out.append([Creature.pos(c), Creature.size_cells(c), maxi(Creature.darkvision(c), int(c.get("blindsight", 0)))])
 		return out
 	var ex: Dictionary = s.get("explore", {})
 	if str(ex.get("map_id", "")) != map_id:
@@ -206,22 +207,58 @@ static func party_viewers(s: Dictionary, map_id: String, user_id: String, cd: Di
 		var t: Dictionary = ex["tokens"][tid]
 		if str(t.get("side", "")) != "party":
 			continue
-		if own_only:
-			var ch: Dictionary = s.get("characters", {}).get(str(t.get("char_id", "")), {})
-			if str(ch.get("owner_user_id", "")) != user_id:
-				continue
+		var ch: Dictionary = s.get("characters", {}).get(str(t.get("char_id", "")), {})
+		if own_only and str(ch.get("owner_user_id", "")) != user_id:
+			continue
 		var p: Array = t.get("pos", [0, 0])
-		out.append([Vector2i(int(p[0]), int(p[1])), Creature.size_cells(t)])
+		var dv := CharacterBuilder.darkvision_of(ch) if not ch.is_empty() else int(t.get("darkvision", 0))
+		out.append([Vector2i(int(p[0]), int(p[1])), Creature.size_cells(t), dv])
 	return out
 
 
-static func visible_mask(g: TacticalGrid, viewers: Array) -> PackedByteArray:
+static func light_carriers(s: Dictionary, map_id: String, cd: Dictionary) -> Array:
+	# Světla nesená tvory na mapě (souboj má přednost před průzkumem) – viz LightMap.carriers.
+	if not cd.is_empty() and str(cd.get("map_id", "")) == map_id and str(cd.get("status", "active")) != "ended":
+		return LightMap.carriers(cd.get("creatures", {}).values())
+	var ex: Dictionary = s.get("explore", {})
+	if str(ex.get("map_id", "")) != map_id:
+		return []
+	return LightMap.carriers(ex.get("tokens", {}).values().map(func(t): return with_light(s, t)))
+
+
+static func with_light(s: Dictionary, t: Dictionary) -> Dictionary:
+	# Token průzkumu i s neseným světlem: postava ho má na kartě, NPC přímo na tokenu.
+	var ch: Dictionary = s.get("characters", {}).get(str(t.get("char_id", "")), {})
+	var l := LightMap.carried(str(ch.get("light", "")) if not ch.is_empty() else str(t.get("light_kind", "")))
+	if l.is_empty():
+		return t
+	var out := t.duplicate()
+	out["light"] = l
+	return out
+
+
+static func visible_mask(g: TacticalGrid, viewers: Array, lv: PackedByteArray = PackedByteArray()) -> PackedByteArray:
+	# Políčka, která vidí aspoň jeden z tokenů. lv = osvětlení (prázdné = všude jasno).
 	var out := PackedByteArray()
 	out.resize(g.w * g.h)
 	for v in viewers:
 		var m := visible_from(g, v[0], int(v[1]))
+		if lv.is_empty():
+			for i in m.size():
+				if m[i] == 1:
+					out[i] = 1
+			continue
+		var o: Vector2i = v[0]
+		var n := int(v[1])
+		var dv := int(v[2]) if v.size() > 2 else 0
 		for i in m.size():
-			if m[i] == 1:
+			if m[i] == 0 or out[i] == 1:
+				continue
+			if lv[i] > LightMap.DARK:
+				out[i] = 1
+				continue
+			var c := Vector2i(i % g.w, i / g.w)
+			if TacticalGrid.rect_gap(o, n, c, 1) * 5 <= dv or (c.x >= o.x and c.y >= o.y and c.x < o.x + n and c.y < o.y + n):
 				out[i] = 1
 	return out
 
@@ -230,20 +267,28 @@ static func sight_for(s: Dictionary, map_id: String, user_id: String, cd: Dictio
 	# {active, mode, visible: {Vector2i: true}, explored: {Vector2i: true}} – co hráč (user_id) nebo družina vidí.
 	# Výsledek se cachuje (stejné tokeny, mlha a geometrie) – volající ho nesmí měnit.
 	var fog := Visibility.fog_of(s, map_id)
-	if str(fog.get("mode", "manual")) != "dynamic":
-		return Visibility.sight_of(fog)
 	var m: Dictionary = s.get("maps", {}).get(map_id, {})
 	if m.is_empty():
 		return Visibility.sight_of(fog)
 	var gd: Dictionary = cd.get("grid", {}) if not cd.is_empty() and str(cd.get("map_id", "")) == map_id else MapData.grid_data(m)
+	var lit := not LightMap.is_plain(gd.get("light"))
+	var carr := light_carriers(s, map_id, cd) if lit else []
+	if str(fog.get("mode", "manual")) != "dynamic":
+		var ms := Visibility.sight_of(fog)
+		if lit:
+			ms["levels"] = LightMap.levels(gd, grid_for(gd), carr)
+		return ms
 	var viewers := party_viewers(s, map_id, user_id, cd)
-	var key := "%s|%d|%d|%d|%d|%d|%d" % [map_id, hash(viewers), hash(fog), hash(gd.get("walls", [])), hash(gd.get("regions", {})),
-		int(gd.get("w", 0)), int(gd.get("h", 0))]
+	var key := "%s|%d|%d|%d|%d|%d|%d|%d" % [map_id, hash(viewers), hash(fog), hash(gd.get("walls", [])), hash(gd.get("regions", {})),
+		int(gd.get("w", 0)), int(gd.get("h", 0)), hash([gd["light"], carr]) if lit else 0]
 	if _sight_cache.has(key):
 		return _sight_cache[key]
 	var sight := Visibility.sight_of(fog)
 	var g := grid_for(gd)
-	var mask := visible_mask(g, viewers)
+	var lv := LightMap.levels(gd, g, carr) if lit else PackedByteArray()
+	if lit:
+		sight["levels"] = lv
+	var mask := visible_mask(g, viewers, lv)
 	var vis: Dictionary = sight.get("visible", {}).duplicate()
 	var exp: Dictionary = sight.get("explored", {})
 	for i in mask.size():
@@ -272,7 +317,7 @@ static func newly_seen(s: Dictionary, map_id: String, cd: Dictionary = {}) -> Ar
 		return []
 	var gd: Dictionary = cd.get("grid", {}) if not cd.is_empty() and str(cd.get("map_id", "")) == map_id else MapData.grid_data(m)
 	var g := grid_for(gd)
-	var mask := visible_mask(g, viewers)
+	var mask := visible_mask(g, viewers, LightMap.levels(gd, g, light_carriers(s, map_id, cd)))
 	var known := Visibility.sight_of(fog).get("explored", {}) as Dictionary
 	var out: Array = []
 	for i in mask.size():

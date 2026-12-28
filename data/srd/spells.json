@@ -291,11 +291,25 @@
   "concentration": false,
   "duration": "1 hour",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Předmět svítí (jasné světlo 20 stop, šero dalších 20)."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "light",
+    "fields": {
+     "bright": 20,
+     "dim": 40
+    },
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Dotek: předmět (tvor, který ho nese) hodinu svítí – jasno 20 stop, šero dalších 20."
  },
  {
   "id": "mage_hand",
@@ -800,6 +814,18 @@
       "type": "damage",
       "dice": "1d8",
       "damage_type": "radiant"
+     },
+     {
+      "type": "modifier",
+      "stat": "light",
+      "fields": {
+       "bright": 0,
+       "dim": 10
+      },
+      "ends": {
+       "type": "end_of_turn",
+       "of": "caster"
+      }
      }
     ]
    }
@@ -1723,6 +1749,17 @@
      {
       "type": "modifier",
       "stat": "attackers_adv",
+      "ends": {
+       "type": "concentration"
+      }
+     },
+     {
+      "type": "modifier",
+      "stat": "light",
+      "fields": {
+       "bright": 0,
+       "dim": 10
+      },
       "ends": {
        "type": "concentration"
       }
@@ -3316,11 +3353,22 @@
   "concentration": false,
   "duration": "8 hours",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "ally"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Dotek: vidění ve tmě 150 stop na 8 hodin."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "darkvision",
+    "value": 150,
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Dotek: cíl 8 hodin vidí ve tmě na 150 stop."
  },
  {
   "id": "detect_thoughts",
@@ -4478,9 +4526,18 @@
   "target": {
    "mode": "self"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Hodinu vidíš neviditelné."
+  "effects": [
+   {
+    "type": "modifier",
+    "target": "self",
+    "stat": "see_invisible",
+    "value": 1,
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Hodinu vidíš neviditelné tvory a předměty."
  },
  {
   "id": "shatter",
@@ -5124,11 +5181,25 @@
   "concentration": false,
   "duration": "1 hour",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 60,
+   "allow": "any"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Jasné světlo v okruhu 60 stop."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "light",
+    "fields": {
+     "bright": 60,
+     "dim": 120
+    },
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Hodinu svítí z předmětu u cíle: jasno 60 stop, šero dalších 60. Rozptýlí kouzelnou tmu do 3. kruhu (řeší DM)."
  },
  {
   "id": "dispel_magic",

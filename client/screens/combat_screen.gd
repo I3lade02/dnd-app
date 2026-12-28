@@ -307,6 +307,10 @@ func _creature_card(c: Dictionary) -> Control:
 	if Creature.is_down(c) and c.get("kind", "") == "pc" and not Creature.is_dead(c):
 		var dth: Dictionary = c.get("death", {})
 		v.add_child(UITheme.label("Záchrany před smrtí: %d× úspěch, %d× neúspěch%s" % [int(dth.get("s", 0)), int(dth.get("f", 0)), "  (stabilní)" if bool(dth.get("stable", false)) else ""], 14, UISkin.DANGER))
+	if not cs.is_dm() and str(c.get("controller", "")) == cs.user_id() and not LightMap.is_plain(cs.combat.get("grid", {}).get("light")):
+		var lrow := LightMenu.char_row(cs, eng.content, cs.campaign.get("characters", {}).get(str(c.get("char_id", "")), {}), func(t, p): send.emit(t, p))
+		if lrow != null:
+			v.add_child(lrow)
 	if cs.is_dm():
 		var tr_lines: Array = []
 		var tt_raw = c.get("traits_text", [])
@@ -326,6 +330,8 @@ func _creature_card(c: Dictionary) -> Control:
 		row.add_child(UITheme.button("Přesunout", func(): _set_mode("dm_move", {"cid": c["id"]}), "Klikni na cílové pole"))
 		row.add_child(UITheme.button("Odkrýt" if bool(c.get("hidden", false)) else "Skrýt", func():
 			send.emit("dm.reveal_token", {"creature_id": c["id"], "hidden": not bool(c.get("hidden", false))})))
+		row.add_child(UITheme.button("Světlo", func(): LightMenu.open_token(self, str(c.get("light", {}).get("kind", "")), func(k):
+			send.emit("dm.light", {"creature_id": c["id"], "kind": k})), "Co tvor nese: pochodeň, lucerna…"))
 		if c.get("kind", "") == "pc":
 			row.add_child(UITheme.button("Inspirace", func(): send.emit("dm.grant_inspiration", {"creature_id": c["id"]})))
 		if Creature.has_effect(c, "readied"):
@@ -672,6 +678,8 @@ func _build_dm_bar() -> void:
 	add.call("Vrátit akci", func(): send.emit("dm.undo", {}), "Vrátit poslední akci (přehraje log bez ní)")
 	add.call("Ukončit tah", func(): send.emit("dm.end_turn", {}), "Ukončit tah tvora na tahu")
 	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
+	add.call("Světlo", func(): LightMenu.open_map(self, cs.campaign.get("maps", {}).get(str(cs.combat.get("map_id", "")), {}), func(t, p): send.emit(t, p)),
+		"Okolní světlo a zdroje na mapě")
 	add.call("Nastavení", _menu_settings, "Hody monster, timeout reakcí, kostky hráčů")
 	var end := UITheme.danger("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))
 	dm_bar.add_child(end)

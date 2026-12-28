@@ -9,7 +9,8 @@ extends RefCounted
 const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "ac_mage_armor", "abilities", "save_bonus", "skill_bonus",
 	"skill_prof", "attacks", "spells", "slots", "resources", "free_casts", "features", "traits_text", "bonus_actions",
 	"stealth", "cr", "xp", "initiative_bonus", "resist", "vuln", "immune", "cond_immune", "spellcasting", "pb",
-	"masteries", "sneak_dice", "concentration", "monster_id", "level", "class_levels"]
+	"masteries", "sneak_dice", "concentration", "monster_id", "level", "class_levels", "darkvision", "blindsight", "truesight",
+	"multiattack", "recharge", "parry", "regeneration", "senses"]
 const PC_PRIVATE_KEYS := ["abilities", "save_bonus", "skill_bonus", "skill_prof", "attacks", "spells", "slots", "resources",
 	"free_casts", "features", "spellcasting", "masteries", "sneak_dice", "stealth", "bonus_actions", "traits_text"]
 const CHAR_SUMMARY_KEYS := ["id", "name", "class", "species", "background", "level", "owner_user_id", "approved", "hp",
@@ -66,7 +67,8 @@ static func sight_of(fog: Dictionary) -> Dictionary:
 	if str(fog.get("mode", "manual")) == "dynamic":
 		vis = CellMask.from_list(fog.get("visible_now", []))
 		vis.merge(rev, true)
-	return {"active": fog_active(fog), "mode": str(fog.get("mode", "manual")), "visible": vis, "explored": ex}
+	return {"active": fog_active(fog), "mode": str(fog.get("mode", "manual")), "visible": vis, "explored": ex,
+		"levels": fog.get("levels", PackedByteArray())}
 
 
 static func _wall_known(wd: Dictionary, explored: Dictionary) -> bool:
@@ -167,6 +169,9 @@ static func filter_grid(grid: Dictionary, fog: Dictionary) -> Dictionary:
 	if fog_active(sight):
 		g["fog"] = {"active": true, "mode": str(sight.get("mode", "manual")),
 			"explored": CellMask.encode(sight.get("explored", {}), w, h), "visible": CellMask.encode(sight.get("visible", {}), w, h)}
+	var lv: PackedByteArray = sight.get("levels", PackedByteArray())
+	if not lv.is_empty():
+		g["light"] = LightMap.player_masks(lv, sight.get("visible", {}), not fog_active(sight), g0.get("light", {}), w, h)
 	return g
 
 

@@ -10,7 +10,7 @@ signal save_map(m: Dictionary)
 signal close
 
 const TOOLS := [["bg", "Podklad"], ["grid", "Mřížka"], ["walls", "Zdi"], ["doors", "Dveře"], ["terrain", "Terén"],
-	["areas", "Oblasti"], ["traps", "Pasti"], ["spawns", "Spawny"], ["vision", "Výhled"]]
+	["areas", "Oblasti"], ["traps", "Pasti"], ["spawns", "Spawny"], ["light", "Světla"], ["vision", "Výhled"]]
 const WALL_NAMES := {"wall": "zeď", "window": "okno", "curtain": "závěs", "barrier": "bariéra (jen pohyb)",
 	"door": "dveře", "secret_door": "tajné dveře"}
 const DRAW_KINDS := ["wall", "window", "curtain", "barrier"]
@@ -62,6 +62,10 @@ var sel_area := ""
 var sel_obj := ""
 var obj_kind := "trap"
 var decor := "chest"
+# Světla
+var light_kind := "torch"
+var sel_light := ""
+var _drag_light := false
 # Výhled
 var eye := Vector2i(-1, -1)
 var _eye_poly := PackedVector2Array()
@@ -223,6 +227,8 @@ func _refresh_side() -> void:
 			_panel_traps()
 		"spawns":
 			_panel_spawns()
+		"light":
+			_panel_light()
 		"vision":
 			_panel_vision()
 
@@ -548,6 +554,116 @@ func _panel_spawns() -> void:
 	side.add_child(_help("Klik = přidat / odebrat spawn bod (kde se na začátku průzkumu objeví postavy). Spawnů: %d" % (m["spawns"] as Array).size()))
 
 
+func _light(id: String) -> Dictionary:
+	for l in m["light"]["sources"]:
+		if str(l["id"]) == id:
+			return l
+	return {}
+
+
+func _light_near(sp: Vector2) -> String:
+	var best := ""
+	var bd := maxf(PICK_PX, GridView.CELL * grid.zoom * 0.35)
+	for l in m["light"]["sources"]:
+		var d := _sp(MapData.pt(l["pos"])).distance_to(sp)
+		if d < bd:
+			bd = d
+			best = str(l["id"])
+	return best
+
+
+func add_light(p: Vector2) -> void:
+	# Nové světlo do středu políčka (se Shiftem přesně pod kurzor).
+	if p.x < 0 or p.y < 0 or p.x >= _cols() or p.y >= _rows():
+		return
+	if m["light"]["sources"].size() >= LightMap.MAX_SOURCES:
+		_status("Víc světel už mapa neunese (%d)." % LightMap.MAX_SOURCES)
+		return
+	_push_undo()
+	var at := p if Input.is_key_pressed(KEY_SHIFT) else p.floor() + Vector2(0.5, 0.5)
+	var used := {}
+	for l in m["light"]["sources"]:
+		used[str(l["id"])] = true
+	var n := 1
+	while used.has("l%d" % n):
+		n += 1
+	var s: Dictionary = LightMap.SOURCES[light_kind]
+	m["light"]["sources"].append({"id": "l%d" % n, "name": s["name"], "pos": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)],
+		"bright": s["bright"], "dim": s["dim"], "on": true, "color": s["color"]})
+	sel_light = "l%d" % n
+	_changed()
+
+
+func delete_light(id: String) -> void:
+	if _light(id).is_empty():
+		return
+	_push_undo()
+	m["light"]["sources"] = (m["light"]["sources"] as Array).filter(func(l): return str(l["id"]) != id)
+	sel_light = ""
+	_changed()
+	_refresh_side()
+
+
+func _panel_light() -> void:
+	side.add_child(UITheme.subhead("Osvětlení"))
+	side.add_child(_choice(LightMap.AMBIENT.keys(), str(m["light"]["ambient"]), LightMap.AMBIENT_NAMES, func(a):
+		_push_undo()
+		m["light"]["ambient"] = a
+		_changed()
+		_refresh_side()))
+	side.add_child(_help({"bright": "Jasno: všichni vidí všude, světla na mapě nic nemění.",
+		"dim": "Šero: vidět je všude, ale nejasně. Hodí se na soumrak nebo les.",
+		"dark": "Tma: vidí jen ten, kdo má darkvision nebo světlo. Postavy si můžou rozsvítit pochodeň."}[str(m["light"]["ambient"])]))
+	if str(m["light"]["ambient"]) != "bright" and str(m["vision"].get("mode", "dynamic")) != "dynamic":
+		side.add_child(_help("Pozor: mapa má ruční mlhu. Tma pak mění jen pravidla a vzhled, hráčům nic neskryje (nástroj Výhled → Dynamický)."))
+	side.add_child(HSeparator.new())
+	side.add_child(UITheme.label("Přidat světlo", 15))
+	var names := {}
+	for k in LightMap.PLACED:
+		names[k] = LightMap.SOURCES[k]["name"]
+	side.add_child(_choice(LightMap.PLACED, light_kind, names, func(k):
+		light_kind = k
+		sel_light = ""
+		_refresh_side()))
+	side.add_child(_help("Klik do mapy = nové světlo, klik na světlo = výběr, tažení = posun, Delete = smazat. Zdi a zavřené dveře stíní."))
+	var l := _light(sel_light)
+	if l.is_empty():
+		side.add_child(_help("Světel na mapě: %d" % (m["light"]["sources"] as Array).size()))
+		return
+	side.add_child(HSeparator.new())
+	side.add_child(UITheme.label("Vybrané světlo", 15))
+	var ne := UITheme.line_edit("název")
+	ne.text = str(l["name"])
+	ne.text_changed.connect(func(t):
+		l["name"] = t.left(40)
+		dirty = true)
+	side.add_child(ne)
+	side.add_child(UITheme.hbox([UITheme.label("Jasno", 14), _spin(0, 600, int(l["bright"]), 5, func(v):
+		_push_undo("light_r")
+		l["bright"] = int(v)
+		l["dim"] = maxi(int(l["dim"]), int(v))
+		_changed()), UITheme.label("Šero do", 14), _spin(0, 600, int(l["dim"]), 5, func(v):
+		_push_undo("light_r")
+		l["dim"] = maxi(int(l["bright"]), int(v))
+		_changed()), UITheme.label("stop", 14)], 6))
+	var on := CheckBox.new()
+	on.text = "Svítí"
+	on.button_pressed = bool(l["on"])
+	on.toggled.connect(func(v):
+		_push_undo()
+		l["on"] = v
+		_changed())
+	var cp := ColorPickerButton.new()
+	cp.color = Color.html(str(l["color"]))
+	cp.custom_minimum_size = Vector2(44, 30)
+	cp.edit_alpha = false
+	cp.color_changed.connect(func(c):
+		l["color"] = "#" + c.to_html(false)
+		dirty = true
+		_refresh_view())
+	side.add_child(UITheme.hbox([on, cp, UITheme.button("Smazat", func(): delete_light(sel_light), "Delete")], 8))
+
+
 func _panel_vision() -> void:
 	side.add_child(UITheme.subhead("Výhled a mlha"))
 	var v: Dictionary = m["vision"]
@@ -570,7 +686,7 @@ func _panel_vision() -> void:
 	side.add_child(en)
 	side.add_child(HSeparator.new())
 	side.add_child(UITheme.label("Testovací oko", 15))
-	side.add_child(_help("Klikni do mapy – ukáže, co je z políčka vidět (bez světla a tmy, jen zdi a dveře)."))
+	side.add_child(_help("Klikni do mapy – ukáže, co je z políčka vidět (jen zdi a dveře, bez světla a tmy)."))
 	if eye.x >= 0:
 		var seen := 0
 		for b in _eye_cells:
@@ -770,6 +886,7 @@ func _resize_data(c: int, r: int) -> void:
 		m["regions"][k] = (m["regions"][k] as Array).filter(inside)
 	m["objects"] = (m["objects"] as Array).filter(func(o): return inside.call(o.get("cell", [0, 0])))
 	m["spawns"] = (m["spawns"] as Array).filter(func(s): return inside.call(s.get("cell", [0, 0])))
+	m["light"]["sources"] = (m["light"]["sources"] as Array).filter(func(l): return inside.call([floori(l["pos"][0]), floori(l["pos"][1])]))
 	for a in m["areas"]:
 		a["cells"] = (a.get("cells", []) as Array).filter(inside)
 	for k2 in ["revealed", "explored"]:
@@ -1189,6 +1306,7 @@ func import_uvtt(text: String) -> bool:
 	m["grid"]["cols"] = r["cols"]
 	m["grid"]["rows"] = r["rows"]
 	m["walls"] = r["walls"]
+	m["light"] = r["light"]
 	m["regions"] = MapData.empty_regions()
 	for k in ["revealed", "explored"]:
 		m["vision"][k] = []
@@ -1199,6 +1317,9 @@ func import_uvtt(text: String) -> bool:
 	set_tool("grid")
 	var msg := "Universal VTT: %d × %d políček, %d zdí a dveří (z toho %d dveří). Zkontroluj mřížku a potvrď „Použít obrázek“." % [
 		int(r["cols"]), int(r["rows"]), (r["walls"] as Array).size(), int(r["doors"])]
+	var nl: int = r["light"]["sources"].size()
+	if nl > 0:
+		msg += " Světel: %d, okolí: %s (nástroj Světla)." % [nl, str(LightMap.AMBIENT_NAMES[r["light"]["ambient"]]).to_lower()]
 	if (r["ignored"] as Array).size() > 0:
 		msg += " Přeskočeno: " + ", ".join(r["ignored"]) + "."
 	_status(msg)
@@ -1414,6 +1535,15 @@ func press(sp: Vector2) -> void:
 			place_object(c)
 		"spawns":
 			toggle_spawn(c)
+		"light":
+			var lid := _light_near(sp)
+			if lid != "":
+				_push_undo()
+				sel_light = lid
+				_drag_light = true
+			else:
+				add_light(p)
+			_refresh_side()
 		"vision":
 			if _in(c):
 				set_eye(c)
@@ -1464,6 +1594,14 @@ func motion(sp: Vector2) -> void:
 		"areas":
 			if _painting and held:
 				paint_area(c)
+		"light":
+			if _drag_light and held:
+				var l := _light(sel_light)
+				if not l.is_empty():
+					var np2 := p if Input.is_key_pressed(KEY_SHIFT) else (p * 2.0).round() / 2.0
+					np2 = np2.clamp(Vector2(0.01, 0.01), Vector2(_cols() - 0.01, _rows() - 0.01))
+					l["pos"] = [snappedf(np2.x, 0.01), snappedf(np2.y, 0.01)]
+					_changed()
 	if _in(c) and busy == "":
 		var info := "(%d, %d)" % [c.x, c.y]
 		for a in m["areas"]:
@@ -1504,6 +1642,8 @@ func release(sp: Vector2) -> void:
 					_changed()
 					_refresh_side()
 				_door_from = null
+		"light":
+			_drag_light = false
 		"terrain", "areas":
 			if _painting:
 				_painting = false
@@ -1537,6 +1677,9 @@ func _key(k: InputEventKey) -> bool:
 				set_eye(Vector2i(-1, -1))
 			return true
 		KEY_DELETE, KEY_BACKSPACE:
+			if tool == "light":
+				delete_light(sel_light)
+				return true
 			if sel_wall != "":
 				delete_wall(sel_wall)
 				return true
@@ -1615,6 +1758,16 @@ func _draw_extra(gv: GridView) -> void:
 				var r := (brush_size - 1) / 2 if tool == "terrain" else 0
 				var rr := Rect2(_sp(Vector2(c.x - r, c.y - r)), Vector2(r * 2 + 1, r * 2 + 1) * cz)
 				gv.draw_rect(rr, Color(1, 1, 1, 0.8) if not brush_erase else Color(1, 0.4, 0.4, 0.8), false, 2.0)
+		"light":
+			for l in m["light"]["sources"]:
+				var lp := _sp(MapData.pt(l["pos"]))
+				var lc := Color.html(str(l["color"]))
+				gv.draw_circle(lp, maxf(6.0, cz * 0.2), Color(0, 0, 0, 0.7))
+				gv.draw_circle(lp, maxf(4.0, cz * 0.14), lc if bool(l["on"]) else Color(0.4, 0.4, 0.4))
+				if str(l["id"]) == sel_light:
+					gv.draw_arc(lp, maxf(9.0, cz * 0.3), 0, TAU, 32, Color(1, 0.85, 0.3), 2.0)
+					gv.draw_arc(lp, (int(l["bright"]) / 5.0 + 0.5) * cz, 0, TAU, 72, Color(lc, 0.7), 1.5)
+					gv.draw_arc(lp, (int(l["dim"]) / 5.0 + 0.5) * cz, 0, TAU, 72, Color(lc, 0.35), 1.5)
 		"vision":
 			_draw_eye(gv, cz)
 	# Okraj mapy (editor ukazuje i obrázek mimo mřížku)

@@ -167,6 +167,13 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				c.erase("shape")
 		EventTypes.HIDDEN_CHANGED:
 			c["hidden"] = bool(d.get("hidden", false))
+		EventTypes.LIGHT_SET:
+			if d.get("light", {}).is_empty():
+				c.erase("light")
+			else:
+				c["light"] = d["light"].duplicate()
+		EventTypes.MAP_LIGHT:
+			state.data["grid"]["light"] = LightMap.normalize(d.get("light"))
 		EventTypes.DOOR_CHANGED:
 			# {door_id, state} (staré události: {door_id, open, locked}).
 			state.data["grid"] = MapMigration.normalize_grid(state.data.get("grid", {}))

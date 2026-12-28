@@ -29,6 +29,8 @@ const REST_TAKEN := "rest_taken"
 const PREFS_SET := "prefs_set"
 const CAMPAIGN_SETTING := "campaign_setting_changed"
 const FOG_CHANGED := "fog_changed"            # {map_id, enabled, revealed} – DM odkrývá štětcem / oblastmi
+const LIGHT_CHANGED := "light_changed"        # {map_id, light{ambient, sources}} – osvětlení mapy
+const CHARACTER_LIGHT := "character_light"    # {char_id, kind} – postava nese světlo ("" = nic)
 const FOG_REVEALED := "fog_revealed"          # {map_id, cells, reason: "vision"} – co družina nově uviděla
 const MAP_SAVED := "map_saved"
 const DOOR_TOGGLED := "door_toggled"           # {map_id, door_id, state, kind?, by} – stav dveří na mapě (staré: jen log)
@@ -152,6 +154,14 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 			var c2: Dictionary = s["characters"].get(d["char_id"], {})
 			if not c2.is_empty():
 				c2["owner_user_id"] = str(d.get("user_id", ""))
+		CHARACTER_LIGHT:
+			var cl: Dictionary = s["characters"].get(str(d.get("char_id", "")), {})
+			if not cl.is_empty():
+				cl["light"] = str(d.get("kind", ""))
+		LIGHT_CHANGED:
+			var lm: Dictionary = s["maps"].get(str(d.get("map_id", "")), {})
+			if not lm.is_empty():
+				lm["light"] = LightMap.normalize(d.get("light"))
 		CHARACTER_DELETED:
 			s["characters"].erase(d["char_id"])
 		CHARACTERS_SYNCED, REST_TAKEN:

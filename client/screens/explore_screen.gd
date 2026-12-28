@@ -222,6 +222,11 @@ func _refresh_side() -> void:
 		if tid == selected:
 			b.add_theme_color_override("font_color", UISkin.ACCENT)
 		side.add_child(b)
+	if selected != "" and mine.has(selected) and not LightMap.is_plain(cs.explore.get("grid", {}).get("light")):
+		var lrow := LightMenu.char_row(cs, ContentDB.load_default(), cs.campaign.get("characters", {}).get(str(toks[selected].get("char_id", "")), {}),
+			func(t, p): send.emit(t, p))
+		if lrow != null:
+			side.add_child(lrow)
 	var help := UITheme.label("Klikni na mapu – postava tam dojde. Klik na dveře vedle postavy je otevře / zavře. "
 		+ "Pravé tlačítko / WASD = posun mapy, kolečko = zoom.", 13, UISkin.TEXT_DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -277,6 +282,7 @@ func _dm_side(toks: Dictionary) -> void:
 		send.emit("dm.reveal_area", {"map_id": cs.explore["map_id"], "all": true})), UITheme.button("Zakrýt vše", func():
 		send.emit("dm.hide_area", {"map_id": cs.explore["map_id"], "all": true}))]))
 	var flow := HFlowContainer.new()
+	flow.add_child(UITheme.button("Osvětlení…", func(): LightMenu.open_map(self, _map(), func(t, p): send.emit(t, p)), "Okolní světlo a zdroje na mapě"))
 	flow.add_child(UITheme.button("Rychlé NPC…", _dlg_npc, "Jméno a povaha z tabulek"))
 	flow.add_child(UITheme.button("Handout…", func(): HandoutView.open_send_dialog(self, cs, func(t, p): send.emit(t, p))))
 	flow.add_child(UITheme.button("Žádost o hod…", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p))))
@@ -294,6 +300,8 @@ func _dm_side(toks: Dictionary) -> void:
 			for sd in [["neutral", "Neutrální"], ["enemy", "Nepřítel"], ["party", "Spojenec"]]:
 				if str(t.get("side", "neutral")) != sd[0]:
 					row.add_child(UITheme.button(sd[1], func(): send.emit("dm.explore_token", {"token_id": selected, "side": sd[0]})))
+		row.add_child(UITheme.button("Světlo…", func(): LightMenu.open_token(self, str(t.get("light", {}).get("kind", "")), func(k):
+			send.emit("dm.light", {"token_id": selected, "kind": k})), "Co token nese"))
 		row.add_child(UITheme.button("Zrušit výběr", func():
 			selected = ""
 			grid.selected_cid = ""
