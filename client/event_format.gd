@@ -12,7 +12,7 @@ const ROLL_KIND := {"attack": "útok", "damage": "zranění", "save": "záchrana
 
 static func category(ev: Dictionary) -> String:
 	match str(ev.get("type", "")):
-		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL, Campaign.ROLL_REQUEST_RESULT, Campaign.ROLL_REQUESTED:
+		"roll", "save_resolved", "check_resolved", "attack_resolved", Campaign.HIDDEN_ROLL, Campaign.ROLL_REQUEST_RESULT, Campaign.ROLL_REQUESTED, Campaign.CHAT_ROLL:
 			return "rolls"
 		"damage_applied", "healed", "died", "dropped_to_zero", "temp_hp_set", "death_save_recorded", "stabilized", "revived", "hp_max_changed":
 			return "damage"
@@ -24,6 +24,27 @@ static func category(ev: Dictionary) -> String:
 
 
 static func name_of(cs: ClientState, cid: String) -> String:
+	return plain(_name_of(cs, cid))
+
+
+static func plain(s: String) -> String:
+	# Text od lidí nesmí v logu fungovat jako BBCode (barvy, obrázky, odkazy).
+	return s.replace("[", "(").replace("]", ")")
+
+
+static func _plain_data(v: Variant, depth: int = 0) -> Variant:
+	# Kopie dat události s textem bez BBCode (jen do hloubky, ze které log čte).
+	if v is String:
+		return plain(v)
+	if v is Dictionary and depth < 3:
+		var out := {}
+		for k in v:
+			out[k] = _plain_data(v[k], depth + 1)
+		return out
+	return v
+
+
+static func _name_of(cs: ClientState, cid: String) -> String:
 	var c := cs.creature(cid)
 	if c.is_empty():
 		if cs.names.has(cid):
@@ -42,7 +63,7 @@ static func _b(t: String, col: Color) -> String:
 
 
 static func format(ev: Dictionary, cs: ClientState) -> String:
-	var d: Dictionary = ev.get("data", {})
+	var d: Dictionary = _plain_data(ev.get("data", {}))
 	var t: String = ev.get("type", "")
 	match t:
 		"combat_started":
@@ -178,6 +199,12 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		Campaign.CHAT_MESSAGE:
 			var to := str(d.get("to", ""))
 			return "%s%s: %s" % [_b(str(d.get("from_name", "?")), UISkin.ACCENT2), " (šeptem)" if to != "" else "", str(d.get("text", ""))]
+		Campaign.CHAT_ROLL:
+			var cr := "• %s: %s%s %s" % [_b(str(d.get("from_name", "?")), UISkin.ACCENT2), str(d.get("label", "")) + " " if str(d.get("label", "")) != "" else "",
+				str(d.get("dice", "")), str(d.get("results", []))]
+			if d.has("dropped"):
+				cr += " (%s, druhá %d)" % ["výhoda" if str(d.get("adv", "")) == "adv" else "nevýhoda", int(d["dropped"])]
+			return cr + " = " + _b(str(int(d.get("total", 0))), UISkin.ACCENT) + (" (jen DM)" if bool(d.get("secret", false)) else "")
 		Campaign.ROLL_REQUESTED:
 			var rq: Dictionary = d.get("req", {})
 			var what := "%s: %s" % [str(rq.get("char_name", "")), RollRequest.label_of(str(rq.get("kind", "")), str(rq.get("key", "")))]

@@ -163,3 +163,26 @@ func test_player_view_of_zone() -> void:
 	view = Visibility.filter_combat(st.data, Visibility.player_sight(s, "m1", "u1", st.data), "u1", false)
 	assert_false(view["creatures"].has("b"), "nepřítel v mlze zmizí")
 	assert_eq(st.data["zones"].size(), 1)
+
+
+func test_sight_filter_matches_and_is_fast() -> void:
+	# Ořez na obdélník oblasti nesmí změnit výsledek; velká mapa bez zdí se šesti tokeny.
+	var g := TacticalGrid.from_data(F.grid(60, 60))
+	var cells := g.area_cells("sphere", 40, Vector2i(30, 30), Vector2i(30, 30), false)
+	var z := {"obscure": "heavy", "cells": cells.map(func(c): return [c.x, c.y])}
+	var viewers := [[Vector2i(3, 3), 1], [Vector2i(20, 30), 1], [Vector2i(45, 27), 1], [Vector2i(48, 41), 1], [Vector2i(22, 55), 1], [Vector2i(30, 30), 1]]
+	Vision.visible_mask(g, viewers)
+	var t0 := Time.get_ticks_usec()
+	Vision.visible_mask(g, viewers, PackedByteArray(), [z])
+	var dt := (Time.get_ticks_usec() - t0) / 1000.0
+	print("    mlha %d políček, mapa 60×60, 6 tokenů: %.1f ms" % [cells.size(), dt])
+	assert_true(dt < 400.0, "%.1f ms" % dt)
+	var obs := Zones.obscured_cells([z], false)
+	for v in viewers:
+		var m := Zones.filter_mask(Vision.visible_from(g, v[0], 1), 60, [z], v[0], 1, false, 0)
+		var bad := 0
+		for i in range(0, 3600, 7):
+			var c := Vector2i(i % 60, i / 60)
+			if c != v[0] and (m[i] == 0) != Zones.blocks_sight(obs, TacticalGrid.center(v[0]), TacticalGrid.center(c)):
+				bad += 1
+		assert_eq(bad, 0, str(v))

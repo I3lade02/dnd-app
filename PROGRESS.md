@@ -187,6 +187,7 @@ Poslední aktualizace: 2026-12-21
 - [x] Světlo a tma: editor, import z UVTT, darkvision, pochodně, útoky a skrývání ve tmě.
 - [x] Oblasti kouzel na mapě: Darkness, Fog Cloud, Web, Entangle, Grease, Sleet Storm, Stinking Cloud, Spike Growth,
   Moonbeam, Silence.
+- [x] Hody z chatu (`/r 2d6+3`, `/rs` jen pro DM, `/s` šepot) a tlačítko „Kostky“.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

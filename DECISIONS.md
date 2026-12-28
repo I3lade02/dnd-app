@@ -526,3 +526,7 @@ Pro změny map vznikla větev `maps-v2`.
   Spike Growth se sečte za úsek pohybu. Web nehoří, Deafened v Silence a vítr rozhánějící mlhu řeší DM.
 - **ZON-3 – pohyb.** Obtížný terén zóny se promítne do mřížky, cesta se jí proto vyhne, když to jde. Náhled cesty
   varuje názvem oblasti. Vstup s účinkem pohyb přeruší, po úspěšné záchraně pokračuje.
+- **CHT-1 – hody z chatu (`server/chat_command.gd`).** `/r 2d6+3 popis` (i `2k6`), `/r 1d20+5 výhoda`, `/rs` vidí jen DM
+  a autor, `/s text` šepot DM (DM: `/s jméno text`). Hází server. Neznámý příkaz se neodešle, vrátí nápovědu.
+  Hod z chatu nic nemění ve hře – útoky a záchrany dál jdou přes akce a „Žádost o hod“.
+- **CHT-2 – text od lidí v logu** se zbaví hranatých závorek, aby nešlo psát BBCode (obrázky, barvy, odkazy).

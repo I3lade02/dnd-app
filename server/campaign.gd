@@ -40,6 +40,7 @@ const WIKI_SAVED := "wiki_saved"
 const WIKI_DELETED := "wiki_deleted"     # {wiki_id}
 const WIKI_KINDS := ["npc", "location", "faction", "quest", "secret", "item", "lore", "note"]
 const CHAT_MESSAGE := "chat_message"
+const CHAT_ROLL := "chat_roll"                # {from, from_name, dice, sides, results, total, adv, dropped?, label, secret}
 const HIDDEN_ROLL := "hidden_roll"
 const ACTION_REQUESTED := "action_requested"
 

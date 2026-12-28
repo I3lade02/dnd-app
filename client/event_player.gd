@@ -255,6 +255,9 @@ func _play(e: Dictionary) -> void:
 				dice.show_roll("%s: %s" % [str(d.get("char_name", "")), RollRequest.label_of(str(d.get("kind", "")), str(d.get("key", "")))],
 					20, d.get("results", []), int(d.get("kept", 0)), txt)
 				_wait(dice.duration())
+		Campaign.CHAT_ROLL:
+			if speed > 0.0:
+				_roll_multi(d, "chat")
 		Campaign.HIDDEN_ROLL:
 			if speed > 0.0 and d.has("total"):
 				_roll_multi(d, "hidden")
@@ -343,6 +346,8 @@ func _roll_multi(d: Dictionary, kind: String) -> void:
 	var title := "%s: %s" % [EventFormat.name_of(cs, str(d.get("roller_id", ""))), tr("léčení") if kind == "heal" else tr("zranění")]
 	if kind == "hidden":
 		title = tr("DM hází za plentou")
+	elif kind == "chat":
+		title = str(d.get("from_name", ""))
 	if label != "":
 		title += " (%s)" % label
 	var expr := str(d.get("dice", ""))
@@ -356,7 +361,7 @@ func _roll_multi(d: Dictionary, kind: String) -> void:
 	if kind == "hidden" and sides == [20]:
 		dice.show_roll(title, 20, vals, int(vals[0]), text)
 	else:
-		dice.show_multi(title, sides, vals, text, Color(0.21, 0.19, 0.34) if kind == "hidden" else tint)
+		dice.show_multi(title, sides, vals, text, Color(0.21, 0.19, 0.34) if kind == "hidden" or kind == "chat" else tint)
 	_wait(dice.duration())
 
 

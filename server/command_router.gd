@@ -83,13 +83,7 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			var text := str(p.get("text", "")).strip_edges().left(500)
 			if text == "":
 				return
-			var to := str(p.get("to", ""))
-			var vis := "all"
-			if to != "":
-				vis = "dm+player:" + (to if is_dm else uid)
-			_commit(camp, [camp.emit(Campaign.CHAT_MESSAGE, {"from": uid, "from_name": camp.state["members"][uid].get("name", ""),
-				"text": text, "to": to}, vis)])
-			_ok(conn_id, rid)
+			_chat(conn_id, camp, uid, is_dm, text, str(p.get("to", "")), rid)
 		_:
 			if t.begins_with("wm."):
 				WMCommands.handle(self, conn_id, camp, uid, is_dm, t.substr(3), p, rid)
@@ -97,6 +91,34 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 				_dm(conn_id, camp, uid, t.substr(3), p, rid)
 			else:
 				_err(conn_id, "unknown", "Neznámý příkaz %s." % t, rid)
+
+
+func _chat(conn_id: int, camp: Campaign, uid: String, is_dm: bool, text: String, to: String, rid: String) -> void:
+	var who := {"from": uid, "from_name": camp.state["members"][uid].get("name", "")}
+	var cmd := ChatCommand.parse(text)
+	match str(cmd["kind"]):
+		"error":
+			_err(conn_id, "bad_command", str(cmd["msg"]), rid)
+			return
+		"roll":
+			var d := who.merged(ChatCommand.roll(camp.dice, cmd))
+			d["secret"] = bool(cmd["secret"])
+			_commit(camp, [camp.emit(Campaign.CHAT_ROLL, d, ("dm" if is_dm else "dm+player:" + uid) if d["secret"] else "all")])
+			_ok(conn_id, rid)
+			return
+		"whisper":
+			text = str(cmd["text"])
+			to = str(camp.state.get("dm", ""))
+			if is_dm:
+				var target := ChatCommand.whisper_target(text, camp.state["members"], uid)
+				if target.is_empty() or str(target["text"]) == "":
+					_err(conn_id, "bad_target", "Napiš /s jméno hráče a text.", rid)
+					return
+				to = str(target["uid"])
+				text = str(target["text"])
+	_commit(camp, [camp.emit(Campaign.CHAT_MESSAGE, who.merged({"text": text, "to": to}),
+		"all" if to == "" else "dm+player:" + (to if is_dm else uid))])
+	_ok(conn_id, rid)
 
 
 func _commit(camp: Campaign, events: Array) -> void:

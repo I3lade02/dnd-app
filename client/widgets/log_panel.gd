@@ -30,12 +30,33 @@ func _init() -> void:
 	text.add_theme_font_size_override("bold_font_size", UITheme.SIZE_SMALL)
 	add_child(text)
 	_chat = LineEdit.new()
-	_chat.placeholder_text = "Napiš zprávu a stiskni Enter"
+	_chat.placeholder_text = "Zpráva, nebo hod: /r 2d6+3"
+	_chat.tooltip_text = "Enter = poslat. /r 2d6+3 popis = hod pro všechny, /r 1d20+5 výhoda, /rs 1d20 = vidí jen DM, /s text = šepot"
+	_chat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_chat.text_submitted.connect(func(t):
 		if t.strip_edges() != "":
 			chat_send.emit(t.strip_edges())
 		_chat.text = "")
-	add_child(_chat)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_chat)
+	var dice_btn := UITheme.button("Kostky", _menu_dice, "Hodit kostkou do chatu (vidí všichni)")
+	row.add_child(dice_btn)
+	add_child(row)
+
+
+func _menu_dice() -> void:
+	var m := PopupMenu.new()
+	for s in [20, 12, 10, 8, 6, 4, 100]:
+		m.add_item("k%d" % s, s)
+	m.add_separator()
+	m.add_item("k20 s výhodou", 201)
+	m.add_item("k20 s nevýhodou", 202)
+	m.id_pressed.connect(func(i):
+		chat_send.emit("/r 1d20 adv" if i == 201 else ("/r 1d20 dis" if i == 202 else "/r 1d%d" % i)))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	add_child(m)
+	m.popup(Rect2i(Vector2i(get_global_mouse_position()) - Vector2i(0, 260), Vector2i(10, 10)))
 
 
 func _set_filter(f: String) -> void:

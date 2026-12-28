@@ -5,6 +5,8 @@
 class_name Zones
 extends RefCounted
 
+static var _mask_cache: Dictionary = {}     # [oblasti, výhled, token] -> maska bez zakrytých políček
+
 
 static func all(state: CombatState) -> Array:
 	return state.data.get("zones", {}).values()
@@ -54,7 +56,11 @@ static func blocks_sight(cells: Dictionary, a: Vector2, b: Vector2) -> bool:
 	if cells.is_empty():
 		return false
 	var n := maxi(1, int(ceil(a.distance_to(b) * 4.0)))
-	for i in n + 1:
+	return _hits(cells, a, b, n, 0, n)
+
+
+static func _hits(cells: Dictionary, a: Vector2, b: Vector2, n: int, i0: int, i1: int) -> bool:
+	for i in range(i0, i1 + 1):
 		var p := a.lerp(b, float(i) / n)
 		if cells.has(Vector2i(floori(p.x), floori(p.y))):
 			return true
@@ -66,17 +72,47 @@ static func filter_mask(mask: PackedByteArray, w: int, zones: Array, cell: Vecto
 	var obs := obscured_cells(zones, devils_sight)
 	if obs.is_empty():
 		return mask
+	var key := [hash(obs), hash(mask), w, cell, size, blind_ft]
+	if _mask_cache.has(key):
+		return _mask_cache[key]
 	var out := mask.duplicate()
 	var o := Vector2(cell) + Vector2(size, size) * 0.5
+	var box := Rect2(Vector2(obs.keys()[0]), Vector2.ONE)
+	for c0 in obs:
+		box = box.expand(Vector2(c0)).expand(Vector2(c0) + Vector2.ONE)
 	for i in out.size():
 		if out[i] == 0:
 			continue
 		var c := Vector2i(i % w, i / w)
 		if TacticalGrid.rect_gap(cell, size, c, 1) * 5 <= blind_ft or Rect2i(cell, Vector2i(size, size)).has_point(c):
 			continue
-		if blocks_sight(obs, o, Vector2(c) + Vector2(0.5, 0.5)):
+		var e := Vector2(c) + Vector2(0.5, 0.5)
+		var t := _clip(o, e, box)
+		if t.x > t.y:
+			continue        # čára oblast úplně míjí
+		var n := maxi(1, int(ceil(o.distance_to(e) * 4.0)))
+		if _hits(obs, o, e, n, floori(t.x * n), mini(n, ceili(t.y * n))):
 			out[i] = 0
+	if _mask_cache.size() > 128:
+		_mask_cache.clear()
+	_mask_cache[key] = out
 	return out
+
+
+static func _clip(a: Vector2, b: Vector2, box: Rect2) -> Vector2:
+	# Úsek čáry a → b (0–1) uvnitř obdélníku; x > y = mimo.
+	var t := Vector2(0, 1)
+	for k in 2:
+		var d := b[k] - a[k]
+		if absf(d) < 1e-9:
+			if a[k] < box.position[k] or a[k] > box.end[k]:
+				return Vector2(1, 0)
+			continue
+		var t1 := (box.position[k] - a[k]) / d
+		var t2 := (box.end[k] - a[k]) / d
+		t.x = maxf(t.x, minf(t1, t2))
+		t.y = minf(t.y, maxf(t1, t2))
+	return t
 
 
 # --- Spouštění účinků --------------------------------------------------------------------------
