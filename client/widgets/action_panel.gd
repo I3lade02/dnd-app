@@ -345,6 +345,8 @@ func rebuild() -> void:
 		"Připraví akci; DM ji spustí tlačítkem, když nastane spouštěč"))
 	if Conditions.has(c, "grappled"):
 		g3.add_child(_btn("Vymanit se", _valid(st, {"type": "escape_grapple"}), func(): do_action.emit({"type": "escape_grapple"})))
+	if MonsterTraits.is_burning(c):
+		g3.add_child(_btn("Uhasit se", _valid(st, {"type": "extinguish"}), func(): do_action.emit({"type": "extinguish"}), "Válíš se po zemi: oheň zhasne, ale jsi Prone"))
 	if Conditions.has(c, "prone"):
 		g3.add_child(_btn("Vstát", _valid(st, {"type": "stand_up"}), func(): do_action.emit({"type": "stand_up"}), "Stojí polovinu rychlosti"))
 	for dd in st.grid().doors():
@@ -355,7 +357,7 @@ func rebuild() -> void:
 			g3.add_child(_btn("Zavřít dveře" if str(dd.get("state", "")) == "open" else "Otevřít dveře", r5, func(): do_action.emit(act5)))
 	# Bonusové akce
 	var bonus: Array = []
-	for t2 in ["second_wind", "action_surge", "adrenaline_rush", "steady_aim"]:
+	for t2 in ["second_wind", "action_surge", "adrenaline_rush", "steady_aim", "rampage", "charge_dash"]:
 		var a6 := {"type": t2}
 		var r6 := _valid(st, a6)
 		var has_it: bool = c.get("resources", {}).has(t2) or Creature.has_feature(c, t2)

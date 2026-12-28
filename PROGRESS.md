@@ -209,6 +209,14 @@ Poslední aktualizace: 2026-12-21
   Daylight rozptýlí magickou tmu do 3. kruhu.
 - [x] Jízda: nasednutí, oř v jezdcově tahu, pády ze sedla, vypůjčený kůň od DM, ovládání i na telefonu.
 
+## Méně práce pro DM (28. 12. 2026) – větev `slunce-a-jizda`
+
+- [x] Kouzla, která dřív počítal DM: Sanctuary, Warding Bond, Remove Curse, únava po konci Haste.
+- [x] Vlastnosti ze statblocků: smrad (Ghast), Rampage (gnoll, hyena), aura a hoření (Fire Elemental, i Alchemist's Fire), vysátá Síla
+  a Shadow Stealth (Shadow), kletba mumie, Redirect Attack (Goblin Boss), Gore (Minotaur), kousnutí po sražení (Allosaurus),
+  Charge (Troll), rozběh kozy, zobák Blood Hawka, Life Bond přivolaného oře.
+- [ ] Dál řeší DM: spolknutí (obří žába a ropucha), Blink, Ink Cloud, proměny Impa a Quasita, chůze skrz zdi u duchů, vysátá Síla a kletba mumie mezi boji.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

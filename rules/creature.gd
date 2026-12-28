@@ -31,21 +31,36 @@ static func blank(id: String, cname: String) -> Dictionary:
 	}
 
 
+static func str_score(c: Dictionary) -> int:
+	# Síla po vysátí (Shadow).
+	var v := int(c.get("abilities", {}).get("str", 10))
+	for e in effects_of(c, "str_drain"):
+		v -= int(e.get("value", 0))
+	return maxi(0, v)
+
+
+static func str_shift(c: Dictionary) -> int:
+	# O kolik je kvůli vysáté Síle horší oprava u hodnot spočítaných předem (útoky, záchrany, Athletics). Nula nebo míň.
+	return Ability.mod(str_score(c)) - Ability.mod(int(c.get("abilities", {}).get("str", 10))) if has_effect(c, "str_drain") else 0
+
+
 static func amod(c: Dictionary, ability: String) -> int:
+	if ability == "str":
+		return Ability.mod(str_score(c))
 	return Ability.mod(int(c.get("abilities", {}).get(ability, 10)))
 
 
 static func save_bonus(c: Dictionary, ability: String) -> int:
 	var sb: Dictionary = c.get("save_bonus", {})
 	if sb.has(ability):
-		return int(sb[ability])
+		return int(sb[ability]) + (str_shift(c) if ability == "str" else 0)
 	return amod(c, ability)
 
 
 static func skill_bonus(c: Dictionary, skill: String) -> int:
 	var sk: Dictionary = c.get("skill_bonus", {})
 	if sk.has(skill):
-		return int(sk[skill])
+		return int(sk[skill]) + (str_shift(c) if skill == "athletics" else 0)
 	return amod(c, Ability.SKILLS.get(skill, "str"))
 
 
@@ -133,6 +148,8 @@ static func current_ac(c: Dictionary) -> int:
 		ac = maxi(ac, int(e.get("value", 0)))
 	if has_effect(c, "slow"):
 		ac -= 2
+	if has_effect(c, "warding_bond"):
+		ac += 1
 	return ac
 
 
@@ -141,7 +158,7 @@ static func base_speed(c: Dictionary) -> int:
 
 
 static func current_speed(c: Dictionary) -> int:
-	if Conditions.speed_zero(c):
+	if Conditions.speed_zero(c) or has_effect(c, "speed_zero"):
 		return 0
 	var sp := base_speed(c) - 5 * Conditions.exhaustion_level(c)
 	# Snížení rychlosti: efekty stejného jména se neskládají (max), různé se sčítají.
@@ -175,7 +192,8 @@ static func reach_ft(c: Dictionary) -> int:
 static func melee_attacks(c: Dictionary) -> Array:
 	var out: Array = []
 	for a in c.get("attacks", []):
-		if a.get("kind", "") == "melee":
+		# Útok čekající na obnovu (Gore) se nenabízí.
+		if a.get("kind", "") == "melee" and (not a.has("uses_res") or int(c.get("resources", {}).get(str(a["uses_res"]), {}).get("current", 0)) > 0):
 			out.append(a)
 	return out
 

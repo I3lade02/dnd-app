@@ -5,7 +5,7 @@ extends RefCounted
 const ABIL := {"str": "Sil", "dex": "Obr", "con": "Odl", "int": "Int", "wis": "Mdr", "cha": "Cha"}
 const DMG_CS := {"slashing": "sečné", "piercing": "bodné", "bludgeoning": "drtivé", "fire": "ohnivé", "cold": "mrazivé",
 	"lightning": "bleskové", "thunder": "hromové", "radiant": "zářivé", "necrotic": "nekrotické", "poison": "jedové",
-	"acid": "kyselinové", "force": "silové", "psychic": "psychické"}
+	"acid": "kyselinové", "force": "silové", "psychic": "psychické", "bond": "z pouta"}
 const ROLL_KIND := {"attack": "útok", "damage": "zranění", "save": "záchrana", "check": "ověření", "initiative": "iniciativa",
 	"death_save": "záchrana před smrtí", "heal": "léčení", "other": "hod"}
 
@@ -86,6 +86,8 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return ""
 		"forced_movement":
 			var fw := name_of(cs, str(d.get("creature_id", "")))
+			if str(d.get("reason", "")) == "swap":
+				return "%s mění místo" % fw
 			return "%s ustupuje na volné místo" % fw if str(d.get("reason", "")) == "space" else "%s je odhozen/a" % fw
 		"attack_declared":
 			return "%s útočí na %s (%s)" % [_b(name_of(cs, str(d.get("attacker_id", ""))), UISkin.TEXT),
@@ -381,6 +383,8 @@ static func _prompt_kind(k: String) -> String:
 			return "odveta"
 		"counterspell":
 			return "Counterspell"
+		"redirect":
+			return "Redirect Attack"
 		"bardic_inspiration":
 			return "Bardic Inspiration"
 	return k

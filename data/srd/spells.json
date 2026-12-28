@@ -2715,11 +2715,21 @@
   "concentration": false,
   "duration": "1 minute",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 30,
+   "allow": "any"
   },
-  "effects": [],
-  "desc": "Útočník na chráněného tvora nejdřív hází záchranu WIS (řeší DM).",
-  "utility": true
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "sanctuary",
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Kdo na chráněného tvora míří útokem nebo zraňujícím kouzlem, hodí záchranu WIS, jinak si musí vybrat jiný cíl. Neplatí na plošná kouzla. Končí, když chráněný zaútočí nebo sešle kouzlo."
  },
  {
   "id": "searing_smite",
@@ -4832,11 +4842,21 @@
   "concentration": false,
   "duration": "1 hour",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "other"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Chráněnec +1 AC a záchrany, rezistence; zranění sdílíš (řeší DM)."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "warding_bond",
+    "ends": {
+     "type": "long"
+    }
+   }
+  ],
+  "desc": "Dotek: spojenec má +1 k AC a záchranám a rezistenci na všechno, ty ale utržíš stejné zranění jako on. Pouto praskne nad 60 stop, nebo když padneš na 0 HP."
  },
  {
   "id": "web",
@@ -5525,7 +5545,7 @@
     }
    }
   ],
-  "desc": "Dvojnásobná rychlost, +2 AC, výhoda na záchrany DEX a akce navíc (jeden útok, Dash, Disengage, Hide). Po skončení tah vynechá (řeší DM)."
+  "desc": "Dvojnásobná rychlost, +2 AC, výhoda na záchrany DEX a akce navíc (jeden útok, Dash, Disengage, Hide). Po skončení je cíl do konce dalšího tahu Incapacitated a s rychlostí 0."
  },
  {
   "id": "hypnotic_pattern",
@@ -5887,11 +5907,17 @@
   "concentration": false,
   "duration": "instant",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 5,
+   "allow": "any"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Dotek: ukončí kletby na cíli."
+  "effects": [
+   {
+    "type": "remove_curses"
+   }
+  ],
+  "desc": "Dotek: zruší všechny kletby na jednom tvorovi (kletba mumie, Bestow Curse, Hex)."
  },
  {
   "id": "revivify",

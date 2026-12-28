@@ -7,7 +7,7 @@ extends SceneTree
 const F = preload("res://tests/fixtures.gd")
 const Runner = preload("res://tests/run_tests.gd")
 const STD := ["dash", "disengage", "dodge", "help", "hide", "search", "study", "utilize", "influence", "ready", "second_wind",
-	"adrenaline_rush", "action_surge", "steady_aim", "escape_grapple", "stand_up"]
+	"adrenaline_rush", "action_surge", "steady_aim", "escape_grapple", "stand_up", "rampage", "charge_dash", "extinguish"]
 
 var catcher := Runner.ErrorCatcher.new()
 var last_chars := {}               # id tvora → postava, ze které vznikl (pro společníky)

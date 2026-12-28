@@ -587,4 +587,13 @@ Pro změny map vznikla větev `maps-v2`.
   Každý oř se bere jako vycvičený. Na postavách a na tom, kdo sám jede, se jezdit nedá.
 - **JZD-3 – pády.** DEX DC 10, když je sražen jezdec nebo oř, nebo se oř hýbe proti své vůli. Odstrčený jezdec sletí vždy.
   Bezvědomý spadne hned. Při smrti oře rozhoduje záchrana jen o tom, jestli jezdec dopadne na nohy.
+- **OCH-1 – Sanctuary (`rules/actions/wards.gd`).** Záchranu hází útočník dřív, než cokoli utratí. Neúspěch = útok ani kouzlo se nekoná,
+  akce i slot zůstávají a na stejný cíl už v tom tahu mířit nejde. Platí na útoky a na kouzla, která zraňují vybrané cíle, ne na plošná.
+- **OCH-2 – Warding Bond.** Sesilatel utrží přesně tolik, kolik chráněnec po rezistenci (typ `bond`, nic ho nesnižuje). Nové pouto na
+  kohokoli z dvojice to staré ruší, takže nejde udělat kruh.
+- **MON-1 – vlastnosti monster (`rules/actions/monster_traits.gd`).** Data: `features` (stench, fire_aura, redirect_attack…), u útoku
+  `on_hit` (`ignite`, `drain_str`, `curse`), `recharge` (útok s obnovou), `damage_vs_bloodied` a `charge.then` (útok navíc po sražení).
+- **MON-2 – hoření.** Efekt `start_turn_damage` s `burning: true`, nesčítá se. Akce „Uhasit se“ ho zruší a tvor je Prone.
+- **MON-3 – vysátá Síla.** Efekt `str_drain` zhorší útoky Silou, záchrany a Athletics (`Creature.str_shift`). Do uložené postavy se nepíše.
+- **MON-4 – Redirect Attack.** Ptá se před hodem na útok, i u kouzel s útočným hodem. Volitelné reakce monster bez odpovědi = ne.
 - **DM-1 – přesun žetonu.** Když se tvor na vybrané pole nevejde, server ho postaví na nejbližší volné místo.

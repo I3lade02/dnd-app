@@ -32,6 +32,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Neplatný cíl."
 	if Creature.is_dead(target):
 		return "Cíl je mrtvý."
+	if Wards.refused(eng, state, actor, target["id"]) != "":
+		return Wards.refused(eng, state, actor, target["id"])
 	var ch := Conditions.get_entry(actor, "charmed")
 	if not ch.is_empty() and str(ch.get("source", "")) == target["id"]:
 		return "Okouzlený tvor nemůže útočit na toho, kdo ho okouzlil."
@@ -101,6 +103,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	if variant == "grapple" or variant == "shove":
 		if Ability.size_index(str(target.get("size", "medium"))) > Ability.size_index(str(actor.get("size", "medium"))) + 1:
 			return "Cíl je příliš velký (max o 1 velikost větší)."
+	if atk.has("uses_res") and int(actor.get("resources", {}).get(str(atk["uses_res"]), {}).get("current", 0)) <= 0:
+		return "%s se ještě neobnovil." % str(atk.get("name", "Útok"))
 	var dist := state.gap_ft(actor, target)
 	if atk.get("kind", "melee") == "melee":
 		if dist > int(atk.get("reach", 5)):
@@ -137,6 +141,8 @@ static func continues_multi(eng, state: CombatState, c: Dictionary, key: String)
 
 
 static func main_attack_block(eng, state: CombatState, c: Dictionary, key: String) -> String:
+	if eng.flag(state, c["id"], "rampage_on") and int(c.get("turn", {}).get("action", 0)) <= 0 and get_attack(c, key).get("kind", "melee") != "melee":
+		return "Rampage dává jen útok zblízka."
 	if continues_multi(eng, state, c, key) or int(c.get("turn", {}).get("action", 0)) > 0:
 		return ""
 	if int(c.get("turn", {}).get("attacks_left", 0)) > 0:
@@ -222,6 +228,15 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	var t := state.creature(step["target"])
 	if a.is_empty() or t.is_empty() or not Creature.is_active(a) or Creature.is_dead(t):
 		return CONT
+	if not bool(step.get("_ward", false)):
+		step["_ward"] = true
+		var ward := Wards.save_step(a, t)
+		if not ward.is_empty():
+			ctx.push_front([ward, step])
+			return CONT
+	elif str(ctx.vars.get("warded", "")) == str(t["id"]):
+		ctx.vars.erase("warded")
+		return CONT
 	var mode: String = step["mode"]
 	var variant: String = step.get("variant", "damage")
 	var atk: Dictionary
@@ -274,6 +289,8 @@ static func _declare(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 			eng.set_flag(state, ctx, a["id"], "horde_used")
 		"opportunity":
 			eng.spend(state, ctx, a["id"], "reaction")
+	if atk.has("uses_res"):
+		eng.spend(state, ctx, a["id"], "res:" + str(atk["uses_res"]))
 	eng.set_flag(state, ctx, a["id"], "attacked")
 	if Creature.is_hostile(a, t):
 		eng.set_flag(state, ctx, a["id"], "rage_keep")
@@ -448,6 +465,9 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		return CONT
 	var atk: Dictionary = step["atk"]
 	if not step.has("_adv"):
+		if MonsterTraits.redirect(eng, state, ctx, step, a, t) == PAUSE:
+			return PAUSE
+		t = state.creature(step["target"])
 		step["_adv"] = attack_advantage(eng, state, a, t, atk)
 	var advd: Dictionary = step["_adv"]
 	var mode: String = advd["mode"]
@@ -463,6 +483,8 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		advd["reasons"].append("Luck přehoz")
 	var bless: int = eng.bless_total(a, res, d20s.size())
 	var to_hit := int(atk.get("to_hit", 0)) + Conditions.d20_penalty(a)
+	if str(atk.get("ability", "")) == "str" and str(atk.get("source", "")) != "unarmed":
+		to_hit += Creature.str_shift(a)
 	if ["weapon", "natural"].has(str(atk.get("source", "weapon"))):
 		for e in Creature.effects_of(a, "magic_weapon").slice(0, 1):
 			to_hit += int(e.get("value", 1))
@@ -797,6 +819,8 @@ static func on_hit_steps(eng, state: CombatState, a: Dictionary, t: Dictionary, 
 				out.append({"op": "move.forced", "cid": t["id"], "from": a["id"], "cells": int(int(oh.get("distance_ft", 10)) / 5), "reason": "push"})
 			"hp_max_drain":
 				out.append({"op": "attack.hp_max_drain", "target": t["id"]})
+			"ignite", "drain_str", "curse":
+				out.append({"op": "mon." + str(oh["type"]), "target": t["id"], "source": a["id"]})
 			"next_attack_advantage":
 				out.append({"op": "effect.add", "target": t["id"], "kind": "adv_next_attack_against",
 					"fields": {"name": str(atk.get("name", "")), "source_id": a["id"], "ends": ends}})
@@ -928,9 +952,11 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	var crit := bool(r.get("crit", false))
 	var mode: String = r.get("mode", "none")
 	var parts: Array = (atk["damage_bloodied"] if atk.has("damage_bloodied") and Creature.is_bloodied(a) else atk.get("damage", [])).duplicate(true)
+	if atk.has("damage_vs_bloodied") and Creature.is_bloodied(t):
+		parts = atk["damage_vs_bloodied"].duplicate(true)
 	if bool(step.get("charged", false)):
 		for cd in atk["charge"].get("damage", []):
-			parts.append({"dice": cd.get("dice", ""), "bonus": 0, "type": cd.get("type", "")})
+			parts.append({"dice": cd.get("dice", ""), "bonus": int(cd.get("bonus", 0)), "type": cd.get("type", "")})
 	var is_weapon: bool = str(atk.get("source", "weapon")) in ["weapon", "natural", "unarmed"]
 	# Lehká zbraň druhou rukou / Cleave: bez modifikátoru vlastnosti (pokud není záporný).
 	var strip_mod: bool = (step["mode"] == "offhand" and not Creature.has_feature(a, "fighting_style_two_weapon")) or step["mode"] == "cleave"
@@ -1045,6 +1071,8 @@ static func _static_bonuses(a: Dictionary, atk: Dictionary, parts: Array) -> voi
 	# Pevné bonusy ke zranění: Rage (útoky Silou), Magic Weapon.
 	if parts.is_empty():
 		return
+	if str(atk.get("ability", "")) == "str" and str(atk.get("source", "")) != "unarmed" and int(parts[0].get("bonus", 0)) > 0:
+		parts[0]["bonus"] = int(parts[0]["bonus"]) + Creature.str_shift(a)
 	if Creature.has_effect(a, "rage") and str(atk.get("ability", "")) == "str" and str(atk.get("source", "")) != "spell":
 		parts[0]["bonus"] = int(parts[0].get("bonus", 0)) + int(a.get("rage_damage", 2))
 	if ["weapon", "natural"].has(str(atk.get("source", "weapon"))):
@@ -1112,6 +1140,8 @@ static func _mastery(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 	next.append_array(on_hit_steps(eng, state, a, t, atk, atk.get("on_hit", [])))
 	if bool(step.get("charged", false)) and bool(atk["charge"].get("prone", false)):
 		next.append_array(on_hit_steps(eng, state, a, t, atk, [{"type": "add_condition", "condition": "prone"}]))
+		if atk["charge"].has("then"):
+			next.append({"op": "mon.follow_up", "attacker": a["id"], "target": t["id"], "attack_id": str(atk["charge"]["then"])})
 	if not Creature.is_dead(t):
 		next.append_array(Riders.after_steps(eng, state, a, t, ctx.vars.get("riders_%d" % int(step["aid"]), [])))
 	# Další efekty kouzla při zásahu (Ray of Frost, Shocking Grasp, Guiding Bolt…).

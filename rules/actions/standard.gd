@@ -12,7 +12,7 @@ const ACTION_NAMES := {
 	"dash": "Dash", "disengage": "Disengage", "dodge": "Dodge", "help": "Help", "hide": "Hide",
 	"ready": "Ready", "search": "Search", "study": "Study", "utilize": "Utilize", "influence": "Influence",
 	"second_wind": "Second Wind", "adrenaline_rush": "Adrenaline Rush", "action_surge": "Action Surge",
-	"steady_aim": "Steady Aim", "escape_grapple": "Únik ze sevření", "door": "Dveře",
+	"steady_aim": "Steady Aim", "rampage": "Rampage", "charge_dash": "Charge", "extinguish": "Uhasit se", "escape_grapple": "Únik ze sevření", "door": "Dveře",
 	"trigger_ready": "Připravená akce",
 }
 
@@ -32,6 +32,8 @@ static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 		return true
 	if Creature.has_feature(actor, "nimble_escape") and (t == "disengage" or t == "hide"):
 		return true
+	if Creature.has_feature(actor, "shadow_stealth") and t == "hide":
+		return true
 	if Creature.has_feature(actor, "cunning_action") and (t == "dash" or t == "disengage" or t == "hide"):
 		return true
 	# Thief (úr. 3) Fast Hands: Utilize (a Sleight of Hand – ověření řeší DM) bonusovou akcí.
@@ -50,7 +52,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Tuto akci nemůžeš provést bonusovou akcí."
 	var needs := "action"
 	match t:
-		"second_wind", "adrenaline_rush", "steady_aim":
+		"second_wind", "adrenaline_rush", "steady_aim", "rampage", "charge_dash":
 			needs = "bonus"
 		"action_surge":
 			needs = ""
@@ -82,6 +84,11 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				return "Action Surge je vyčerpaný."
 			if eng.flag(state, actor["id"], "action_surge_used"):
 				return "Action Surge jen jednou za tah."
+		"rampage":
+			if not Creature.has_feature(actor, "rampage") or int(actor.get("resources", {}).get("rampage", {}).get("current", 0)) <= 0:
+				return "Rampage už je pryč (1/den)."
+			if not eng.flag(state, actor["id"], "hurt_bloodied"):
+				return "Až potom, co v tomhle tahu zraní zkrvaveného tvora."
 		"steady_aim":
 			if not Creature.has_feature(actor, "steady_aim"):
 				return "Nemáš Steady Aim."
@@ -99,7 +106,15 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			else:
 				if Creature.is_hostile(actor, tgt):
 					return "Pomoc s ověřením: vyber spojence."
+		"extinguish":
+			if not MonsterTraits.is_burning(actor):
+				return "Nehoříš."
+		"charge_dash":
+			if not Creature.has_feature(actor, "charge_dash"):
+				return "Nemáš Charge."
 		"hide":
+			if as_bonus and Creature.has_feature(actor, "shadow_stealth") and not state.in_shadow(actor):
+				return "Shadow Stealth jde jen v přítmí nebo ve tmě."
 			for e in state.enemies_of(actor):
 				if not Creature.is_active(e) or Conditions.is_incapacitated(e):
 					continue
@@ -179,7 +194,7 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 	var as_bonus := bool(a.get("as_bonus", false))
 	# Spotřeba zdroje
 	match t:
-		"second_wind", "adrenaline_rush", "steady_aim":
+		"second_wind", "adrenaline_rush", "steady_aim", "rampage", "charge_dash":
 			eng.spend(state, ctx, cid, "bonus")
 		"action_surge":
 			pass
@@ -244,6 +259,17 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 				"label": "Second Wind"}])
 			if Creature.has_feature(c, "tactical_shift"):
 				ctx.push_back([{"op": "std.withdraw", "cid": cid, "label": "Tactical Shift"}])
+		"extinguish":
+			MonsterTraits.extinguish(eng, state, ctx, cid)
+		"charge_dash":
+			var cc := state.creature(cid)
+			eng.restore(state, ctx, cid, "move_left", int(cc["turn"].get("move_left", 0)) + int(Creature.current_speed(cc) / 2))
+		"rampage":
+			eng.spend(state, ctx, cid, "res:rampage")
+			eng.set_flag(state, ctx, cid, "rampage_on")
+			var rc := state.creature(cid)
+			eng.restore(state, ctx, cid, "move_left", int(rc["turn"].get("move_left", 0)) + int(Creature.current_speed(rc) / 2))
+			eng.restore(state, ctx, cid, "attacks_left", int(rc["turn"].get("attacks_left", 0)) + 1)
 		"adrenaline_rush":
 			eng.spend(state, ctx, cid, "res:adrenaline_rush")
 			var sp2 := Creature.current_speed(c)

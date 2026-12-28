@@ -202,6 +202,20 @@ func light_levels() -> PackedByteArray:
 	return LightMap.levels(data["grid"], grid(), LightMap.carriers(creatures()))
 
 
+func in_shadow(c: Dictionary) -> bool:
+	# Celý v přítmí, tmě nebo magické tmě?
+	var lv := light_levels()
+	var dark := {}
+	for z in Zones.all(self):
+		if str(z.get("obscure", "")) == "dark":
+			dark.merge(Zones.obscured_cells([z], false))
+	for x in Creature.footprint(c):
+		var i: int = x.y * grid().w + x.x
+		if not dark.has(x) and (lv.is_empty() or i < 0 or i >= lv.size() or lv[i] == LightMap.BRIGHT):
+			return false
+	return true
+
+
 func in_sunlight(c: Dictionary) -> bool:
 	# Stojí tvor na slunci (mapa pod sluncem, kouzlo Daylight)? Magická tma a hustá mlha ho zastíní.
 	if c.is_empty():

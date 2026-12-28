@@ -225,6 +225,7 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	c["cond_immune"] = m.get("condition_immunities", []).duplicate()
 	c["features"] = m.get("features", []).duplicate()
 	var attacks: Array = []
+	var recharge := {}
 	for a in m.get("actions", []):
 		var kind: String = str(a.get("kind", ""))
 		if not kind.ends_with("weapon") and not kind.ends_with("spell"):
@@ -239,11 +240,18 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 			"source": "natural", "bonus_if_advantage": a.get("bonus_if_advantage", []).duplicate(true),
 			"on_hit": a.get("on_hit", []).duplicate(true), "ability_mod": 0}
 		if a.has("charge"):
-			atk["charge"] = a["charge"].duplicate(true)      # rozběh: {ft, damage[], max_size, prone}
-		if a.has("damage_bloodied"):
-			atk["damage_bloodied"] = a["damage_bloodied"].map(func(x):
-				var sx := split_damage(str(x.get("dice", "")))
-				return {"dice": sx["dice"], "bonus": sx["bonus"], "type": x.get("type", "bludgeoning")})      # hejno pod polovinou HP
+			atk["charge"] = a["charge"].duplicate(true)      # rozběh: {ft, damage[], max_size, prone, then?: útok navíc}
+			for cd in atk["charge"].get("damage", []):
+				cd.merge(split_damage(str(cd.get("dice", ""))), true)
+		for db_key in ["damage_bloodied", "damage_vs_bloodied"]:      # hejno pod polovinou HP | cíl pod polovinou HP
+			if a.has(db_key):
+				atk[db_key] = a[db_key].map(func(x):
+					var sx := split_damage(str(x.get("dice", "")))
+					return {"dice": sx["dice"], "bonus": sx["bonus"], "type": x.get("type", "bludgeoning")})
+		if a.has("recharge"):
+			atk["uses_res"] = str(a["id"])
+			c["resources"][str(a["id"])] = {"max": 1, "current": 1, "name": str(a.get("name", ""))}
+			recharge[str(a["id"])] = int(a["recharge"])
 		attacks.append(atk)
 	c["attacks"] = attacks
 	c["bonus_actions"] = m.get("bonus_actions", []).duplicate(true)
@@ -262,9 +270,10 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 		tt.append(ra)
 	if m.has("regeneration"):
 		c["regeneration"] = m["regeneration"].duplicate(true)
+	for du in m.get("day_uses", {}):
+		c["resources"][str(du)] = {"max": int(m["day_uses"][du]), "current": int(m["day_uses"][du])}
 	# Zvláštní akce a kouzla ze statblocku
 	var spl: Array = []
-	var recharge := {}
 	for sx in m.get("specials", []):
 		spl.append("%s:%s" % [mid, sx.get("id", "")])
 		if sx.has("recharge") or sx.has("uses"):

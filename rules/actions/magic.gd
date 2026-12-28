@@ -206,6 +206,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				var t := state.creature(str(tid))
 				if t.is_empty():
 					return "Neplatný cíl."
+				if Wards.is_damaging(sp) and Wards.refused(eng, state, actor, t["id"]) != "":
+					return Wards.refused(eng, state, actor, t["id"])
 				if Creature.is_dead(t) and allow != "dead":
 					return "%s je mrtvý." % t.get("name", "")
 				if allow == "dead" and not Creature.is_dead(t):
@@ -296,7 +298,7 @@ static func creatures_in_cells(state: CombatState, cells: Array, exclude: String
 
 
 static func begin(eng, state: CombatState, ctx: ResolutionContext) -> void:
-	ctx.push_back([{"op": "magic.counter", "cid": ctx.actor_id, "action": ctx.action}, {"op": "magic.cast", "cid": ctx.actor_id, "action": ctx.action}])
+	ctx.push_back([{"op": "ward.spell", "cid": ctx.actor_id, "action": ctx.action}, {"op": "magic.counter", "cid": ctx.actor_id, "action": ctx.action}, {"op": "magic.cast", "cid": ctx.actor_id, "action": ctx.action}])
 
 
 static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
@@ -478,7 +480,7 @@ static func can_counter(state: CombatState, o: Dictionary, caster: Dictionary) -
 static func _counter(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	# Než kouzlo začne platit, dostanou protivníci s Counterspellem výzvu; ptá se postupně, dokud ho někdo nezruší.
 	var c := state.creature(step["cid"])
-	if c.is_empty() or bool(ctx.vars.get("countered", false)):
+	if c.is_empty() or bool(ctx.vars.get("countered", false)) or ctx.vars.has("warded"):
 		return CONT
 	var sp := spell_for(eng, ctx, str(step["action"].get("spell_id", "")), c)
 	if not counterable(sp, step["action"]):
@@ -514,6 +516,8 @@ static func _counter(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 
 
 static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	if ctx.vars.has("warded"):
+		return CONT      # Sanctuary: sesilatel si musí vybrat jiný cíl, nic neutratil
 	var c := state.creature(step["cid"])
 	var a: Dictionary = step["action"]
 	var sid: String = a.get("spell_id", "")
@@ -671,7 +675,8 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 
 
 static func break_invisibility(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
-	# Kouzlo Invisibility končí, jakmile neviditelný zaútočí nebo sešle kouzlo.
+	# Kouzlo Invisibility končí, jakmile neviditelný zaútočí nebo sešle kouzlo. Sanctuary taky.
+	Wards.end_sanctuary(eng, state, ctx, cid)
 	var inv := Conditions.get_entry(state.creature(cid), "invisible")
 	if inv.is_empty() or str(inv.get("tag", "")) != "invisibility":
 		return
@@ -809,6 +814,10 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					fields["dice"] = scale_dice(str(fields["dice"]), sp, caster, slot)
 				if stat == "start_turn_temp":
 					fields["value"] = maxi(1, spell_mod(caster))
+				if stat == "warding_bond":
+					out.append({"op": "ward.unbond", "target": tid})
+				if stat == "sanctuary":
+					fields["dc"] = save_dc(sp, caster)
 				if stat == "shillelagh":
 					fields["value"] = spell_mod(caster)
 				var at: Dictionary = sp.get("upcast", {}).get("value_at_level", {})
@@ -830,6 +839,8 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				out.append({"op": "effect.add", "target": tid, "kind": "no_opportunity_attacks",
 					"fields": {"name": sp.get("name", sid), "source_id": cid,
 						"ends": convert_ends(eng, state, e.get("ends", {"type": "start_of_turn", "of": "target"}), cid, tid)}})
+			"remove_curses":
+				out.append({"op": "mon.lift_curse", "target": tid})
 			"stabilize":
 				out.append({"op": "magic.stabilize", "target": tid})
 	return out
@@ -859,7 +870,15 @@ static func _dice_effect(eng, state: CombatState, ctx: ResolutionContext, step: 
 			if Creature.has_feature(c, "disciple_of_life") and int(step.get("slot", 0)) > 0 and str(sp_h.get("resource_cost", "")) == "":
 				extra = 2 + int(step.get("slot", 0))
 				eng.emit(state, ctx, EventTypes.NOTE, {"text": "Disciple of Life: +%d HP" % extra})
-			ctx.push_front([{"op": "heal.apply", "target": step["target"], "amount": total + extra, "source": c["id"], "reason": step.get("spell_id", "")}])
+			var heals: Array = [{"op": "heal.apply", "target": step["target"], "amount": total + extra, "source": c["id"], "reason": step.get("spell_id", "")}]
+			if int(step.get("slot", 0)) > 0:
+				# Life Bond: kouzlo, které vyléčí pána, vyléčí o stejně i jeho oře do 5 stop.
+				var healed := state.creature(str(step["target"]))
+				for o in state.creatures():
+					if str(o.get("monster_id", "")) == Companions.STEED and str(o.get("companion_of", "")) == str(healed.get("char_id", "-")) \
+							and Creature.is_active(o) and state.gap_ft(o, healed) <= 5:
+						heals.append({"op": "heal.apply", "target": o["id"], "amount": total + extra, "source": c["id"], "reason": "life_bond"})
+			ctx.push_front(heals)
 		"temp_hp":
 			ctx.push_front([{"op": "temp.set", "target": step["target"], "amount": total}])
 	return CONT

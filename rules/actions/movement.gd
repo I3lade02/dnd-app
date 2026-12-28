@@ -279,7 +279,8 @@ static func _thorn_steps(state: CombatState, cid: String, thorns: Dictionary) ->
 
 
 static func _check_grapple_range(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
-	# Ve v1 se chycený cíl netáhne: když se držitel vzdálí, Grappled končí (a naopak).
+	# Ve v1 se chycený cíl netáhne: když se držitel vzdálí, Grappled končí (a naopak). Stejně tak pouto Warding Bond.
+	Wards.refresh_bonds(eng, state, ctx)
 	for o in state.creatures():
 		var gr := Conditions.get_entry(o, "grappled")
 		if gr.is_empty():

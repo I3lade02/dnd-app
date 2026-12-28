@@ -6,8 +6,9 @@ extends RefCounted
 const MASTERIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", "vex"]
 const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison",
 	"psychic", "radiant", "slashing", "thunder"]
-const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage"]
-const EFFECT_TYPES := ["hp_max_drain", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
+const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage",
+	"ignite", "drain_str", "curse"]
+const EFFECT_TYPES := ["hp_max_drain", "remove_curses", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
 	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
 	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile",
 	"note", "dash", "burst", "heal_half", "dispel", "revive", "end_concentration", "next_attack_disadvantage"]
@@ -152,6 +153,10 @@ static func _check_monster_extras(errs: Array, db: ContentDB, m: Dictionary) -> 
 			if not ids.has(str(k)):
 				errs.append("monsters/%s: multiattack odkazuje na neznámou akci %s" % [mid, k])
 	for act in m.get("actions", []):
+		if act.has("recharge") and (int(act["recharge"]) < 2 or int(act["recharge"]) > 6):
+			errs.append("monsters/%s/%s: recharge musí být 2–6" % [mid, act.get("id", "")])
+		if act.has("charge") and act["charge"].has("then") and not ids.has(str(act["charge"]["then"])):
+			errs.append("monsters/%s/%s: charge.then odkazuje na neznámý útok" % [mid, act.get("id", "")])
 		if act.has("charge") and (int(act["charge"].get("ft", 0)) < 10 or not act["charge"].has("max_size")):
 			errs.append("monsters/%s/%s: charge potřebuje ft a max_size" % [mid, act.get("id", "")])
 		for oh in act.get("on_hit", []):

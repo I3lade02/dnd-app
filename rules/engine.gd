@@ -312,7 +312,19 @@ func add_effect(state: CombatState, ctx: ResolutionContext, target_id: String, k
 
 
 func remove_effect(state: CombatState, ctx: ResolutionContext, target_id: String, eid: int, reason: String = "") -> void:
+	var hasted := Creature.effects_of(state.creature(target_id), "haste").any(func(e): return int(e["eid"]) == eid)
 	emit(state, ctx, EventTypes.EFFECT_REMOVED, {"target_id": target_id, "eid": eid, "reason": reason})
+	if hasted and reason != "concentration":
+		_lethargy(state, ctx, target_id)
+
+
+func _lethargy(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Konec Haste: Incapacitated a rychlost 0 do konce dalšího tahu.
+	var c := state.creature(cid)
+	if c.is_empty() or Creature.is_dead(c) or Creature.is_down(c):
+		return
+	add_effect(state, ctx, cid, "speed_zero", {"name": "Únava po Haste", "source_id": cid, "spell_id": "haste", "ends": ends_end_next(state, cid)})
+	add_condition(state, ctx, cid, "incapacitated", cid, ends_end_next(state, cid))
 
 
 func add_condition(state: CombatState, ctx: ResolutionContext, target_id: String, cond: String, source_id: String,
@@ -399,11 +411,14 @@ func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, 
 	if c.is_empty() or c.get("concentration", {}).is_empty():
 		return
 	var spell_id: String = c["concentration"].get("spell_id", "")
+	var tired: Array = []
 	# Odstraň všechny efekty, které na koncentraci závisí (na libovolném tvoru).
 	for o in state.creatures():
 		for e in o.get("effects", []).duplicate():
 			var en: Dictionary = e.get("ends", {})
 			if en.get("type", "") == "concentration" and en.get("of", "") == cid:
+				if str(e.get("kind", "")) == "haste":
+					tired.append(o["id"])
 				remove_effect(state, ctx, o["id"], int(e["eid"]), "concentration")
 		for cond in o.get("conditions", []).duplicate():
 			var enc: Dictionary = cond.get("ends", {})
@@ -413,6 +428,8 @@ func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, 
 		if str(z.get("ends", {}).get("type", "")) == "concentration" and str(z["ends"].get("of", "")) == cid:
 			emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z["id"], "name": z["name"], "reason": "concentration"})
 	emit(state, ctx, EventTypes.CONCENTRATION_ENDED, {"creature_id": cid, "spell_id": spell_id, "reason": reason})
+	for hid in tired:
+		_lethargy(state, ctx, hid)
 
 
 func expire(state: CombatState, ctx: ResolutionContext, ends_type: String, cid: String) -> void:
@@ -452,6 +469,10 @@ func exec_step(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> 
 			return ClassActions.exec(self, state, ctx, step)
 		"ride":
 			return Riding.exec(self, state, ctx, step)
+		"ward":
+			return Wards.exec(self, state, ctx, step)
+		"mon":
+			return MonsterTraits.exec(self, state, ctx, step)
 		"dmg", "heal", "save", "cond", "effect", "conc", "death", "check", "emit", "temp":
 			return _exec_core(state, ctx, step)
 	push_error("Neznámý krok: " + op)
@@ -502,6 +523,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				ctx.push_front([{"op": "turn.start", "index": 0}])
 			return CONT
 		"turn.start":
+			Wards.refresh_bonds(self, state, ctx)
 			var order2: Array = state.data.get("order", [])
 			var idx := int(step.get("index", 0))
 			if idx < 0 or idx >= order2.size():
@@ -603,6 +625,8 @@ func _end_saves(state: CombatState, me: Dictionary) -> Array:
 					"source": str(ef.get("source_id", "")), "label": "%s (opakovaná záchrana)" % str(ef.get("name", "")), "magic": true,
 					"on_success": [{"op": "effect.remove", "target": cid, "eid": int(ef["eid"]), "reason": "save"}]})
 		saves.append_array(_aura_steps(state, me))
+		if Creature.has_feature(me, "fire_aura") and Creature.is_active(me):
+			saves.append({"op": "mon.fire_aura", "cid": cid})
 		saves.append_array(Zones.trigger_steps(state, cid, "end"))
 	return saves
 
@@ -627,6 +651,7 @@ func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String
 				"source": str(e.get("source_id", "")), "label": str(e.get("name", "")), "magic": true,
 				"on_success": [{"op": "effect.remove", "target": cid, "eid": int(e["eid"]), "reason": "save"}]})
 	steps.append_array(Zones.trigger_steps(state, cid, "start"))
+	steps.append_array(MonsterTraits.stench_steps(state, c))
 	return steps
 
 
@@ -759,10 +784,12 @@ func damage_after_defenses(t: Dictionary, amount: int, dtype: String) -> int:
 	# Pořadí 2024: nejdřív úpravy, pak rezistence (polovina dolů), pak zranitelnost (×2). Imunita = 0.
 	if amount <= 0:
 		return 0
+	if dtype == "bond":
+		return amount      # sdílené zranění z Warding Bond: „stejně velké“, nic ho nesnižuje
 	if t.get("immune", []).has(dtype):
 		return 0
 	var v := amount
-	var resist: bool = t.get("resist", []).has(dtype) or Conditions.has(t, "petrified")
+	var resist: bool = t.get("resist", []).has(dtype) or Conditions.has(t, "petrified") or Creature.has_effect(t, "warding_bond")
 	if Creature.has_effect(t, "rage") and ["bludgeoning", "piercing", "slashing"].has(dtype):
 		resist = true
 	for e in Creature.effects_of(t, "resist"):
@@ -822,6 +849,11 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	if dealt <= 0:
 		return CONT
 	t = state.creature(tid)
+	ctx.push_front(Wards.share_damage(t, dealt))
+	var by := state.creature(str(step.get("source", "")))
+	Wards.after_damage(self, state, ctx, by, tid)
+	if Creature.has_feature(by, "rampage") and hp_before > 0 and hp_before * 2 <= int(t.get("hp_max", 1)):
+		set_flag(state, ctx, by["id"], "hurt_bloodied")
 	for cond in t.get("conditions", []).duplicate():
 		if str(cond.get("tag", "")) == "turned" or bool(cond.get("ends_on_damage", false)):
 			remove_condition(state, ctx, tid, cond["id"], "damage")
@@ -1046,7 +1078,7 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				step["_luck"] = dice.roll_die(20)
 			kept = int(step["_luck"])
 		var bless := bless_total(c, res, Dice.d20_count(mode))
-		var bonus := Creature.save_bonus(c, ability) + Conditions.d20_penalty(c)
+		var bonus := Creature.save_bonus(c, ability) + Conditions.d20_penalty(c) + (1 if Creature.has_effect(c, "warding_bond") else 0)
 		if ability == "dex" and Creature.has_effect(c, "slow"):
 			bonus -= 2
 		var cov := 0 if bool(step.get("ignore_cover", false)) else (TacticalGrid.cover_bonus(int(step.get("cover", 0))) if ability == "dex" else 0)
@@ -1208,7 +1240,7 @@ func _step_death_save(state: CombatState, ctx: ResolutionContext, step: Dictiona
 		nat = int(step["_luck"])
 	if nat < 10 and Creature.has_feature(c, "life_preservation"):
 		nat = 10      # Periapt of Wound Closure
-	var bless := bless_total(c, res, 1)
+	var bless := bless_total(c, res, 1) + (1 if Creature.has_effect(c, "warding_bond") else 0)
 	var total := nat + bless
 	var s := int(c["death"].get("s", 0))
 	var f := int(c["death"].get("f", 0))

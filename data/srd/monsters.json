@@ -564,7 +564,7 @@
    {
     "id": "ram_charge",
     "name": "Ram – rozběh",
-    "text": "Po rozběhu 20 stop rovně k cíli dává 1d4 místo 1 (řeší DM)."
+    "text": "Po rozběhu 20 stop rovně k cíli dává 1d4 místo 1."
    }
   ],
   "actions": [
@@ -579,7 +579,17 @@
      }
     ],
     "kind": "melee_weapon",
-    "reach_ft": 5
+    "reach_ft": 5,
+    "charge": {
+     "ft": 20,
+     "damage": [
+      {
+       "dice": "1d4-1",
+       "type": "bludgeoning"
+      }
+     ],
+     "max_size": "gargantuan"
+    }
    }
   ],
   "bonus_actions": [],
@@ -954,7 +964,7 @@
    {
     "id": "life_bond",
     "name": "Life Bond",
-    "text": "Když tě vyléčí kouzlo aspoň 1. kruhu a oř je do 5 stop, vyléčí se o stejně (řeší DM)."
+    "text": "Když tě vyléčí kouzlo aspoň 1. kruhu a oř je do 5 stop, vyléčí se o stejně."
    }
   ],
   "actions": [
@@ -1769,7 +1779,7 @@
    {
     "id": "beak",
     "name": "Beak",
-    "text": "Proti cíli, který má nejvýš polovinu HP, dává 1d8+2 místo 1d4+2 (řeší DM)."
+    "text": "Proti cíli, který má nejvýš polovinu HP, dává 1d8+2 místo 1d4+2."
    }
   ],
   "actions": [
@@ -1784,7 +1794,13 @@
      }
     ],
     "kind": "melee_weapon",
-    "reach_ft": 5
+    "reach_ft": 5,
+    "damage_vs_bloodied": [
+     {
+      "dice": "1d8+2",
+      "type": "piercing"
+     }
+    ]
    }
   ],
   "bonus_actions": [],
@@ -4850,7 +4866,9 @@
   "vulnerabilities": [],
   "immunities": [],
   "condition_immunities": [],
-  "features": [],
+  "features": [
+   "rampage"
+  ],
   "traits": [],
   "actions": [
    {
@@ -4887,10 +4905,13 @@
    {
     "id": "rampage",
     "name": "Rampage (1/den)",
-    "text": "Hned po zranění zkrvaveného tvora: pohyb o polovinu rychlosti a jeden útok Rend (řeší DM)."
+    "text": "Potom, co zraní zkrvaveného tvora: pohyb navíc o polovinu rychlosti a jeden útok (Rend)."
    }
   ],
-  "reactions": []
+  "reactions": [],
+  "day_uses": {
+   "rampage": 1
+  }
  },
  {
   "source": "SRD 5.2.1",
@@ -5129,18 +5150,19 @@
    "unconscious"
   ],
   "features": [
-   "sunlight_weakness"
+   "sunlight_weakness",
+   "shadow_stealth"
   ],
   "traits": [
    {
     "id": "strength_drain",
     "name": "Draining Swipe",
-    "text": "Zásah sníží cíli Sílu o 1d4; na nule cíl umírá (řeší DM)."
+    "text": "Zásah sníží cíli Sílu o 1d4 (appka to počítá do konce boje, Síla se vrátí po dlouhém odpočinku); na nule cíl umírá."
    },
    {
     "id": "shadow_stealth",
     "name": "Shadow Stealth",
-    "text": "V přítmí nebo tmě Hide bonusovou akcí (řeší DM)."
+    "text": "V přítmí nebo tmě Hide bonusovou akcí."
    },
    {
     "id": "sunlight_weakness",
@@ -5160,7 +5182,12 @@
      }
     ],
     "kind": "melee_weapon",
-    "reach_ft": 5
+    "reach_ft": 5,
+    "on_hit": [
+     {
+      "type": "drain_str"
+     }
+    ]
    }
   ],
   "bonus_actions": [],
@@ -6108,7 +6135,9 @@
   "vulnerabilities": [],
   "immunities": [],
   "condition_immunities": [],
-  "features": [],
+  "features": [
+   "rampage"
+  ],
   "traits": [],
   "actions": [
    {
@@ -6129,10 +6158,13 @@
    {
     "id": "rampage",
     "name": "Rampage (1/den)",
-    "text": "Hned po zranění zkrvaveného tvora: pohyb o polovinu rychlosti a jeden útok Bite (řeší DM)."
+    "text": "Potom, co zraní zkrvaveného tvora: pohyb navíc o polovinu rychlosti a jeden útok (Bite)."
    }
   ],
-  "reactions": []
+  "reactions": [],
+  "day_uses": {
+   "rampage": 1
+  }
  },
  {
   "id": "giant_spider",
@@ -6364,7 +6396,8 @@
   "immunities": [],
   "condition_immunities": [],
   "features": [
-   "nimble_escape"
+   "nimble_escape",
+   "redirect_attack"
   ],
   "traits": [],
   "actions": [
@@ -6427,7 +6460,7 @@
    {
     "id": "redirect_attack",
     "name": "Redirect Attack",
-    "text": "Reakce na útok: prohodí si místo s malým nebo středním spojencem do 5 stop a cílem se stane ten (řeší DM)."
+    "text": "Reakce na útok: prohodí si místo s malým nebo středním spojencem do 5 stop a cílem se stane ten."
    }
   ],
   "multiattack": {
@@ -7283,7 +7316,7 @@
    {
     "id": "claws_charge",
     "name": "Claws – rozběh",
-    "text": "Když po rozběhu 30 stop srazí cíl drápy, smí hned zaútočit i kousnutím (řeší DM)."
+    "text": "Když po rozběhu 30 stop srazí cíl drápy, hned zaútočí i kousnutím."
    }
   ],
   "actions": [
@@ -7316,7 +7349,8 @@
      "ft": 30,
      "damage": [],
      "max_size": "large",
-     "prone": true
+     "prone": true,
+     "then": "bite"
     }
    }
   ],
@@ -7824,12 +7858,14 @@
    "exhaustion",
    "poisoned"
   ],
-  "features": [],
+  "features": [
+   "stench"
+  ],
   "traits": [
    {
     "id": "stench",
     "name": "Stench",
-    "text": "Kdo začne tah do 5 stop, hází záchranu Con DC 10, jinak je do začátku svého dalšího tahu Poisoned (řeší DM)."
+    "text": "Kdo začne tah do 5 stop, hází záchranu Con DC 10, jinak je do začátku svého dalšího tahu Poisoned. Kdo uspěje, je vůči němu odolný."
    }
   ],
   "actions": [
@@ -9605,7 +9641,7 @@
    {
     "id": "gore",
     "name": "Gore (obnova 5–6)",
-    "text": "+6 na zásah, 4d6+4 bodné; po rozběhu 10+ stop ještě 3d6 a Prone (řeší DM)."
+    "text": "Obnova 5–6. Po rozběhu 10+ stop rovně k cíli do velikosti Large ještě 3d6 a Prone."
    }
   ],
   "actions": [
@@ -9625,6 +9661,31 @@
     ],
     "kind": "melee_weapon",
     "reach_ft": 10
+   },
+   {
+    "id": "gore",
+    "name": "Gore",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "4d6+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5,
+    "recharge": 5,
+    "charge": {
+     "ft": 10,
+     "damage": [
+      {
+       "dice": "3d6",
+       "type": "piercing"
+      }
+     ],
+     "max_size": "large",
+     "prone": true
+    }
    }
   ],
   "bonus_actions": [],
@@ -9685,7 +9746,7 @@
    {
     "id": "mummy_rot",
     "name": "Kletba mumie",
-    "text": "Zásah Rotting Fist prokleje: cíl se neléčí a maximum HP mu denně klesá o 3d6 (řeší DM)."
+    "text": "Zásah Rotting Fist prokleje: cíl se neléčí, dokud kletbu nezruší třeba Remove Curse. Mimo boj ji hlídá DM (maximum HP denně −3d6)."
    }
   ],
   "actions": [
@@ -9704,7 +9765,12 @@
      }
     ],
     "kind": "melee_weapon",
-    "reach_ft": 5
+    "reach_ft": 5,
+    "on_hit": [
+     {
+      "type": "curse"
+     }
+    ]
    }
   ],
   "bonus_actions": [],
@@ -10736,12 +10802,14 @@
    "restrained",
    "unconscious"
   ],
-  "features": [],
+  "features": [
+   "fire_aura"
+  ],
   "traits": [
    {
     "id": "fire_aura",
     "name": "Fire Aura",
-    "text": "Na konci jeho tahu utrží každý do 10 stop 1d10 ohnivého zranění a začne hořet (řeší DM)."
+    "text": "Na konci jeho tahu utrží každý do 10 stop 1d10 ohnivého zranění a začne hořet (1d4 na začátku tahu, uhasit se jde akcí)."
    },
    {
     "id": "fire_form",
@@ -10766,7 +10834,12 @@
      }
     ],
     "kind": "melee_weapon",
-    "reach_ft": 5
+    "reach_ft": 5,
+    "on_hit": [
+     {
+      "type": "ignite"
+     }
+    ]
    }
   ],
   "bonus_actions": [],
@@ -11133,7 +11206,9 @@
   "vulnerabilities": [],
   "immunities": [],
   "condition_immunities": [],
-  "features": [],
+  "features": [
+   "charge_dash"
+  ],
   "traits": [
    {
     "id": "regeneration",
@@ -11165,7 +11240,7 @@
    {
     "id": "charge",
     "name": "Charge",
-    "text": "Pohyb o polovinu rychlosti přímo k nepříteli (řeší DM)."
+    "text": "Pohyb navíc o polovinu rychlosti přímo k nepříteli."
    }
   ],
   "reactions": [],
