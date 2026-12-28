@@ -384,6 +384,9 @@ func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, 
 			var enc: Dictionary = cond.get("ends", {})
 			if enc.get("type", "") == "concentration" and enc.get("of", "") == cid:
 				remove_condition(state, ctx, o["id"], cond["id"], "concentration")
+	for z in Zones.all(state).duplicate():
+		if str(z.get("ends", {}).get("type", "")) == "concentration" and str(z["ends"].get("of", "")) == cid:
+			emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z["id"], "name": z["name"], "reason": "concentration"})
 	emit(state, ctx, EventTypes.CONCENTRATION_ENDED, {"creature_id": cid, "spell_id": spell_id, "reason": reason})
 
 
@@ -531,6 +534,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 								"source": str(ef.get("source_id", "")), "label": "%s (opakovaná záchrana)" % str(ef.get("name", "")), "magic": true,
 								"on_success": [{"op": "effect.remove", "target": cid3, "eid": int(ef["eid"]), "reason": "save"}]})
 					saves.append_array(_aura_steps(state, me))
+					saves.append_array(Zones.trigger_steps(state, cid3, "end"))
 				if saves.size() > 0:
 					var again: Dictionary = step.duplicate(true)
 					again["_saves_done"] = true
@@ -580,6 +584,7 @@ func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String
 			steps.append({"op": "save.roll", "cid": cid, "ability": str(sv.get("ability", "con")), "dc": int(sv.get("dc", 10)),
 				"source": str(e.get("source_id", "")), "label": str(e.get("name", "")), "magic": true,
 				"on_success": [{"op": "effect.remove", "target": cid, "eid": int(e["eid"]), "reason": "save"}]})
+	steps.append_array(Zones.trigger_steps(state, cid, "start"))
 	return steps
 
 
@@ -742,6 +747,8 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	for p in step.get("parts", []):
 		var dt: String = p.get("type", "")
 		var v := damage_after_defenses(t, int(p.get("amount", 0)), dt)
+		if dt == "thunder" and v > 0 and Zones.in_silence(state, t):
+			v = 0   # Silence: uvnitř imunita vůči hromu
 		total += v
 		if v > 0 and not types.has(dt):
 			types.append(dt)

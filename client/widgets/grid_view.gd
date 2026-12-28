@@ -512,6 +512,7 @@ func _draw() -> void:
 	# Hover
 	if hover.x >= 0 and hover.y >= 0 and hover.x < w and hover.y < h:
 		draw_rect(Rect2(world_to_screen(Vector2(hover) * CELL), Vector2(cz, cz)), Color(1, 1, 1, 0.5), false, 1.5)
+	_draw_zones(cz)
 	# Osvětlení a mlha (pod tokeny, ať jsou vlastní postavy vždy čitelné) a ikony dveří nad ní
 	_draw_light(g, w, h, cz)
 	_draw_fog(sight, w, h)
@@ -775,6 +776,28 @@ func _sight() -> Dictionary:
 				exp[c.y * w + c.x] = 1
 		_sight_val = {"active": Visibility.fog_active(sg), "visible": vis, "explored": exp}
 	return _sight_val
+
+
+func _draw_zones(cz: float) -> void:
+	# Oblasti kouzel: barevná výplň s obrysem (mlha a tma hustší), název u levého horního rohu.
+	for z in view().get("zones", {}).values():
+		var col := Color.html(str(z.get("color", "#8899aa"))) if Color.html_is_valid(str(z.get("color", ""))) else Color.GRAY
+		var a := {"heavy": 0.62, "dark": 0.86}.get(str(z.get("obscure", "")), 0.26) as float
+		if _dm() and not player_view:
+			a *= 0.6
+		var cells := Zones.cell_set(z)
+		var tl := Vector2i(1 << 20, 1 << 20)
+		for c in cells:
+			var r := cell_rect(c)
+			draw_rect(r, Color(col, a))
+			for d in [[Vector2i(0, -1), r.position, r.position + Vector2(cz, 0)], [Vector2i(0, 1), r.position + Vector2(0, cz), r.end],
+					[Vector2i(-1, 0), r.position, r.position + Vector2(0, cz)], [Vector2i(1, 0), r.position + Vector2(cz, 0), r.end]]:
+				if not cells.has(c + d[0]):
+					draw_line(d[1], d[2], Color(col.lightened(0.35), 0.75), 2.0)
+			if c.y < tl.y or (c.y == tl.y and c.x < tl.x):
+				tl = c
+		if cells.size() > 0:
+			_text(cell_rect(tl).position + Vector2(4, 14), str(z.get("name", "")), 13, Color(1, 1, 1, 0.85), true)
 
 
 func _draw_light(g: Dictionary, w: int, h: int, cz: float) -> void:

@@ -149,7 +149,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	# Pokračování po příležitostném útoku: zastav, pokud mover spadl, byl odstrčen nebo má rychlost 0.
 	if step.has("expect"):
 		var exp := TacticalGrid.v2i(step["expect"])
-		if Creature.pos(c) != exp or Creature.current_speed(c) <= 0 or Conditions.is_incapacitated(c):
+		if Creature.pos(c) != exp or Creature.current_speed(c) <= 0 or Conditions.is_incapacitated(c) or (step.has("upright") and Conditions.has(c, "prone")):
 			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s zastavuje pohyb." % c.get("name", "")})
 			return CONT
 	# Odpověď na výzvu k příležitostnému útoku.
@@ -177,6 +177,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var cur := Creature.pos(c)
 	var segment: Array = []
 	var seg_cost := 0
+	var thorns := {}      # zóna se zraněním za pohyb (Spike Growth) → počet políček
 	var path: Array = step["path"]
 	var move_left := int(c.get("turn", {}).get("move_left", 0))
 	while path.size() > 0:
@@ -213,12 +214,47 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		move_left -= cost
 		seg_cost += cost
 		segment.append([nxt.x, nxt.y])
+		var hits: Array = []
+		if not state.data.get("zones", {}).is_empty():
+			hits = Zones.entered(state, c, cur, nxt)
+			for z in Zones.at(state, Creature.footprint(c, nxt)):
+				if not z.get("per_5ft", {}).is_empty():
+					thorns[z["id"]] = int(thorns.get(z["id"], 0)) + 1
 		cur = nxt
 		path.pop_front()
+		if hits.size() > 0:
+			# Vstup do zóny (Web, Grease…): účinek hned, pak pohyb pokračuje, pokud to jde.
+			eng.emit(state, ctx, EventTypes.MOVED, {"creature_id": cid, "path": segment, "cost_ft": seg_cost, "move_left": move_left})
+			_check_grapple_range(eng, state, ctx, cid)
+			var steps2: Array = _thorn_steps(state, cid, thorns) + hits.map(func(z): return Zones.hit_step(z, cid))
+			if path.size() > 0:
+				var cont2 := step.duplicate(true)
+				cont2["expect"] = [cur.x, cur.y]
+				if not crawl:
+					cont2["upright"] = true   # kdo při vstupu upadl, nedojde dál po zemi sám od sebe
+				steps2.append(cont2)
+			ctx.push_front(steps2)
+			return CONT
 	if segment.size() > 0:
 		eng.emit(state, ctx, EventTypes.MOVED, {"creature_id": cid, "path": segment, "cost_ft": seg_cost, "move_left": move_left})
 	_check_grapple_range(eng, state, ctx, cid)
+	if not thorns.is_empty():
+		ctx.push_front(_thorn_steps(state, cid, thorns))
 	return CONT
+
+
+static func _thorn_steps(state: CombatState, cid: String, thorns: Dictionary) -> Array:
+	# Zranění za pohyb v zóně (Spike Growth: 2d4 za každých 5 stop), sečtené za úsek pohybu.
+	var out: Array = []
+	for zid in thorns:
+		var z: Dictionary = state.data.get("zones", {}).get(zid, {})
+		var pf: Dictionary = z.get("per_5ft", {})
+		if pf.is_empty():
+			continue
+		var d := str(pf.get("dice", "1d4"))
+		out.append({"op": "magic.dice", "kind": "damage", "cid": str(z["source_id"]), "target": cid, "spell_id": str(z["spell_id"]), "label": str(z["name"]),
+			"dice": "%dd%s" % [int(d.get_slice("d", 0)) * int(thorns[zid]), d.get_slice("d", 1)], "bonus": 0, "damage_type": str(pf.get("damage_type", "piercing"))})
+	return out
 
 
 static func _check_grapple_range(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
@@ -264,4 +300,6 @@ static func _forced(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 		eng.emit(state, ctx, EventTypes.FORCED_MOVEMENT, {"creature_id": c["id"], "from": [start.x, start.y],
 			"to": [cur.x, cur.y], "reason": step.get("reason", "push")})
 		_check_grapple_range(eng, state, ctx, c["id"])
+		if not state.data.get("zones", {}).is_empty():
+			ctx.push_front(Zones.entered(state, state.creature(c["id"]), start, cur).map(func(z): return Zones.hit_step(z, c["id"])))
 	return CONT

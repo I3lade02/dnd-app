@@ -239,6 +239,18 @@ static func filter_combat(cd: Dictionary, fog0: Dictionary, user_id: String, is_
 	out["current_id"] = cur if creatures.has(cur) else ("?" if cur != "" else "")
 	out["turn_index"] = order.find(cur)
 	out["grid"] = filter_grid(cd.get("grid", {}), fog)
+	# Oblasti kouzel: jen části na prozkoumaných políčkách (mlhu a tmu je vidět zvenku, i když dovnitř ne).
+	var zones := {}
+	for zid in cd.get("zones", {}):
+		var z: Dictionary = cd["zones"][zid].duplicate(true)
+		if fog_active(fog):
+			var ex: Dictionary = fog.get("explored", {})
+			z["cells"] = (z["cells"] as Array).filter(func(c): return ex.has(Vector2i(int(c[0]), int(c[1]))))
+		if z["cells"].size() > 0:
+			if not creatures.has(str(z.get("source_id", ""))):
+				z["source_id"] = ""
+			zones[zid] = z
+	out["zones"] = zones
 	out["physical"] = {user_id: cd.get("physical", {}).get(user_id, false)}
 	out["oa_pref"] = {user_id: cd.get("oa_pref", {}).get(user_id, "ask")}
 	return out
@@ -376,6 +388,8 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	if tid != "" and creatures.has(tid) and not creature_visible(creatures[tid], fog):
 		return {}
 	match t:
+		EventTypes.ZONE_ADDED:
+			out["data"] = {"zone": {"id": d["zone"]["id"], "name": d["zone"]["name"]}}
 		EventTypes.COMBAT_STARTED:
 			out["data"] = {"combat_id": d.get("combat_id", ""), "map_id": d.get("map_id", "")}
 		EventTypes.MOVED:

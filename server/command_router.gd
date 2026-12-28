@@ -728,6 +728,12 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				var md := dd.duplicate()
 				md["map_id"] = mid
 				evs.append(camp.emit(Campaign.DOOR_TOGGLED, md, "dm" if in_combat else "all", g))
+		"remove_zone":
+			var zid := str(p.get("zone_id", ""))
+			if not cs.data.get("zones", {}).has(zid):
+				_err(conn_id, "bad_zone", "Neznámá oblast.", rid)
+				return
+			evs.append(camp.emit(EventTypes.ZONE_REMOVED, {"zone_id": zid, "name": cs.data["zones"][zid]["name"], "reason": "dm"}, "all", g))
 		"light":
 			# Osvětlení: {map_id?, ambient} | {map_id?, source_id, on} | {creature_id, kind} | {token_id, kind} (NPC, monstra).
 			var lkind := str(p.get("kind", ""))

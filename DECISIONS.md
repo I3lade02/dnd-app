@@ -519,3 +519,10 @@ Pro změny map vznikla větev `maps-v2`.
   Teď se přepisuje přejmenováním. Neúplný poslední řádek `events.jsonl` se při načtení ukončí, aby se k němu
   nepřilepila další událost.
 - **UI-1 – míření kuželů.** Kužel, krychle a čára od sesílatele se teď míří myší. Dřív letěly vždy doprava.
+- **ZON-1 – oblasti kouzel (`rules/zones.gd`).** Kouzlo s klíčem `zone` nechá na mapě oblast v `combat.zones`. Umí zakrýt výhled
+  (`heavy` mlha, `dark` magická tma), obtížný terén, účinek při vstupu, na začátku a konci tahu, zranění za pohyb a ticho.
+  Zmizí s koncentrací, přesunem nebo tlačítkem DM „Zrušit oblast“. Účinek dostane tvor z jedné zóny nejvýš jednou za tah.
+- **ZON-2 – zjednodušení.** Mlha i tma zakrývají stejně zevnitř, zvenku i skrz (v pravidlech je z tmy ven vidět). Zranění
+  Spike Growth se sečte za úsek pohybu. Web nehoří, Deafened v Silence a vítr rozhánějící mlhu řeší DM.
+- **ZON-3 – pohyb.** Obtížný terén zóny se promítne do mřížky, cesta se jí proto vyhne, když to jde. Náhled cesty
+  varuje názvem oblasti. Vstup s účinkem pohyb přeruší, po úspěšné záchraně pokračuje.

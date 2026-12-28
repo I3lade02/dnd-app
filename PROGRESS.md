@@ -185,13 +185,15 @@ Poslední aktualizace: 2026-12-21
 - [x] Akce povolání, volby „při zásahu“, Metamagic, výběr slotu, opakování běžících kouzel, míření kuželů.
 - [x] Tvorba postavy a postup na úroveň s volbami z dat (invokace, metamagie, zvýšení vlastností…).
 - [x] Světlo a tma: editor, import z UVTT, darkvision, pochodně, útoky a skrývání ve tmě.
+- [x] Oblasti kouzel na mapě: Darkness, Fog Cloud, Web, Entangle, Grease, Sleet Storm, Stinking Cloud, Spike Growth,
+  Moonbeam, Silence.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší
   (měřítko UI min. 0,6).
-- Burning Hands / Thunderwave se dají seslat i do prázdné oblasti (hodí se zranění bez cílů) – neškodné.
+- Plošná kouzla se dají seslat i do prázdné oblasti (hodí se zranění bez cílů) – neškodné.
 - Hody s více než 24 kostkami se zapisují do logu bez animace jednotlivých kostek.
 
 ## Jak spustit

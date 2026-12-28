@@ -529,7 +529,7 @@ func _on_cell_hovered(cell: Vector2i) -> void:
 		var actor := st.creature(actor_id)
 		var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
 		if not actor.is_empty():
-			grid.area = MagicAction.area_cells_for(st, actor, sp, [cell.x, cell.y])
+			grid.area = MagicAction.area_cells_for(st, actor, sp, [cell.x, cell.y], int(mode_data["action"].get("slot_level", 0)))
 			grid.queue_redraw()
 	elif mode == "" and grid.move_cells.size() > 0:
 		_preview_path(pending_move if pending_move.x >= 0 else cell)
@@ -562,6 +562,9 @@ func _preview_path(cell: Vector2i) -> void:
 					warn.append(str(r.get("name", "")))
 			from = nxt
 	grid.path_warn = ("příležitostný útok: " + ", ".join(warn)) if warn.size() > 0 else ""
+	var zw := Zones.path_warning(st, actor, cells)
+	if zw.size() > 0:
+		grid.path_warn += (", " if grid.path_warn != "" else "") + "oblast: " + ", ".join(zw)
 	grid.queue_redraw()
 
 
@@ -680,6 +683,8 @@ func _build_dm_bar() -> void:
 	add.call("Mlha", _menu_fog, "Odkrýt / zakrýt části mapy")
 	add.call("Světlo", func(): LightMenu.open_map(self, cs.campaign.get("maps", {}).get(str(cs.combat.get("map_id", "")), {}), func(t, p): send.emit(t, p)),
 		"Okolní světlo a zdroje na mapě")
+	if not cs.combat.get("zones", {}).is_empty():
+		add.call("Zrušit oblast", _menu_zones, "Odstranit z mapy oblast kouzla")
 	add.call("Nastavení", _menu_settings, "Hody monster, timeout reakcí, kostky hráčů")
 	var end := UITheme.danger("Ukončit souboj", func(): _confirm("Opravdu ukončit souboj? HP a zdroje postav se uloží.", func(): send.emit("dm.end_combat", {})))
 	dm_bar.add_child(end)
@@ -821,6 +826,17 @@ func _menu_fog() -> void:
 		else:
 			send.emit("dm.reveal_area", {"map_id": mid, "area_id": str(areas[id - 100].get("id", ""))})
 		m.queue_free())
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+
+
+func _menu_zones() -> void:
+	var m := PopupMenu.new()
+	var zs: Array = cs.combat.get("zones", {}).values()
+	for i in zs.size():
+		m.add_item("%s (%s)" % [str(zs[i]["name"]), EventFormat.name_of(cs, str(zs[i].get("source_id", "")))], i)
+	m.id_pressed.connect(func(i): send.emit("dm.remove_zone", {"zone_id": zs[i]["id"]}))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred() if is_instance_valid(m) else null)
 	add_child(m)
 	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
 

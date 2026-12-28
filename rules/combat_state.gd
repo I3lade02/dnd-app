@@ -37,6 +37,11 @@ func duplicate_state() -> CombatState:
 func grid() -> TacticalGrid:
 	if _grid == null:
 		_grid = TacticalGrid.from_data(data.get("grid", {}))
+		for z in Zones.all(self):
+			if bool(z.get("difficult", false)):
+				for c in Zones.cell_set(z):
+					if _grid.in_bounds(c):
+						_grid.regions[_grid.idx(c)] |= TacticalGrid.R_DIFFICULT
 	return _grid
 
 
@@ -177,6 +182,13 @@ func can_see(viewer: Dictionary, target: Dictionary) -> bool:
 	var truesight := Creature.has_feature(viewer, "truesight") or dist <= int(viewer.get("truesight", 0))
 	if Conditions.has(target, "invisible") and not truesight and not Creature.has_effect(viewer, "see_invisible"):
 		return false
+	if not data.get("zones", {}).is_empty():
+		# Mlha a magická tma: dovnitř, ven ani skrz není vidět.
+		var obs := Zones.obscured_cells(Zones.all(self), truesight or Creature.has_feature(viewer, "devils_sight"))
+		if not obs.is_empty():
+			var cells := nearest_cells(viewer, target)
+			if Zones.blocks_sight(obs, TacticalGrid.center(cells[0]), TacticalGrid.center(cells[1])):
+				return false
 	return truesight or target_lit(viewer, target)
 
 

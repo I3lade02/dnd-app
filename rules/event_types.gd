@@ -54,6 +54,8 @@ const UNDO := "undo"
 const ROLL_REQUESTED := "roll_requested"
 const HIDDEN_CHANGED := "hidden_changed"
 const DOOR_CHANGED := "door_changed"
+const ZONE_ADDED := "zone_added"         # {zone} – oblast kouzla zůstává na mapě (viz Zones)
+const ZONE_REMOVED := "zone_removed"     # {zone_id, reason}
 const LIGHT_SET := "light_set"           # {creature_id, light{kind, bright, dim…} | {}} – nesené světlo
 const MAP_LIGHT := "map_light"           # {light{ambient, sources}} – osvětlení mapy souboje
 const SETTING_CHANGED := "setting_changed"
@@ -68,4 +70,4 @@ const COMBAT_SCOPE := [COMBAT_STARTED, COMBATANT_ADDED, COMBATANT_REMOVED, INITI
 	DAMAGE_APPLIED, HEALED, TEMP_HP_SET, DROPPED_TO_ZERO, STABILIZED, DEATH_SAVE_RECORDED, DIED, REVIVED,
 	CONDITION_ADDED, CONDITION_REMOVED, EFFECT_ADDED, EFFECT_REMOVED, CONCENTRATION_STARTED,
 	CONCENTRATION_ENDED, RESOURCE_SPENT, RESOURCE_RESTORED, TURN_FLAG_SET, REACTION_PROMPTED,
-	REACTION_ANSWERED, DM_OVERRIDE, HIDDEN_CHANGED, DOOR_CHANGED, LIGHT_SET, MAP_LIGHT, SETTING_CHANGED, DICE_MODE_SET, NOTE, HP_MAX_CHANGED]
+	REACTION_ANSWERED, DM_OVERRIDE, HIDDEN_CHANGED, DOOR_CHANGED, LIGHT_SET, MAP_LIGHT, ZONE_ADDED, ZONE_REMOVED, SETTING_CHANGED, DICE_MODE_SET, NOTE, HP_MAX_CHANGED]

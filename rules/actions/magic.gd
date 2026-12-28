@@ -130,6 +130,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Najdeš ho mezi útoky zbraní."
 	if Creature.has_effect(actor, "rage"):
 		return "V Rage nelze sesílat."
+	if sp.get("components", []).has("V") and not bool(action.get("repeat", false)) and Zones.in_silence(state, actor) and str(action.get("metamagic", "")) != "subtle":
+		return "V oblasti Silence nejde vyslovit slova kouzla."
 	var repeat := bool(action.get("repeat", false))
 	if repeat:
 		if repeat_effect(actor, sid).is_empty():
@@ -258,10 +260,12 @@ static func mark_alive(state: CombatState, caster_id: String, spell_id: String) 
 	return false
 
 
-static func area_cells_for(state: CombatState, actor: Dictionary, sp: Dictionary, point) -> Array:
+static func area_cells_for(state: CombatState, actor: Dictionary, sp: Dictionary, point, slot: int = 0) -> Array:
 	var t: Dictionary = sp.get("target", {})
 	var from_self := str(t.get("origin", "self")) == "self"
-	return state.grid().area_cells(str(t.get("shape", "sphere")), int(t.get("size_ft", 5)), Creature.pos(actor),
+	# Fog Cloud: vyšší slot zvětší oblast.
+	var size := int(t.get("size_ft", 5)) + int(sp.get("upcast", {}).get("size_per_level", 0)) * maxi(0, slot - int(sp.get("level", 0)))
+	return state.grid().area_cells(str(t.get("shape", "sphere")), size, Creature.pos(actor),
 		TacticalGrid.v2i(point), from_self)
 
 
@@ -334,6 +338,18 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			return _burst(eng, state, ctx, step)
 		"magic.aura_save":
 			return _aura_save(eng, state, ctx, step)
+		"magic.zone_hit":
+			# Tvor v zóně (vstup, začátek nebo konec tahu): účinek kouzla nejvýš jednou za tah.
+			var z: Dictionary = state.data.get("zones", {}).get(str(step["zone"]), {})
+			var zt := state.creature(step["target"])
+			var fl := "zone_" + str(step["zone"])
+			if z.is_empty() or not Creature.is_active(zt) or eng.flag(state, zt["id"], fl):
+				return CONT
+			eng.set_flag(state, ctx, zt["id"], fl)
+			ctx.vars["metamagic"] = ""
+			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s." % [str(z["name"]), str(zt.get("name", ""))]})
+			ctx.push_front([{"op": "magic.area", "cid": str(z["source_id"]), "spell_id": str(z["spell_id"]), "slot": int(z.get("slot", 0)), "targets": [zt["id"]]}])
+			return CONT
 		"magic.heal_half":
 			var dealt := int(ctx.vars.get("dealt_" + str(step["target"]), 0))
 			if dealt >= 2:
@@ -403,6 +419,8 @@ static func convert_ends(eng, state: CombatState, ends: Dictionary, caster_id: S
 			return {"type": "concentration", "of": caster_id}
 		"start_of_turn":
 			return eng.ends_start_next(state, who)
+		"end_of_this_turn":
+			return eng.ends_end_this(state, who)
 		"end_of_turn":
 			return eng.ends_end_next(state, who)
 		"long":
@@ -456,7 +474,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		targets = [cid]
 	var area: Array = []
 	if tmode == "area":
-		var cells := area_cells_for(state, c, sp, a.get("point", [0, 0]))
+		var cells := area_cells_for(state, c, sp, a.get("point", [0, 0]), slot)
 		for cc in cells:
 			area.append([cc.x, cc.y])
 		targets = creatures_in_cells(state, cells, cid if str(sp.get("target", {}).get("origin", "self")) == "self" else "")
@@ -512,6 +530,18 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 			"damage_type": str(mme.get("damage_type", "force")), "spell_id": sid})
 		ctx.push_front(steps)
 		return CONT
+	if tmode == "area" and sp.has("zone"):
+		# Oblast zůstane na mapě; stará stejného kouzla (přesun Moonbeam, nové seslání) zmizí.
+		for z0 in Zones.all(state).duplicate():
+			if str(z0["source_id"]) == cid and str(z0["spell_id"]) == sid:
+				eng.emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z0["id"], "name": z0["name"], "reason": "moved"})
+		var zone := Zones.make(sp, cid, slot, area, "z%d" % eng.next_eid(state, ctx), bool(sp.get("concentration", false)))
+		eng.emit(state, ctx, EventTypes.ZONE_ADDED, {"zone": zone})
+		if not bool(sp["zone"].get("cast", false)):
+			ctx.push_front(steps)
+			return CONT
+		for tz in targets:
+			eng.set_flag(state, ctx, str(tz), "zone_" + str(zone["id"]))
 	if tmode == "area":
 		steps.append({"op": "magic.area", "cid": cid, "spell_id": sid, "slot": slot, "targets": targets})
 		if str(sp.get("area_heal", "")) != "":

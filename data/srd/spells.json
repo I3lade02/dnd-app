@@ -1681,7 +1681,12 @@
     ]
    }
   ],
-  "desc": "Úponky v ploše 20 stop: záchrana STR, jinak Restrained; únik ověřením Athletics. Terén je obtížný (řeší DM)."
+  "desc": "Úponky v ploše 20 stop: záchrana STR, jinak Restrained (únik ověřením Athletics). Plocha je obtížný terén.",
+  "zone": {
+   "difficult": true,
+   "cast": true,
+   "color": "#4f8f3a"
+  }
  },
  {
   "id": "expeditious_retreat",
@@ -1896,11 +1901,21 @@
   "concentration": true,
   "duration": "concentration, up to 1 hour",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 120
   },
   "effects": [],
-  "desc": "Hustá mlha v okruhu 20 stop (silně zakrytá oblast – vyznačí DM).",
-  "utility": true
+  "desc": "Hustá mlha v okruhu 20 stop: silně zakrytá, nic v ní ani skrz ni není vidět. Vyšší slot: okruh +20 stop za kruh.",
+  "zone": {
+   "obscure": "heavy",
+   "color": "#c9ced6"
+  },
+  "upcast": {
+   "size_per_level": 20
+  }
  },
  {
   "id": "goodberry",
@@ -1964,7 +1979,14 @@
     ]
    }
   ],
-  "desc": "Mastnota 10 stop: záchrana DEX, jinak Prone. Obtížný terén a pozdější vstup řeší DM."
+  "desc": "Mastnota 10 stop: záchrana DEX, jinak Prone; i při vstupu a na konci tahu. Obtížný terén.",
+  "zone": {
+   "difficult": true,
+   "cast": true,
+   "enter": true,
+   "end": true,
+   "color": "#9a8442"
+  }
  },
  {
   "id": "guiding_bolt",
@@ -3326,11 +3348,18 @@
   "concentration": true,
   "duration": "concentration, up to 10 minutes",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 15,
+   "origin": "point",
+   "range_ft": 60
   },
   "effects": [],
-  "utility": true,
-  "desc": "Magická tma v okruhu 15 stop."
+  "desc": "Magická tma v okruhu 15 stop: dovnitř, ven ani skrz nevidí nikdo, ani s darkvision (jen Devil's Sight a truesight).",
+  "zone": {
+   "obscure": "dark",
+   "color": "#0b0a14"
+  }
  },
  {
   "id": "darkvision",
@@ -4244,12 +4273,18 @@
     ]
    }
   ],
-  "desc": "Paprsek okruh 5 stop: záchrana CON, 2d10 zářivě, úspěch polovina; pak akcí přesunout.",
+  "desc": "Paprsek okruh 5 stop: záchrana CON, 2d10 zářivě, úspěch polovina; i při vstupu a na konci tahu, jednou za tah. Akcí se přesune.",
   "upcast": {
    "dice_per_level": "1d10"
   },
   "repeat": {
    "cast": "action"
+  },
+  "zone": {
+   "cast": true,
+   "enter": true,
+   "end": true,
+   "color": "#cfe3ff"
   }
  },
  {
@@ -4633,11 +4668,18 @@
   "duration": "concentration, up to 10 minutes",
   "ritual": true,
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 120
   },
   "effects": [],
-  "utility": true,
-  "desc": "Žádný zvuk v okruhu 20 stop."
+  "desc": "Okruh 20 stop bez zvuku: uvnitř nejde sesílat kouzla se slovy a hrom nezraňuje. Deafened řeší DM.",
+  "zone": {
+   "silence": true,
+   "color": "#7a6fb0"
+  }
  },
  {
   "id": "spider_climb",
@@ -4684,11 +4726,22 @@
   "concentration": true,
   "duration": "concentration, up to 10 minutes",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 150
   },
   "effects": [],
-  "utility": true,
-  "desc": "Trny v okruhu 20 stop: 2d4 bodně za každých 5 stop pohybu (řeší DM)."
+  "desc": "Trny v okruhu 20 stop: obtížný terén, 2d4 bodně za každých 5 stop pohybu.",
+  "zone": {
+   "difficult": true,
+   "per_5ft": {
+    "dice": "2d4",
+    "damage_type": "piercing"
+   },
+   "color": "#6b7a35"
+  }
  },
  {
   "id": "spiritual_weapon",
@@ -4825,7 +4878,13 @@
     ]
    }
   ],
-  "desc": "Pavučina v krychli 20 stop: záchrana DEX, jinak Restrained; únik ověřením Athletics. Obtížný terén řeší DM."
+  "desc": "Pavučina v krychli 20 stop: obtížný terén; kdo vstoupí nebo v ní začne tah, záchrana DEX, jinak Restrained (únik ověřením Athletics).",
+  "zone": {
+   "difficult": true,
+   "enter": true,
+   "start": true,
+   "color": "#e6e6ea"
+  }
  },
  {
   "id": "zone_of_truth",
@@ -5932,7 +5991,14 @@
     ]
    }
   ],
-  "desc": "Okruh 20 stop: záchrana DEX, jinak Prone a konec koncentrace. Ledový terén řeší DM."
+  "desc": "Okruh 20 stop: silně zakrytý a obtížný terén; při vstupu a na začátku tahu záchrana DEX, jinak Prone a konec koncentrace.",
+  "zone": {
+   "obscure": "heavy",
+   "difficult": true,
+   "enter": true,
+   "start": true,
+   "color": "#b9d3e6"
+  }
  },
  {
   "id": "slow",
@@ -6109,7 +6175,7 @@
       "type": "add_condition",
       "condition": "poisoned",
       "ends": {
-       "type": "end_of_turn",
+       "type": "end_of_this_turn",
        "of": "target"
       }
      },
@@ -6117,14 +6183,19 @@
       "type": "add_condition",
       "condition": "incapacitated",
       "ends": {
-       "type": "end_of_turn",
+       "type": "end_of_this_turn",
        "of": "target"
       }
      }
     ]
    }
   ],
-  "desc": "Oblak 20 stop: záchrana CON, jinak Poisoned a bez akcí do konce svého tahu. Další kola řeší DM."
+  "desc": "Oblak 20 stop: silně zakrytý; kdo v něm začne tah, záchrana CON, jinak do konce tahu Poisoned a bez akcí.",
+  "zone": {
+   "obscure": "heavy",
+   "start": true,
+   "color": "#b5b04a"
+  }
  },
  {
   "id": "tiny_hut",

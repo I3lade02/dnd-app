@@ -167,6 +167,15 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				c.erase("shape")
 		EventTypes.HIDDEN_CHANGED:
 			c["hidden"] = bool(d.get("hidden", false))
+		EventTypes.ZONE_ADDED:
+			if not state.data.has("zones"):
+				state.data["zones"] = {}
+			state.data["zones"][str(d["zone"]["id"])] = d["zone"].duplicate(true)
+			state.data["next_eid"] = maxi(int(state.data.get("next_eid", 1)), int(str(d["zone"]["id"]).trim_prefix("z")) + 1)
+			state.invalidate_grid()
+		EventTypes.ZONE_REMOVED:
+			state.data.get("zones", {}).erase(str(d.get("zone_id", "")))
+			state.invalidate_grid()
 		EventTypes.LIGHT_SET:
 			if d.get("light", {}).is_empty():
 				c.erase("light")

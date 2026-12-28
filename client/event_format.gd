@@ -114,6 +114,10 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			if bool(d.get("repeat", false)):
 				tail += " (pokračuje)"
 			return "%s sesílá %s%s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), Color(0.75, 0.6, 1.0)), tail]
+		"zone_added":
+			return _b("  Na mapě vzniká oblast: %s" % str(d.get("zone", {}).get("name", "")), Color(0.75, 0.6, 1.0))
+		"zone_removed":
+			return "" if str(d.get("reason", "")) == "moved" else _b("  Oblast %s mizí" % str(d.get("name", "")), UISkin.TEXT_DIM)
 		"shape_changed":
 			var who := name_of(cs, str(d.get("creature_id", "")))
 			return _b("  %s se mění: %s" % [who, str(d.get("name", ""))] if str(d.get("form", "")) != "" else "  %s je zpět ve své podobě" % who, Color(0.6, 0.85, 0.5))

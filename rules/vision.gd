@@ -198,7 +198,8 @@ static func party_viewers(s: Dictionary, map_id: String, user_id: String, cd: Di
 				continue
 			if own_only and str(c.get("controller", "")) != user_id and str(c.get("owner_user_id", "")) != user_id:
 				continue
-			out.append([Creature.pos(c), Creature.size_cells(c), maxi(Creature.darkvision(c), int(c.get("blindsight", 0)))])
+			out.append([Creature.pos(c), Creature.size_cells(c), maxi(Creature.darkvision(c), int(c.get("blindsight", 0))),
+				Creature.has_feature(c, "devils_sight") or int(c.get("truesight", 0)) > 0, int(c.get("blindsight", 0))])
 		return out
 	var ex: Dictionary = s.get("explore", {})
 	if str(ex.get("map_id", "")) != map_id:
@@ -226,6 +227,13 @@ static func light_carriers(s: Dictionary, map_id: String, cd: Dictionary) -> Arr
 	return LightMap.carriers(ex.get("tokens", {}).values().map(func(t): return with_light(s, t)))
 
 
+static func _obscuring(map_id: String, cd: Dictionary) -> Array:
+	# Oblasti kouzel na mapě souboje, přes které není vidět.
+	if cd.is_empty() or str(cd.get("map_id", "")) != map_id:
+		return []
+	return cd.get("zones", {}).values().filter(func(z): return str(z.get("obscure", "")) != "")
+
+
 static func with_light(s: Dictionary, t: Dictionary) -> Dictionary:
 	# Token průzkumu i s neseným světlem: postava ho má na kartě, NPC přímo na tokenu.
 	var ch: Dictionary = s.get("characters", {}).get(str(t.get("char_id", "")), {})
@@ -237,12 +245,14 @@ static func with_light(s: Dictionary, t: Dictionary) -> Dictionary:
 	return out
 
 
-static func visible_mask(g: TacticalGrid, viewers: Array, lv: PackedByteArray = PackedByteArray()) -> PackedByteArray:
-	# Políčka, která vidí aspoň jeden z tokenů. lv = osvětlení (prázdné = všude jasno).
+static func visible_mask(g: TacticalGrid, viewers: Array, lv: PackedByteArray = PackedByteArray(), zones: Array = []) -> PackedByteArray:
+	# Políčka, která vidí aspoň jeden z tokenů. lv = osvětlení (prázdné = všude jasno), zones = oblasti kouzel (mlha, magická tma).
 	var out := PackedByteArray()
 	out.resize(g.w * g.h)
 	for v in viewers:
 		var m := visible_from(g, v[0], int(v[1]))
+		if not zones.is_empty():
+			m = Zones.filter_mask(m, g.w, zones, v[0], int(v[1]), v.size() > 3 and bool(v[3]), int(v[4]) if v.size() > 4 else 0)
 		if lv.is_empty():
 			for i in m.size():
 				if m[i] == 1:
@@ -279,8 +289,9 @@ static func sight_for(s: Dictionary, map_id: String, user_id: String, cd: Dictio
 			ms["levels"] = LightMap.levels(gd, grid_for(gd), carr)
 		return ms
 	var viewers := party_viewers(s, map_id, user_id, cd)
-	var key := "%s|%d|%d|%d|%d|%d|%d|%d" % [map_id, hash(viewers), hash(fog), hash(gd.get("walls", [])), hash(gd.get("regions", {})),
-		int(gd.get("w", 0)), int(gd.get("h", 0)), hash([gd["light"], carr]) if lit else 0]
+	var zones := _obscuring(map_id, cd)
+	var key := "%s|%d|%d|%d|%d|%d|%d|%d|%d" % [map_id, hash(viewers), hash(fog), hash(gd.get("walls", [])), hash(gd.get("regions", {})),
+		int(gd.get("w", 0)), int(gd.get("h", 0)), hash([gd["light"], carr]) if lit else 0, hash(zones) if zones.size() > 0 else 0]
 	if _sight_cache.has(key):
 		return _sight_cache[key]
 	var sight := Visibility.sight_of(fog)
@@ -288,7 +299,7 @@ static func sight_for(s: Dictionary, map_id: String, user_id: String, cd: Dictio
 	var lv := LightMap.levels(gd, g, carr) if lit else PackedByteArray()
 	if lit:
 		sight["levels"] = lv
-	var mask := visible_mask(g, viewers, lv)
+	var mask := visible_mask(g, viewers, lv, zones)
 	var vis: Dictionary = sight.get("visible", {}).duplicate()
 	var exp: Dictionary = sight.get("explored", {})
 	for i in mask.size():
@@ -317,7 +328,7 @@ static func newly_seen(s: Dictionary, map_id: String, cd: Dictionary = {}) -> Ar
 		return []
 	var gd: Dictionary = cd.get("grid", {}) if not cd.is_empty() and str(cd.get("map_id", "")) == map_id else MapData.grid_data(m)
 	var g := grid_for(gd)
-	var mask := visible_mask(g, viewers, LightMap.levels(gd, g, light_carriers(s, map_id, cd)))
+	var mask := visible_mask(g, viewers, LightMap.levels(gd, g, light_carriers(s, map_id, cd)), _obscuring(map_id, cd))
 	var known := Visibility.sight_of(fog).get("explored", {}) as Dictionary
 	var out: Array = []
 	for i in mask.size():

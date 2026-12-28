@@ -43,6 +43,11 @@ static func validate_db(db: ContentDB) -> Array:
 			if not DAMAGE_TYPES.has(dt):
 				errs.append("spells/%s: neplatný typ zranění %s" % [s.get("id"), dt])
 		_check_effects(errs, "spells/%s" % s.get("id"), s.get("effects", []), not s.get("choose_type", []).is_empty())
+		if s.has("zone"):
+			if s.get("target", {}).get("mode", "") != "area":
+				errs.append("spells/%s: zone jen u oblasti" % s.get("id"))
+			if not ["", "heavy", "dark"].has(str(s["zone"].get("obscure", ""))):
+				errs.append("spells/%s: neplatné zone.obscure" % s.get("id"))
 		var mode: String = s.get("target", {}).get("mode", "")
 		if not ["self", "creature", "area", "point"].has(mode):
 			errs.append("spells/%s: neplatný target.mode" % s.get("id"))
