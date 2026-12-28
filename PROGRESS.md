@@ -176,7 +176,7 @@ Poslední aktualizace: 2026-12-21
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
 - Úrovně nad 5, jiné featy než zvýšení vlastností.
-- Portréty pro 4 nové druhy a 103 nových monster (Meshy, stojí kredity).
+- Portréty pro 4 nové druhy a 122 nových monster (Meshy, stojí kredity).
 
 ## Obsah do 5. úrovně, světlo, zálohy (28. 12. 2026) – větev `obsah-uroven-5`, nenasazeno
 
