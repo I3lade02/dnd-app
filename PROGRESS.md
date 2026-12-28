@@ -193,6 +193,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Zvířata: 46 nových statbloků (CR 0–2) pro setkání i Wild Shape, rozběh, hejna.
 - [x] Zátěžový test náhodných soubojů (`tools/fuzz_combat.gd`) a opravy toho, co našel.
 - [x] Odolnost serveru proti rozbitým zprávám (očista typů, zátěžový test `tools/fuzz_server.gd`).
+- [x] Vybavení: nasazování a ladění na kartě postavy, 10 kouzelných úprav zbraní a zbrojí, přes 50 předmětů a lektvarů ze SRD,
+  svitky všech kouzel do 3. kruhu, předávání mezi postavami, opisování svitků do knihy.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

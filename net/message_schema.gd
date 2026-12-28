@@ -11,7 +11,7 @@ const MAX_LIST := 20000
 const MAX_DEPTH := 24
 
 # Klíč zprávy → typ (stejný název znamená ve všech zprávách totéž; "to" je hráč i políčko).
-const TOP := {"char_id": S, "actor_id": S, "creature_id": S, "target_id": S, "token_id": S, "map_id": S, "encounter_id": S, "campaign_id": S,
+const TOP := {"char_id": S, "to_char_id": S, "op": S, "mod": S, "actor_id": S, "creature_id": S, "target_id": S, "token_id": S, "map_id": S, "encounter_id": S, "campaign_id": S,
 	"asset_id": S, "zone_id": S, "wiki_id": S, "post_id": S, "plan_id": S, "pin_id": S, "door_id": S, "area_id": S, "session_id": S, "req_id": S,
 	"prompt_id": S, "roll_id": S, "upload_id": S, "user_id": S, "owner_user_id": S, "source_id": S, "monster_id": S, "id": S,
 	"text": S, "title": S, "name": S, "note": S, "notes": S, "label": S, "goal": S, "reward": S, "dm_note": S, "description": S, "username": S,

@@ -333,6 +333,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	if Creature.has_effect(t, "attackers_dis"):
 		dis = true
 		reasons.append("-" + str(Creature.effects_of(t, "attackers_dis")[0].get("name", "nevýhoda")))
+	if Creature.has_feature(t, "displacement") and not Creature.has_effect(t, "displacement_off") and Creature.current_speed(t) > 0:
+		dis = true
+		reasons.append("-Cloak of Displacement")
 	if Creature.has_effect(t, "protection_evil_good") and ["aberration", "celestial", "elemental", "fey", "fiend", "undead"].has(str(a.get("creature_type", ""))):
 		dis = true
 		reasons.append("-Protection from Evil and Good")
@@ -471,11 +474,11 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var nat := kept
 	var crit_on := crit_threshold(a, atk)
 	var hit := nat >= crit_on or (nat != 1 and total >= ac)
-	var crit := hit and nat >= crit_on
+	var crit := hit and nat >= crit_on and not Creature.has_feature(t, "adamantine")
 	if hit and not crit and state.gap_ft(a, t) <= 5:
 		for cnd in Conditions.AUTO_CRIT_WITHIN_5:
 			if Conditions.has(t, cnd):
-				crit = true
+				crit = not Creature.has_feature(t, "adamantine")
 	eng.emit_roll(state, ctx, step, "r", {"roller_id": a["id"], "kind": "attack", "dice": "%dd20" % d20s.size(),
 		"results": res, "kept": [kept], "modifier": to_hit, "bless": bless, "total": total, "adv": mode,
 		"reasons": advd["reasons"], "ac": ac, "cover": cover, "target_id": t["id"], "nat": nat,

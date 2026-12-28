@@ -401,7 +401,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 				pool.append(s["id"])
 		if str(ch.get("class", "")) == "wizard":
 			var book: Array = ch.get("spellbook", [])
-			var need_book := mini(spellbook_size(cls, level_of(ch), subclass_of(ch, db)), pool.size())
+			var need_book := mini(spellbook_size(cls, level_of(ch), subclass_of(ch, db)) + copied_spells(ch).size(), pool.size())
 			if book.size() != need_book:
 				errs.append("Vyber kouzla do knihy (%d)." % need_book)
 			for s in book:
@@ -455,6 +455,12 @@ static func spellbook_size(cls: Dictionary, level: int, subc = null) -> int:
 	if level >= int(subc.get("level", 99)) and subc.get("features", []).has("evocation_savant"):
 		n += 2 + int((level - int(subc.get("level", 3))) / 2)
 	return n
+
+
+static func copied_spells(ch: Dictionary) -> Array:
+	# Kouzla opsaná ze svitků – do knihy patří navíc k těm z postupu na úroveň.
+	var v = ch.get("copied_spells", [])
+	return v if v is Array else []
 
 
 static func subclass_of(c: Dictionary, db: ContentDB) -> Dictionary:
@@ -608,7 +614,7 @@ static func build(ch: Dictionary, db: ContentDB) -> Dictionary:
 static func hp_max_for(c: Dictionary, db: ContentDB) -> int:
 	var cls := db.klass(str(c.get("class", "")))
 	var die := int(cls.get("hit_die", 8))
-	var con := Ability.mod(int(final_or_stored(c).get("con", 10)))
+	var con := Ability.mod(int(abilities_with_items(c, db).get("con", 10)))
 	var lvl := level_of(c)
 	var hp := die + con
 	for i in range(2, lvl + 1):
@@ -627,6 +633,19 @@ static func final_or_stored(c: Dictionary) -> Dictionary:
 	return final_abilities(c)
 
 
+static func abilities_with_items(c: Dictionary, db: ContentDB, fx: Dictionary = {}) -> Dictionary:
+	# Vlastnosti i s předměty, které je nastavují (Gauntlets of Ogre Power: Síla 19).
+	if fx.is_empty():
+		fx = Items.worn(c, db)
+	var ab := final_or_stored(c)
+	if fx["set"].is_empty():
+		return ab
+	var out := ab.duplicate()
+	for a in fx["set"]:
+		out[a] = maxi(int(out.get(a, 10)), int(fx["set"][a]))
+	return out
+
+
 # --- Odvozené hodnoty ------------------------------------------------------------------
 
 static func darkvision_of(ch: Dictionary, db: ContentDB = null) -> int:
@@ -635,6 +654,9 @@ static func darkvision_of(ch: Dictionary, db: ContentDB = null) -> int:
 		db = ContentDB.load_default()
 	var sp := db.species_def(str(ch.get("species", "")))
 	var dv := int(lineage_of(ch, sp).get("darkvision", sp.get("darkvision", 0)))
+	for it in ch.get("inventory", []):
+		if bool(it.get("equipped", false)):
+			dv += int(db.get_def("gear", str(it.get("item", ""))).get("wear", {}).get("darkvision", 0))
 	return maxi(dv, 120) if has_pick(ch, "devils_sight") else dv
 
 
@@ -665,7 +687,8 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	var cls := db.klass(str(c.get("class", "")))
 	var sp := db.species_def(str(c.get("species", "")))
 	var lin := lineage_of(c, sp)
-	var ab := final_or_stored(c)
+	var fx := Items.worn(c, db)
+	var ab := abilities_with_items(c, db, fx)
 	var lvl := level_of(c)
 	var pb := Ability.prof_bonus(lvl)
 	var mods := {}
@@ -728,7 +751,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	var saves := {}
 	var save_profs: Array = cls.get("saves", [])
 	for a in Ability.ABILITIES:
-		saves[a] = int(mods[a]) + (pb if save_profs.has(a) else 0)
+		saves[a] = int(mods[a]) + (pb if save_profs.has(a) else 0) + int(fx["saves"])
 	var prof := proficient_skills(c, db)
 	var expertise: Array = c.get("expertise", []).duplicate()
 	if str(c.get("class", "")) == "wizard" and lvl >= 2 and str(c.get("scholar", "")) != "":
@@ -744,10 +767,11 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			v2 += maxi(1, int(mods["wis"]))
 		if (s == "arcana" or s == "nature") and features.has("primal_order_magician"):
 			v2 += maxi(1, int(mods["wis"]))
-		skills[s] = v2
+		skills[s] = v2 + int(fx["checks"]) + int(fx["skills"].get(s, 0))
 	# Zbroj a AC
 	var armor := {}
 	var shield := false
+	var shield_magic := 0
 	var shield_prof: bool = cls.get("armor", []).has("shield")
 	var inv: Array = c.get("inventory", [])
 	for it in inv:
@@ -758,6 +782,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			continue
 		if ad.get("category", "") == "shield":
 			shield = true
+			shield_magic = int(ad.get("magic", {}).get("ac", 0))
 		else:
 			armor = ad
 	var ac := 10 + int(mods["dex"])
@@ -769,7 +794,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		var dexb := int(mods["dex"])
 		if cap != null:
 			dexb = mini(dexb, int(cap))
-		ac = int(armor.get("ac_base", 10)) + dexb
+		ac = int(armor.get("ac_base", 10)) + dexb + int(armor.get("magic", {}).get("ac", 0))
 		if bool(armor.get("stealth_disadvantage", false)):
 			stealth_dis = true
 		if int(armor.get("str_req", 0)) > int(ab.get("str", 10)):
@@ -784,17 +809,21 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			ac = maxi(ac, 10 + int(mods["dex"]) + int(mods["wis"]))
 		if features.has("draconic_resilience"):
 			ac = maxi(ac, 10 + int(mods["dex"]) + int(mods["cha"]))
+	var ac_extra := int(fx["ac"]) + (int(fx["ac_unarmored"]) if armor.is_empty() and not shield else 0)
 	if shield and shield_prof:
-		ac += 2
+		ac_extra += 2 + shield_magic
+	ac += ac_extra
 	var ac_mage := 0
 	if armor.is_empty():
-		ac_mage = 13 + int(mods["dex"]) + (2 if shield and shield_prof else 0)
+		ac_mage = 13 + int(mods["dex"]) + ac_extra
 	if stealth_dis:
 		features.append("stealth_disadvantage")
 	if features.has("fast_movement") and not heavy:
 		speed += 10
 	if features.has("unarmored_movement") and armor.is_empty() and not shield:
 		speed += 10
+	speed = maxi(speed, int(fx["speed_min"]))
+	add_features.call(fx["features"])
 	# Kouzla
 	var spellcasting := {}
 	var spells: Array = []
@@ -852,6 +881,8 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 			if int(mods[a]) > int(mods[best]):
 				best = a
 		spellcasting = {"ability": best, "mod": int(mods[best]), "dc": 8 + int(mods[best]) + pb, "attack": int(mods[best]) + pb}
+	if not spellcasting.is_empty():
+		spellcasting["attack"] = int(spellcasting["attack"]) + int(fx["spell_attack"])
 	# Schopnosti zapsané jako „kouzla“ (Channel Divinity, dech, Land's Aid…)
 	if features.has("channel_divinity"):
 		add_spells.call(CHANNEL_DIVINITY_ACTIONS + (["preserve_life"] if features.has("preserve_life") else []))
@@ -881,17 +912,26 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	for it in inv:
 		var wid: String = str(it.get("item", ""))
 		var wd := db.weapon(wid)
-		if wd.is_empty() or seen.has(wid):
+		if wd.is_empty() or seen.has(wid) or int(it.get("qty", 1)) <= 0:
 			continue
 		seen[wid] = true
-		attacks.append_array(weapon_attacks(wd, mods, pb, weapon_proficient(cls, wd, c), masteries.has(wid), features, shield, opts))
+		if wd.has("magic") and Items.needs_attune(wd) and not bool(it.get("attuned", false)):
+			# Nenaladěná zbraň funguje jako obyčejná.
+			wd = wd.duplicate()
+			wd["magic"] = {}
+		var bow := int(fx["bow_damage"]) > 0 and ["longbow", "shortbow"].has(str(wd.get("base", wid)))
+		var wa := weapon_attacks(wd, mods, pb, weapon_proficient(cls, wd, c) or bow, masteries.has(str(wd.get("base", wid))), features, shield, opts)
+		if bow:
+			for x in wa:
+				x["damage"][0]["bonus"] = int(x["damage"][0].get("bonus", 0)) + int(fx["bow_damage"])
+		attacks.append_array(wa)
 	var sneak := ""
 	if features.has("sneak_attack"):
 		sneak = str(cls.get("sneak_attack", {}).get(str(lvl), "1d6"))
-	var init := int(mods["dex"]) + (pb if features.has("alert") else 0)
+	var init := int(mods["dex"]) + (pb if features.has("alert") else 0) + int(fx["checks"])
 	var darkvision := darkvision_of(c, db)
 	var resist: Array = sp.get("resistances", []).duplicate()
-	for x in lin.get("resistances", []):
+	for x in lin.get("resistances", []) + fx["resist"]:
 		if not resist.has(x):
 			resist.append(x)
 	var out := {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": hp_max_for(c, db), "ac": ac,
@@ -980,6 +1020,14 @@ static func weapon_attacks(wd: Dictionary, mods: Dictionary, pb: int, proficient
 		r["to_hit"] = to_hit + (2 if features.has("fighting_style_archery") else 0)
 		r["damage"] = [{"dice": dice, "bonus": m, "type": dtype}]
 		out.append(r)
+	# Kouzelná zbraň: bonus na zásah i zranění, zranění navíc (Flame Tongue, Vicious…).
+	var mg: Dictionary = wd.get("magic", {})
+	if not mg.is_empty():
+		for x in out:
+			x["to_hit"] = int(x["to_hit"]) + int(mg.get("bonus", 0))
+			x["damage"][0]["bonus"] = int(x["damage"][0]["bonus"]) + int(mg.get("bonus", 0))
+			if mg.has("extra"):
+				x["damage"].append({"dice": str(mg["extra"]), "bonus": 0, "type": str(mg.get("extra_type", dtype))})
 	# Cantripy se zbraní: True Strike (akce, sesílací vlastnost, od 5. úrovně +1d6 zářivě) a Shillelagh (hůl / kyj).
 	var sm := int(opts.get("spell_mod", 0))
 	if bool(opts.get("true_strike", false)) and proficient:
@@ -1072,6 +1120,11 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["free_casts"] = d["free_casts"].duplicate(true)
 	cr["resources"] = d["resources"].duplicate(true)
 	cr["features"] = d["features"].duplicate()
+	# Lektvary, svitky a házecí lahvičky: použijí se jako kouzla, počet kusů je zdroj.
+	var use := Items.usable(c, db)
+	for k in use:
+		cr["spells"].append(k)
+		cr["resources"][k] = {"max": int(use[k]), "current": int(use[k])}
 	cr["resist"] = d["resist"].duplicate()
 	cr["masteries"] = c.get("weapon_masteries", []).duplicate()
 	cr["sneak_dice"] = d["sneak_dice"]
@@ -1103,7 +1156,11 @@ static func sync_from_creature(c: Dictionary, cr: Dictionary) -> Dictionary:
 	# Dočasné zvýšení maxima (Aid) platí jen v souboji – na kartu se vrací základní maximum.
 	var base_max := int(cr.get("hp_max", 1)) - int(cr.get("hp_max_bonus", 0))
 	out["hp"] = {"max": base_max, "current": mini(base_max, int(cr.get("hp", 0))), "temp": int(cr.get("temp_hp", 0))}
-	out["resources"] = cr.get("resources", {}).duplicate(true)
+	out["resources"] = {}
+	for k in cr.get("resources", {}):
+		if not (str(k).begins_with("item:") or str(k).begins_with("scroll:")):
+			out["resources"][k] = cr["resources"][k].duplicate(true) if cr["resources"][k] is Dictionary else cr["resources"][k]
+	out["inventory"] = Items.inventory_after(c.get("inventory", []), cr.get("resources", {}))
 	out["slots"] = cr.get("slots", {}).duplicate(true)
 	out["free_casts"] = cr.get("free_casts", {}).duplicate(true)
 	out["heroic_inspiration"] = bool(cr.get("inspiration", false))

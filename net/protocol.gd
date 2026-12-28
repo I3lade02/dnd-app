@@ -27,6 +27,7 @@ const CHAR_RESOURCE := "char.resource"     # {char_id, resource, delta} – ruč
 const CHAR_LIGHT := "char.light"           # {char_id, kind} – nesené světlo (LightMap.CARRIED), "" = zhasnout (vlastník/DM)
 const CHAR_LEVEL_UP := "char.level_up"      # {char_id, changes: {spellbook, prepared, cantrips, scholar}}
 const CHAR_PREPARE := "char.prepare"        # {char_id, changes: {prepared, cantrips, weapon_masteries, "pick:land"}} po dlouhém odpočinku
+const CHAR_ITEM := "char.item"              # {char_id, item, op: equip|unequip|attune|unattune|use|learn|give|drop, qty?, to_char_id?}
 const ACTION_REQUEST := "action.request"
 const REACTION_ANSWER := "reaction.answer"
 const ROLL_PHYSICAL_RESULT := "roll.physical_result"

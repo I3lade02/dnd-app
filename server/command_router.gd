@@ -51,6 +51,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_level_up(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_PREPARE:
 			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_ITEM:
+			ItemCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LIGHT:
 			_char_light(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_RESOURCE:
@@ -717,6 +719,11 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			var inv: Array = ch3.get("inventory", []).duplicate(true)
 			var item := str(p.get("item", "")).strip_edges()
 			var qty := int(p.get("qty", 1))
+			var gdb: ContentDB = camp.engine.content
+			var known_base: bool = item.contains("+") and not Items.def_of(gdb, Items.base_id(item)).is_empty()
+			if (known_base and Items.def_of(gdb, item).is_empty()) or (item.begins_with("scroll:") and gdb.spell(item).is_empty()):
+				_err(conn_id, "bad_item", "Takový kouzelný předmět neznám.", rid)
+				return
 			if item != "":
 				var found := false
 				for it in inv:

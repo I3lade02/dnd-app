@@ -537,6 +537,11 @@ func _show_sheet(char_id: String) -> void:
 	ui.add_child(sh)
 	ui.move_child(sh, ui.get_child_count() - 2)
 	sh.dm = cs.is_dm()
+	sh.in_combat = cs.in_combat() and cs.combat.get("creatures", {}).has("pc_" + char_id)
+	for oid in cs.campaign.get("characters", {}):
+		var oc: Dictionary = cs.campaign["characters"][oid]
+		if oid != char_id and bool(oc.get("approved", false)) and not bool(oc.get("dead", false)):
+			sh.party.append({"id": oid, "name": str(oc.get("name", ""))})
 	var editable := cs.is_dm() or str(ch.get("owner_user_id", "")) == cs.user_id()
 	sh.show_character(ch, db, editable, _live_resources(char_id))
 	sh.close.connect(_close_overlay)
@@ -558,6 +563,7 @@ func _show_sheet(char_id: String) -> void:
 	sh.portrait_change.connect(func(cid, id):
 		send(Protocol.CHAR_UPDATE, {"char_id": cid, "portrait": id})
 		show_toast("Portrét změněn."))
+	sh.item_op.connect(func(p): send(Protocol.CHAR_ITEM, p))
 	sh.rest_prep.connect(func(cid):
 		var ch4: Dictionary = cs.campaign.get("characters", {}).get(cid, {})
 		_close_overlay()

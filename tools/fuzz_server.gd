@@ -6,7 +6,7 @@ extends SceneTree
 
 const Runner = preload("res://tests/run_tests.gd")
 const PLAYER_TYPES := [Protocol.CHAR_CREATE, Protocol.CHAR_UPDATE, Protocol.CHAR_CLAIM, Protocol.CHAR_RELEASE, Protocol.CHAR_ROLL_ABILITIES,
-	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
+	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
 	Protocol.ACTION_REQUEST, Protocol.REACTION_ANSWER, Protocol.ROLL_PHYSICAL_RESULT, Protocol.PREFS_SET, Protocol.CHAT_SEND, Protocol.ROLL_REQUEST_ANSWER,
 	Protocol.EXPLORE_MOVE, Protocol.EXPLORE_DOOR, Protocol.PING, Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END,
 	Protocol.ASSET_GET, Protocol.CAMPAIGN_LIST, Protocol.CAMPAIGN_CREATE, Protocol.CAMPAIGN_JOIN, "neznámá.zpráva"]
@@ -25,7 +25,7 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"roll_id", "roll_hp", "reward", "reveal_hidden", "results", "result", "response", "resource", "prompt_id", "portrait", "plan_id", "pin_id",
 	"owner_user_id", "order", "monsters", "mime", "map", "light", "levels", "invite_code", "interested", "index", "goal", "encounter", "enabled",
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
-	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "days", "slots", "id", "seq", "data_b64", "sha256"]
+	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256"]
 
 var catcher := Runner.ErrorCatcher.new()
 var rng := RandomNumberGenerator.new()
@@ -170,7 +170,8 @@ func _good(k: String):
 	var cr: Array = camp.combat.data.get("creatures", {}).keys()
 	var cell := [rng.randi_range(-1, 26), rng.randi_range(-1, 18)]
 	match k:
-		"char_id", "owner": return _pick(s["characters"].keys())
+		"op": return _pick(["equip", "unequip", "attune", "unattune", "use", "learn", "give", "drop"])
+		"char_id", "to_char_id", "owner": return _pick(s["characters"].keys())
 		"char_ids", "character_ids": return s["characters"].keys()
 		"creature_id", "actor_id", "target_id": return _pick(cr) if cr.size() > 0 else "m1"
 		"order": return camp.combat.data.get("order", []).duplicate()
@@ -201,7 +202,7 @@ func _good(k: String):
 		"hp", "temp_hp", "amount", "xp", "qty", "dc", "seconds", "levels", "delta", "gold", "value", "index", "size": return rng.randi_range(-2, 30)
 		"text", "title", "name", "note", "notes", "label", "goal", "reward", "dm_note": return _pick(["Ahoj", "/r 2d6+3", "/rs 1d20 adv", "/s tajné", "/s hrac1 ahoj", "Něco"])
 		"public", "open", "hidden", "on", "enabled", "digital", "approved", "all", "safe", "interested", "reveal_hidden", "roll_hp": return rng.randf() < 0.5
-		"item": return _pick(["longsword", "torch", "shield"])
+		"item": return _pick(["longsword", "torch", "shield", "potion_of_healing", "scroll:sleep", "longsword+1", "cloak_of_protection", "chain_mail+9", "potion_of_heroism"])
 		"status": return _pick(["done", "rejected", "approved"])
 		"adv": return _pick(["none", "adv", "dis"])
 		"choice": return _pick(["yes", "no", "roll"])

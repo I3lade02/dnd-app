@@ -7,6 +7,7 @@ const SRD_DIR := "res://data/srd/"
 const KINDS := ["classes", "species", "backgrounds", "feats", "weapons", "armor", "spells", "monsters", "conditions", "skills", "gear"]
 
 var tables: Dictionary = {}  # kind -> {id: def}
+var _derived: Dictionary = {}  # id -> odvozená definice ("longsword+1", "item:potion_of_healing", "scroll:sleep")
 
 static var _default: ContentDB = null
 
@@ -31,6 +32,7 @@ static func fresh_with_homebrew(homebrew: Dictionary) -> ContentDB:
 func rebase(homebrew: Dictionary) -> void:
 	# Obsah = SRD + daný homebrew (na místě: obrazovky si drží odkaz na tuto instanci).
 	var base := load_default()
+	_derived = {}
 	tables = {}
 	for k in base.tables:
 		tables[k] = base.tables[k].duplicate()
@@ -67,6 +69,7 @@ func _register_specials(m: Dictionary) -> void:
 
 func merge(homebrew: Dictionary) -> void:
 	# homebrew: {kind: [defs]} – přepíše/doplní SRD.
+	_derived = {}
 	for kind in homebrew:
 		if not tables.has(kind):
 			tables[kind] = {}
@@ -102,15 +105,24 @@ func all(kind: String) -> Array:
 
 
 func spell(id: String) -> Dictionary:
+	if id.begins_with("item:") or id.begins_with("scroll:"):
+		return _derive(id, func(): return Items.use_spell(self, id))
 	return get_def("spells", id)
 
 
 func weapon(id: String) -> Dictionary:
-	return get_def("weapons", id)
+	return get_def("weapons", id) if not id.contains("+") else _derive(id, func(): return Items.variant(get_def("weapons", Items.base_id(id)), id, "weapons"))
 
 
 func armor(id: String) -> Dictionary:
-	return get_def("armor", id)
+	return get_def("armor", id) if not id.contains("+") else _derive(id + "|a", func(): return Items.variant(get_def("armor", Items.base_id(id)), id, "armor"))
+
+
+func _derive(key: String, make: Callable) -> Dictionary:
+	# Odvozené definice se počítají jednou; do tabulek (a tedy do nabídek) se nepřidávají.
+	if not _derived.has(key):
+		_derived[key] = make.call()
+	return _derived[key]
 
 
 func monster(id: String) -> Dictionary:
@@ -134,6 +146,12 @@ func feat(id: String) -> Dictionary:
 
 
 func item_name(id: String) -> String:
+	if id.begins_with("scroll:"):
+		return "Svitek: " + str(get_def("spells", id.substr(7)).get("name", id.substr(7)))
+	if id.contains("+"):
+		for d0 in [weapon(id), armor(id)]:
+			if not d0.is_empty():
+				return str(d0["name"])
 	for kind in ["weapons", "armor", "gear"]:
 		var d := get_def(kind, id)
 		if not d.is_empty():

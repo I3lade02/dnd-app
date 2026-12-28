@@ -610,11 +610,40 @@ func _dlg_item(chars: Array) -> void:
 	pick.set_item_metadata(0, "")
 	for kind in [["weapons", "zbraň"], ["armor", "zbroj"], ["gear", "předmět"]]:
 		for it in db.all(kind[0]):
-			pick.add_item("%s (%s%s)" % [str(it.get("name", it["id"])), kind[1], ", homebrew" if bool(it.get("homebrew", false)) else ""])
+			var rar := str(Items.RARITY.get(str(it.get("rarity", "")), ""))
+			pick.add_item("%s (%s%s%s)" % [str(it.get("name", it["id"])), rar + " " if rar != "" else "", kind[1], ", homebrew" if bool(it.get("homebrew", false)) else ""])
 			pick.set_item_metadata(pick.item_count - 1, str(it["id"]))
-	pick.item_selected.connect(func(i):
-		if str(pick.get_item_metadata(i)) != "":
-			item.text = str(pick.get_item_metadata(i)))
+	for sp in db.all("spells"):
+		if Items.scroll_ok(sp) and int(sp["level"]) <= 3:
+			pick.add_item("Svitek: %s (%d. kruh)" % [str(sp["name"]), int(sp["level"])])
+			pick.set_item_metadata(pick.item_count - 1, "scroll:" + str(sp["id"]))
+	# Kouzelná úprava zbraně nebo zbroje („+1“, Flame Tongue, mithral…) podle vybraného základu.
+	var magic := OptionButton.new()
+	var tip := UITheme.label("", 13, UISkin.TEXT_DIM)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size = Vector2(380, 0)
+	var fill := func():
+		var base_id := str(pick.get_item_metadata(pick.selected))
+		magic.clear()
+		magic.add_item("obyčejný")
+		magic.set_item_metadata(0, "")
+		for pair in [["weapons", Items.WEAPON_MODS], ["armor", Items.ARMOR_MODS]]:
+			var b := db.get_def(pair[0], base_id)
+			for k in pair[1]:
+				if not b.is_empty() and Items.variant_fits(b, k, pair[0]):
+					magic.add_item(str(pair[1][k]["name"]) % str(b.get("name", base_id)))
+					magic.set_item_metadata(magic.item_count - 1, "+" + str(k))
+		magic.disabled = magic.item_count <= 1
+	var apply := func():
+		var id0 := str(pick.get_item_metadata(pick.selected))
+		if id0 != "":
+			item.text = id0 + (str(magic.get_item_metadata(magic.selected)) if magic.selected >= 0 else "")
+			tip.text = Items.describe(db, item.text)
+	fill.call()
+	pick.item_selected.connect(func(_i):
+		fill.call()
+		apply.call())
+	magic.item_selected.connect(func(_i): apply.call())
 	var qty := SpinBox.new()
 	qty.min_value = 1
 	qty.max_value = 99
@@ -623,7 +652,7 @@ func _dlg_item(chars: Array) -> void:
 	gold.min_value = -10000
 	gold.max_value = 10000
 	gold.value = 0
-	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), pick, item, UITheme.label("Počet:"), qty,
+	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), pick, magic, item, tip, UITheme.label("Počet:"), qty,
 		UITheme.label("Zlaťáky (GP):"), gold]), "Dát", func():
 		if chars.is_empty():
 			return

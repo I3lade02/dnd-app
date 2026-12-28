@@ -550,3 +550,12 @@ Pro změny map vznikla větev `maps-v2`.
   Nový klíč ve zprávě = přidat ho do `TOP` (jinak projde bez kontroly typu).
 - **BEZ-2 – `tools/fuzz_server.gd`** posílá serveru tisíce rozbitých zpráv od hráčů i DM a hlídá chyby, pomalé zprávy a to, že se
   uložená kampaň znovu načte. Krátký běh je v testech.
+- **VYB-1 – vybavení (`rules/items.gd`).** Položka inventáře = `{item, qty, equipped, attuned}`. Kouzelná zbraň nebo zbroj je
+  základ + úprava v id (`longsword+1`, `plate_armor+mithral`), nedrží se zvlášť v datech. Nošené předměty mají účinky
+  v `gear.json` (`wear`), jednorázové v `use`. Místo na těle je jedno na druh (prsteny dva), nová věc nahradí starou.
+- **VYB-2 – lektvary a svitky v souboji** jsou pseudo-kouzla `item:…` a `scroll:…`, kus z inventáře je zdroj. Počet se po
+  souboji odečte. Svitek použije jen ten, kdo má kouzlo v seznamu a dosáhne na jeho kruh (hod na vyšší kruh řeší DM).
+- **VYB-3 – zjednodušení.** Oblékání a ladění jde kdykoli mimo souboj (čas hlídá DM), štít se v souboji nemění. Flame Tongue
+  hoří pořád. Healer's Kit nemá deset použití na kus, počet kusů = počet použití. Zbroj bez zdatnosti nejde nasadit.
+- **VYB-4 – opisování svitků.** Kouzelník zaplatí 50 zl za kruh; kouzlo je v knize navíc (`copied_spells`).
+- **KZL-9 – škálují jen skutečné cantripy.** Dřív se na 5. úrovni zdvojnásobil i Divine Spark a Land's Aid.

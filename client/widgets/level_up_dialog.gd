@@ -243,7 +243,7 @@ func _spells(cls: Dictionary, cand: Dictionary) -> void:
 	var always := CharacterBuilder.always_prepared(cand, db)
 	if str(ch.get("class", "")) == "wizard":
 		var book: Array = changes["spellbook"]
-		var need_b := mini(CharacterBuilder.spellbook_size(cls, nl, CharacterBuilder.subclass_of(cand, db)), pool.size())
+		var need_b := mini(CharacterBuilder.spellbook_size(cls, nl, CharacterBuilder.subclass_of(cand, db)) + CharacterBuilder.copied_spells(ch).size(), pool.size())
 		_head("Kniha kouzel: %d (už máš %d)%s" % [need_b, ch.get("spellbook", []).size(), " – z toho 2 evokační zdarma" if nl == 3 else ""])
 		var fresh: Array = pool.filter(func(s): return not ch.get("spellbook", []).has(s))
 		body.add_child(PickGrid.make(PickGrid.spell_options(db, fresh), book, need_b, rebuild, 3))

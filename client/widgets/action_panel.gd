@@ -262,7 +262,9 @@ func rebuild() -> void:
 	g.add_child(_btn("Odstrčit", first_reason(st, {"type": "attack", "variant": "shove", "shove": "push"}), func(): begin_attack.emit("unarmed", "main", "shove", {"shove": "push"})))
 	g.add_child(_btn("Srazit k zemi", first_reason(st, {"type": "attack", "variant": "shove", "shove": "prone"}), func(): begin_attack.emit("unarmed", "main", "shove", {"shove": "prone"})))
 	# Kouzla
-	var spells: Array = c.get("spells", [])
+	var is_item := func(s) -> bool: return str(s).begins_with("item:") or str(s).begins_with("scroll:")
+	_items(st, c, c.get("spells", []).filter(is_item))
+	var spells: Array = c.get("spells", []).filter(func(s): return not is_item.call(s))
 	if spells.size() > 0:
 		_section("Kouzla")
 		var slots: Dictionary = c.get("slots", {})
@@ -378,6 +380,27 @@ func rebuild() -> void:
 
 func _dot(n: int) -> String:
 	return "•" if n > 0 else "·"
+
+
+func _items(st: CombatState, c: Dictionary, ids: Array) -> void:
+	# Lektvary, svitky a házecí lahvičky z inventáře (stojí kus místo slotu).
+	var shown: Array = ids.filter(func(s): return _castable_in_combat(eng.content.spell(s)) and int(c.get("resources", {}).get(s, {}).get("current", 0)) > 0)
+	if shown.is_empty():
+		return
+	_section("Předměty")
+	var g := _grid()
+	for sid in shown:
+		var sp: Dictionary = eng.content.spell(sid)
+		var act := {"type": "cast", "spell_id": sid, "slot_level": int(sp.get("level", 0))}
+		var mode := str(sp.get("target", {}).get("mode", "creature"))
+		var why := _spell_reason(st, act, mode)
+		if why != "" and mode == "creature":
+			var me := act.duplicate()
+			me["targets"] = [actor_id]
+			if _valid(st, me) == "":
+				why = ""
+		g.add_child(_btn("%s ×%d%s" % [str(sp["name"]), int(c["resources"][sid]["current"]), " (B)" if MagicAction.casting_time(sp, act) == "bonus" else ""], why,
+			func(): begin_spell.emit(sid, int(sp.get("level", 0)), false, false), _spell_tip(sp)))
 
 
 func _castable_in_combat(sp: Dictionary) -> bool:

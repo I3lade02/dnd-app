@@ -29,6 +29,10 @@ static func spell_for(eng, ctx: ResolutionContext, spell_id: String, caster: Dic
 	return str_to_var(var_to_str(sp).replace("\"chosen\"", "\"%s\"" % dt))
 
 
+static func sid_is_item(sp: Dictionary) -> bool:
+	return str(sp.get("id", "")).begins_with("item:")
+
+
 static func repeat_effect(c: Dictionary, spell_id: String) -> Dictionary:
 	# Probíhající kouzlo, které lze každé kolo zopakovat (Spiritual Weapon, Call Lightning, přesun Hex…).
 	for e in Creature.effects_of(c, "spell_repeat"):
@@ -128,7 +132,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Zapíná se u útoku jako volba „Při zásahu“."
 	if bool(sp.get("weapon_cantrip", false)):
 		return "Najdeš ho mezi útoky zbraní."
-	if Creature.has_effect(actor, "rage"):
+	if Creature.has_effect(actor, "rage") and not sid.begins_with("item:"):
 		return "V Rage nelze sesílat."
 	if sp.get("components", []).has("V") and not bool(action.get("repeat", false)) and Zones.in_silence(state, actor) and str(action.get("metamagic", "")) != "subtle":
 		return "V oblasti Silence nejde vyslovit slova kouzla."
@@ -214,6 +218,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 					return "Cíl nesmí mít zbroj."
 				if allow == "other" and t["id"] == actor["id"]:
 					return "Cíl musí být jiný tvor."
+				var ctypes: Array = sp.get("target", {}).get("creature_types", [])
+				if not ctypes.is_empty() and not ctypes.has(str(t.get("creature_type", "humanoid"))):
+					return "Na %s to nefunguje." % t.get("name", "")
 				if ctype != "" and str(t.get("creature_type", "humanoid")) != ctype:
 					return "%s není %s." % [t.get("name", ""), {"humanoid": "humanoid", "undead": "nemrtvý", "beast": "zvíře"}.get(ctype, ctype)]
 				var dist := state.gap_ft(actor, t) if t["id"] != actor["id"] else 0
@@ -391,7 +398,8 @@ static func scale_dice(dice_expr: String, sp: Dictionary, caster: Dictionary, sl
 	var t0: Dictionary = p["terms"][0]
 	var count := int(t0["count"])
 	if lvl == 0:
-		if not bool(sp.get("beams", false)):
+		# Škálují jen skutečné cantripy a dech Dragonborna – ne Divine Spark, Land's Aid, lektvary a akce monster.
+		if not bool(sp.get("beams", false)) and (sp.get("classes", []).size() > 0 or sp.has("dtype_from")):
 			count *= beam_count(caster)
 	elif slot_level > lvl:
 		var up: String = str(sp.get("upcast", {}).get("dice_per_level", ""))
@@ -499,7 +507,8 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		var inv := Conditions.get_entry(c, "invisible")
 		if not inv.is_empty() and str(inv.get("tag", "")) == "hide":
 			eng.remove_condition(state, ctx, cid, "invisible", "cast")
-	break_invisibility(eng, state, ctx, cid)
+	if not sid.begins_with("item:"):
+		break_invisibility(eng, state, ctx, cid)
 	if bool(sp.get("concentration", false)) and not repeat:
 		eng.end_concentration(state, ctx, cid, "new_spell")
 		eng.emit(state, ctx, EventTypes.CONCENTRATION_STARTED, {"creature_id": cid, "spell_id": sid, "name": sp.get("name", sid)})
@@ -605,7 +614,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					other.append({"type": "push", "distance_ft": 10, "max_size": "large"})
 				var rng := maxi(range_ft(sp, caster, ctx.action), 5)
 				var atk := {"id": sid, "name": sp.get("name", sid), "kind": "melee" if str(e.get("attack", "")).begins_with("melee") else "ranged",
-					"to_hit": int(caster.get("spellcasting", {}).get("attack", 0)), "reach": rng, "range": [rng, rng],
+					"to_hit": int(sp.get("attack_bonus", caster.get("spellcasting", {}).get("attack", 0))), "reach": rng, "range": [rng, rng],
 					"damage": dmg_parts, "source": "spell", "properties": [], "mastery": "", "spell_effects": other,
 					"spell_id": sid, "slot": slot}
 				var aid := int(ctx.vars.get("_aid", 0)) + 1
@@ -873,7 +882,7 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 			vs = str(fe2.get("condition", ""))
 	ctx.push_front([{"op": "save.roll", "cid": t["id"], "ability": str(e.get("ability", "dex")),
 		"dc": save_dc(sp, c), "source": c["id"], "label": sp.get("name", ""), "vs_condition": vs,
-		"magic": not bool(sp.get("monster_action", false)), "dis": heightened,
+		"magic": not bool(sp.get("monster_action", false)) and not sid_is_item(sp), "dis": heightened,
 		"adv": bool(e.get("adv_if_hostile", false)) and Creature.is_hostile(c, t), "cover": cover, "ignore_cover": bool(e.get("ignore_cover", false)), "on_fail": on_fail, "on_success": on_succ}])
 	return CONT
 

@@ -83,6 +83,19 @@ func _hero(i: int) -> Dictionary:
 			pool = ch["spellbook"]
 		ch["prepared"] = pool.slice(0, n)
 	var b := CharacterBuilder.build(ch, db)
+	if b["ok"]:
+		# Kořist: náhodné předměty, nasazené a naladěné
+		for _k in rng.randi_range(0, 5):
+			var gear: Dictionary = _pick(db.all("gear").filter(func(g): return g.has("use") or g.has("wear")))
+			b["character"]["inventory"].append({"item": gear["id"], "qty": rng.randi_range(1, 3), "equipped": true, "attuned": rng.randf() < 0.8})
+		for _k in 2:
+			var sc2: Dictionary = _pick(db.all("spells"))
+			if Items.scroll_ok(sc2) and int(sc2["level"]) <= 3:
+				b["character"]["inventory"].append({"item": "scroll:" + str(sc2["id"]), "qty": 1})
+		var wp: Dictionary = _pick(db.all("weapons"))
+		var mk := str(_pick(Items.WEAPON_MODS.keys()))
+		if Items.variant_fits(wp, mk, "weapons"):
+			b["character"]["inventory"].append({"item": "%s+%s" % [wp["id"], mk], "qty": 1, "attuned": true})
 	if not b["ok"]:
 		_problem("postava nejde postavit: %s" % str(b["errors"]), "%s %s %d" % [cls, sp["id"], lvl])
 		return {}

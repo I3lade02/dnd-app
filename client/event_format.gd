@@ -135,6 +135,8 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 				tail += " – %s Spell" % str(d["metamagic"]).capitalize()
 			if bool(d.get("repeat", false)):
 				tail += " (pokračuje)"
+			if str(d.get("spell_id", "")).begins_with("item:"):
+				return "%s používá %s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), UISkin.ACCENT)]
 			return "%s sesílá %s%s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), Color(0.75, 0.6, 1.0)), tail]
 		"zone_added":
 			return _b("  Na mapě vzniká oblast: %s" % str(d.get("zone", {}).get("name", "")), Color(0.75, 0.6, 1.0))
@@ -227,12 +229,23 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 				return _b("• DM za plentou: %s %s = %d" % [str(d.get("label", "")), str(d.get("dice", "")), int(d["total"])], UISkin.ACCENT)
 			return _b("• DM hází za plentou…", UISkin.TEXT_DIM)
 		Campaign.CHARACTER_SAVED:
+			if d.has("log"):
+				var lg := str(d["log"])
+				return _b("%s %s" % [str(d.get("character", {}).get("name", "")), lg], UISkin.ACCENT2) if lg != "" else ""
 			return _b("Postava %s uložena" % str(d.get("character", {}).get("name", "")), UISkin.TEXT_DIM)
 		Campaign.CHARACTER_APPROVED:
 			return _b("DM %s postavu" % ("schválil" if bool(d.get("approved", true)) else "vrátil k úpravě"), UISkin.ACCENT)
 		Campaign.CHARACTER_CLAIMED:
 			return _b("Postava %s %s" % [str(cs.campaign.get("characters", {}).get(str(d.get("char_id", "")), {}).get("name", "")),
 				"má nového hráče" if str(d.get("user_id", "")) != "" else "je volná"], UISkin.TEXT_DIM)
+		Campaign.ITEM_GIVEN:
+			var who_i := str(cs.campaign.get("characters", {}).get(str(d.get("char_id", "")), {}).get("name", "?"))
+			var got: Array = []
+			if str(d.get("item_name", "")) != "":
+				got.append("%s%s" % [str(d["item_name"]), " ×%d" % int(d.get("qty", 1)) if int(d.get("qty", 1)) > 1 else ""])
+			if int(d.get("gold", 0)) != 0:
+				got.append("%+d zl" % int(d["gold"]))
+			return _b("%s dostává: %s" % [plain(who_i), ", ".join(got)], UISkin.ACCENT2) if got.size() > 0 else ""
 		Campaign.XP_AWARDED:
 			return _b("Postavy získávají %d XP" % int(d.get("amount", 0)), UISkin.ACCENT)
 		SessionLog.STARTED:

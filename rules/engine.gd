@@ -747,8 +747,8 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	var t := state.creature(tid)
 	if t.is_empty() or Creature.is_dead(t):
 		return CONT
-	if bool(step.get("magic_missile", false)) and Creature.has_effect(t, "mm_immunity"):
-		emit(state, ctx, EventTypes.NOTE, {"text": "%s: Shield pohltil Magic Missile." % t.get("name", "")})
+	if bool(step.get("magic_missile", false)) and (Creature.has_effect(t, "mm_immunity") or Creature.has_feature(t, "magic_missile_immunity")):
+		emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s pohltil Magic Missile." % [t.get("name", ""), "Shield" if Creature.has_effect(t, "mm_immunity") else "Brooch of Shielding"]})
 		return CONT
 	var total := 0
 	var types: Array = []
@@ -798,6 +798,8 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		add_effect(state, ctx, tid, "no_regeneration", {"name": "Bez regenerace", "source_id": str(step.get("source", "")),
 			"ends": ends_end_next(state, tid)})
 	if hp_after > 0:
+		if Creature.has_feature(t, "displacement") and not Creature.has_effect(t, "displacement_off"):
+			add_effect(state, ctx, tid, "displacement_off", {"name": "", "source_id": tid, "ends": ends_start_next(state, tid)})
 		if not t.get("concentration", {}).is_empty():
 			ctx.push_front([{"op": "conc.check", "cid": tid, "dc": mini(30, maxi(10, int(floor(dealt / 2.0))))}])
 		return CONT
@@ -1074,6 +1076,9 @@ func check_mode(state: CombatState, c: Dictionary, skill: String) -> Dictionary:
 	for e in Creature.effects_of(c, "help_check"):
 		adv = true
 		reasons.append("Help")
+	if (skill == "stealth" or skill == "perception") and Creature.has_feature(c, skill + "_advantage"):
+		adv = true
+		reasons.append("předmět")
 	if skill == "stealth" and Creature.has_feature(c, "stealth_disadvantage"):
 		dis = true
 		reasons.append("zbroj")
@@ -1161,6 +1166,8 @@ func _step_death_save(state: CombatState, ctx: ResolutionContext, step: Dictiona
 		if not step.has("_luck"):
 			step["_luck"] = dice.roll_die(20)
 		nat = int(step["_luck"])
+	if nat < 10 and Creature.has_feature(c, "life_preservation"):
+		nat = 10      # Periapt of Wound Closure
 	var bless := bless_total(c, res, 1)
 	var total := nat + bless
 	var s := int(c["death"].get("s", 0))

@@ -7,11 +7,14 @@ signal close
 signal save_notes(char_id: String, notes: String)
 signal level_up(char_id: String)
 signal rest_prep(char_id: String)
+signal item_op(p: Dictionary)
 signal resource_change(char_id: String, resource: String, delta: int)
 signal portrait_change(char_id: String, portrait: String)
 
 var db: ContentDB
 var dm := false            # DM smí měnit přípravu kdykoli
+var party: Array = []      # ostatní postavy [{id, name}] – komu jde předat předmět
+var in_combat := false     # v souboji se výbava nemění
 
 
 var _scroll: ScrollContainer = null
@@ -176,13 +179,16 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		v.add_child(fl)
 	# Inventář
 	v.add_child(UITheme.subhead("Inventář"))
-	var inv: Array = []
-	for it in ch.get("inventory", []):
-		inv.append("%s%s%s" % [db.item_name(str(it.get("item", ""))), (" ×%d" % int(it.get("qty", 1))) if int(it.get("qty", 1)) > 1 else "",
-			" (nasazeno)" if bool(it.get("equipped", false)) else ""])
-	var il := UITheme.label(", ".join(inv), 14)
-	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(il)
+	v.add_child(UITheme.label("Naladěné předměty: %d ze %d%s" % [Items.attuned_count(ch), Items.MAX_ATTUNED,
+		"   (v souboji se výbava nemění)" if editable and in_combat else ""], 13, UISkin.TEXT_DIM))
+	# Nahoru to, s čím jde něco dělat (nosit, vypít, přečíst), pak zbraně a zbytek.
+	var rank := func(x) -> int:
+		var i := str(x.get("item", ""))
+		return 0 if i.begins_with("scroll:") or not db.spell("item:" + i).is_empty() or Items.slot_of(Items.def_of(db, i)) != "" else (1 if not db.weapon(i).is_empty() else 2)
+	var items: Array = ch.get("inventory", []).duplicate()
+	items.sort_custom(func(x, y): return rank.call(x) < rank.call(y) if rank.call(x) != rank.call(y) else db.item_name(str(x["item"])) < db.item_name(str(y["item"])))
+	for it in items:
+		v.add_child(_item_row(ch, it, editable and not in_combat))
 	# Poznámky
 	v.add_child(UITheme.subhead("Poznámky"))
 	var notes := TextEdit.new()
@@ -193,3 +199,51 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 	v.add_child(notes)
 	if editable:
 		v.add_child(UITheme.button("Uložit poznámky", func(): save_notes.emit(str(ch.get("id", "")), notes.text)))
+
+
+func _item_row(ch: Dictionary, it: Dictionary, can_change: bool) -> Control:
+	# Řádek inventáře: název s popisem v tooltipu, stav a tlačítka podle druhu předmětu.
+	var item := str(it.get("item", ""))
+	var d := Items.def_of(db, item)
+	var on := bool(it.get("equipped", false))
+	var tuned := bool(it.get("attuned", false))
+	var qty := int(it.get("qty", 1))
+	var nm := UITheme.label("%s%s%s%s" % [db.item_name(item), " ×%d" % qty if qty > 1 else "", "  – nasazeno" if on and Items.slot_of(d) != "" else "", "  – naladěno" if tuned else ""], 14,
+		UISkin.ACCENT if d.has("rarity") or item.begins_with("scroll:") else UISkin.TEXT)
+	nm.tooltip_text = PickGrid._wrap(Items.describe(db, item))
+	nm.mouse_filter = Control.MOUSE_FILTER_STOP
+	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var row := UITheme.hbox([UITheme.expand(nm)])
+	if not can_change:
+		return row
+	var cid := str(ch.get("id", ""))
+	var act := func(label: String, op: String, tip: String = ""):
+		var b := UITheme.button(label, func(): item_op.emit({"char_id": cid, "item": item, "op": op}), tip)
+		b.add_theme_font_size_override("font_size", UITheme.SIZE_CAPTION)
+		row.add_child(b)
+	if Items.slot_of(d) != "":
+		act.call("Sundat" if on else "Nasadit", "unequip" if on else "equip")
+	if Items.needs_attune(d):
+		act.call("Zrušit naladění" if tuned else "Naladit", "unattune" if tuned else "attune", "Naladění bere krátký odpočinek; najednou jen %d předměty" % Items.MAX_ATTUNED)
+	if not db.spell("item:" + item).is_empty() and not d["use"].has("replaces_attack") and str(d["use"].get("target", {}).get("allow", "")) != "down":
+		act.call("Použít", "use")
+	if item.begins_with("scroll:") and str(ch.get("class", "")) == "wizard" and Items.can_read(ch, db, item) and not ch.get("spellbook", []).has(item.substr(7)):
+		act.call("Opsat do knihy", "learn", "50 zlaťáků a 2 hodiny za kruh, svitek se spotřebuje")
+	var more := UITheme.button("…", func(): pass, "Předat nebo odložit")
+	more.add_theme_font_size_override("font_size", UITheme.SIZE_CAPTION)
+	more.pressed.connect(func():
+		var m := PopupMenu.new()
+		for i in party.size():
+			m.add_item("Předat: %s" % str(party[i]["name"]), i)
+		m.add_separator()
+		m.add_item("Odložit", 1000)
+		m.id_pressed.connect(func(i):
+			if i == 1000:
+				item_op.emit({"char_id": cid, "item": item, "op": "drop"})
+			else:
+				item_op.emit({"char_id": cid, "item": item, "op": "give", "to_char_id": str(party[i]["id"])}))
+		m.popup_hide.connect(func(): m.queue_free.call_deferred())
+		add_child(m)
+		m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10))))
+	row.add_child(more)
+	return row
