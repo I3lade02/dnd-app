@@ -176,7 +176,6 @@ Poslední aktualizace: 2026-12-21
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
 - Úrovně nad 5, jiné featy než zvýšení vlastností.
-- Portréty pro 4 nové druhy a 122 nových monster (Meshy, stojí kredity).
 
 ## Obsah do 5. úrovně, světlo, zálohy (28. 12. 2026) – větev `obsah-uroven-5`, nenasazeno
 
@@ -224,6 +223,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Tlačítko „Seslat mimo souboj…“ na kartě postavy: léčení, Aid, Mage Armor, Lesser Restoration, Prayer of Healing, Goodberry (bobule
   do inventáře) a Lay On Hands appka spočítá, slot nebo volné použití odečte. Rituály jsou bez slotu, kouzelník i z knihy.
 - [x] U ostatních kouzel se odečte slot a účinek popíše DM. Revivify potvrzuje DM (sešle ho ze své obrazovky).
+
+- [x] Portréty pro všech 135 monster a všech 9 druhů postav (druhá dávka z Meshy, 154 obrázků).
 
 ## Známé chyby a omezení
 

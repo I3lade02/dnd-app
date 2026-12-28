@@ -132,3 +132,15 @@ func test_npc_token_and_homebrew_portrait() -> void:
 	_msg(core, 1, "dm.homebrew_save", {"kind": "monsters", "obj": w})
 	assert_false(camp.state["homebrew"]["monsters"][mid].has("portrait"), "neplatný portrét zahozen")
 	assert_eq(str((camp.engine.content as ContentDB).monster_to_creature(mid, "m1").get("portrait", "")), "m_" + mid)
+
+
+func test_everything_has_a_portrait() -> void:
+	var db := ContentDB.load_default()
+	for m in db.all("monsters"):
+		assert_has(PortraitList.IDS, "m_" + str(m["id"]))
+	for s in db.all("species"):
+		for c in db.all("classes"):
+			for g in ["m", "f"]:
+				assert_has(PortraitList.IDS, "pc_%s_%s_%s" % [str(s["id"]), CharacterBuilder.portrait_class(str(c["id"])), g])
+	for id in PortraitList.IDS:
+		assert_true(ResourceLoader.exists("res://client/theme/portraits/%s.jpg" % id), str(id))

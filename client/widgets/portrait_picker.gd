@@ -10,7 +10,7 @@ static func open(parent: Node, groups: Array, current: String, db: ContentDB, on
 	dlg.title = "Vybrat portrét"
 	dlg.ok_button_text = "Zavřít"
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(760, 520)
+	sc.custom_minimum_size = UITheme.fit(760, 520)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -28,7 +28,7 @@ static func open(parent: Node, groups: Array, current: String, db: ContentDB, on
 			continue
 		v.add_child(UITheme.label(str(g[0]), 15, UISkin.TEXT_DIM))
 		var grid := GridContainer.new()
-		grid.columns = 6
+		grid.columns = clampi(int((sc.custom_minimum_size.x - 12.0) / 124.0), 2, 6)
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		for id in ids:
@@ -42,9 +42,7 @@ static func open(parent: Node, groups: Array, current: String, db: ContentDB, on
 				b.add_theme_stylebox_override("normal", _selected_box())
 			var pv := PortraitView.make(str(id), 92, UISkin.ACCENT if str(id) == current else Color(0.3, 0.3, 0.34))
 			pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pv.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-			pv.position = Vector2(6, 6)
-			pv.size = Vector2(92, 92)
+			pv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 			b.add_child(pv)
 			cell.add_child(b)
 			var l := UITheme.label(UISkin.portrait_label(str(id), db), 12, UISkin.TEXT_DIM)
@@ -62,7 +60,7 @@ static func open(parent: Node, groups: Array, current: String, db: ContentDB, on
 static func pc_groups(species: String, klass: String) -> Array:
 	# Doporučené pro rasu a povolání, pak stejná rasa, pak ostatní postavy.
 	var all := UISkin.portraits_with_prefix("pc_")
-	var best := all.filter(func(id): return str(id).begins_with("pc_%s_%s_" % [species, klass]))
+	var best := all.filter(func(id): return str(id).begins_with("pc_%s_%s_" % [species, CharacterBuilder.portrait_class(klass)]))
 	var same := all.filter(func(id): return str(id).begins_with("pc_%s_" % species) and not best.has(id))
 	var rest := all.filter(func(id): return not best.has(id) and not same.has(id))
 	return [["Doporučené", best], ["Stejná rasa", same], ["Ostatní postavy", rest]]

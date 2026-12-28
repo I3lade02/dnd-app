@@ -503,8 +503,8 @@ Pro změny map vznikla větev `maps-v2`.
 - **LVL-8 – odpočinek.** Dlouhý vrací všechny kostky životů (pravidla 2024, dřív se vracela polovina). Krátký sám použije
   Arcane Recovery a Sorcerous Restoration, když je co obnovit, a vrátí sloty Pact Magic. Magical Cunning se spustí
   utracením zdroje na kartě postavy.
-- **LVL-9 – portréty.** Nová povolání si půjčují obrázek nejbližšího ze čtyř původních (`PORTRAIT_CLASS`). Nové druhy
-  a nová monstra zatím nemají portrét, žeton ukazuje iniciály. Meshy se kvůli kreditům nespouštělo.
+- **LVL-9 – portréty.** Nová povolání si půjčují obrázek nejbližšího ze čtyř původních (`PORTRAIT_CLASS`). Od 28. 12. 2026 mají
+  portrét všechna monstra a všech 9 druhů. Druhá dávka vznikla po čtyřech v jednom obrázku (`tools/split_portraits.py`), viz `PROMPTS.md`.
 - **SVT-1 – světlo.** `light {ambient, sources[]}` v mapě a v mřížce souboje, úrovně 0 tma / 1 šero / 2 jasno po políčkách
   (`rules/light.gd`). Jasná mapa nic nepočítá a chová se jako dřív. Zdroj svítí do kruhu, zdi stíní stejným výhledem jako vidění.
 - **SVT-2 – kdo vidí.** Políčko je vidět, když je na něm aspoň šero, nebo je v dosahu darkvision či blindsight. Ve tmě
