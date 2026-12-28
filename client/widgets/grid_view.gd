@@ -60,6 +60,7 @@ var touch := TouchNav.new()           # telefon a tablet: posun, přiblížení,
 var comfort_px := 0.0                 # nejmenší políčko při vystředění (telefon); 0 = vždy celá mapa
 var focus_cid := ""                   # koho mapa ukáže, když se celá nevejde v rozumné velikosti
 var whole_map := false                # hráč si na telefonu přepnul na celou mapu
+var steered := false                  # hráč mapu posunul nebo přiblížil (obrazovka souboje nuluje každý tah)
 var _cam_goal := Vector2.ZERO
 var _cam_moving := false
 var _fit_btn: Button = null
@@ -178,7 +179,8 @@ func focus_on(cid: String) -> void:
 	# Plynule přejede na tvora (telefon: kdo je na tahu). Hráčův posun prstem jízdu zruší.
 	if not vis_pos.has(cid) or whole_map or touch.busy():
 		return
-	_cam_goal = _cam_for(vis_pos[cid])
+	var p: Array = view().get("creatures", {}).get(cid, {}).get("pos", [vis_pos[cid].x, vis_pos[cid].y])
+	_cam_goal = _cam_for(Vector2(p[0], p[1]))      # cíl pohybu, ne kde je token uprostřed animace
 	_cam_moving = true
 
 
@@ -352,6 +354,7 @@ func _tap(at: Vector2) -> void:
 func _pan_by(d: Vector2) -> void:
 	cam += d
 	user_moved = true
+	steered = true
 	_cam_moving = false
 	queue_redraw()
 
@@ -409,6 +412,7 @@ func _zoom_at(p: Vector2, f: float) -> void:
 	var old := zoom
 	zoom = clampf(zoom * f, MIN_ZOOM, 2.5)
 	user_moved = true
+	steered = true
 	_cam_moving = false
 	cam = p - (p - cam) * (zoom / old)
 	queue_redraw()

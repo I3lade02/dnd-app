@@ -197,30 +197,7 @@ func first_reason(st: CombatState, action: Dictionary, key: String = "target_id"
 	return reason
 
 
-func rebuild() -> void:
-	UITheme.clear(self)
-	if cs == null or actor_id == "":
-		return
-	var st := cs.combat_state()
-	var c := st.creature(actor_id)
-	if c.is_empty():
-		return
-	var turn: Dictionary = c.get("turn", {})
-	var mine_turn := st.current_id() == actor_id
-	var head := UITheme.label(("Tah: %s" if mine_turn else "%s") % str(c.get("name", "")), 18, UISkin.ACCENT)
-	add_child(head)
-	# Zdroje tahu
-	var res := "Akce %s   Bonus %s   Reakce %s" % [_dot(int(turn.get("action", 0))), _dot(int(turn.get("bonus", 0))), _dot(int(turn.get("reaction", 0)))]
-	add_child(UITheme.label(res, 14))
-	var ml := int(turn.get("move_left", 0))
-	add_child(UITheme.label("Pohyb: %d / %d ft%s" % [ml, int(turn.get("move_total", Creature.current_speed(c))),
-		"  (útoky: %d)" % int(turn.get("attacks_left", 0)) if int(turn.get("attacks_left", 0)) > 0 else ""], 14))
-	if Creature.is_down(c):
-		add_child(UITheme.label("V bezvědomí – na začátku tahu se hází záchrana před smrtí.", 14, UISkin.DANGER))
-	if not mine_turn:
-		add_child(UITheme.label("Teď není na tahu.", 13, UISkin.TEXT_DIM))
-		return
-	# Útoky
+func _attacks(st: CombatState, c: Dictionary, turn: Dictionary) -> void:
 	_section("Útoky")
 	_riders(c)
 	var g := _grid()
@@ -261,6 +238,35 @@ func rebuild() -> void:
 	g.add_child(_btn("Chvat (grapple)", first_reason(st, {"type": "attack", "variant": "grapple"}), func(): begin_attack.emit("unarmed", "main", "grapple", {})))
 	g.add_child(_btn("Odstrčit", first_reason(st, {"type": "attack", "variant": "shove", "shove": "push"}), func(): begin_attack.emit("unarmed", "main", "shove", {"shove": "push"})))
 	g.add_child(_btn("Srazit k zemi", first_reason(st, {"type": "attack", "variant": "shove", "shove": "prone"}), func(): begin_attack.emit("unarmed", "main", "shove", {"shove": "prone"})))
+
+
+func rebuild() -> void:
+	UITheme.clear(self)
+	if cs == null or actor_id == "":
+		return
+	var st := cs.combat_state()
+	var c := st.creature(actor_id)
+	if c.is_empty():
+		return
+	var turn: Dictionary = c.get("turn", {})
+	var mine_turn := st.current_id() == actor_id
+	var head := UITheme.label(("Tah: %s" if mine_turn else "%s") % str(c.get("name", "")), 18, UISkin.ACCENT)
+	add_child(head)
+	# Zdroje tahu
+	var res := "Akce %s   Bonus %s   Reakce %s" % [_dot(int(turn.get("action", 0))), _dot(int(turn.get("bonus", 0))), _dot(int(turn.get("reaction", 0)))]
+	add_child(UITheme.label(res, 14))
+	var ml := int(turn.get("move_left", 0))
+	add_child(UITheme.label("Pohyb: %d / %d ft%s" % [ml, int(turn.get("move_total", Creature.current_speed(c))),
+		"  (útoky: %d)" % int(turn.get("attacks_left", 0)) if int(turn.get("attacks_left", 0)) > 0 else ""], 14))
+	if Creature.is_down(c):
+		add_child(UITheme.label("V bezvědomí – na začátku tahu se hází záchrana před smrtí.", 14, UISkin.DANGER))
+	if not mine_turn:
+		add_child(UITheme.label("Teď není na tahu.", 13, UISkin.TEXT_DIM))
+		return
+	if Creature.has_feature(c, "no_attacks"):
+		add_child(UITheme.label("Familiár neútočí. Může pomoct (Help), odběhnout nebo se schovat.", 13, UISkin.TEXT_DIM))
+	else:
+		_attacks(st, c, turn)
 	# Kouzla
 	var is_item := func(s) -> bool: return str(s).begins_with("item:") or str(s).begins_with("scroll:")
 	_items(st, c, c.get("spells", []).filter(is_item))

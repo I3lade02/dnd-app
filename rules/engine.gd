@@ -47,6 +47,8 @@ func validate(state: CombatState, user_ctx: Dictionary, actor_id: String, action
 		return _bad("Tvor je na 0 HP – může jen ukončit tah.")
 	if t != "end_turn" and t != "move" and t != "stand_up" and Conditions.is_incapacitated(actor):
 		return _bad("Tvor je Incapacitated – nemůže jednat.")
+	if t == "attack" and Creature.has_feature(actor, "no_attacks"):
+		return _bad("Familiár neútočí. Může třeba pomoct (Help), odběhnout nebo se schovat.")
 	var reason := ""
 	match t:
 		"move", "stand_up":

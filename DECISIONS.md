@@ -565,3 +565,11 @@ Pro změny map vznikla větev `maps-v2`.
   z dotyku dopočítává, mapa ignoruje. V editorech je vypnutý (prst tam kreslí jako myš), u štětce mlhy taky.
 - **TEL-3 – míření prstem.** Plošné kouzlo se prvním klepnutím jen zamíří (prst nemá náhled pod kurzorem), sešle ho tlačítko
   nebo druhé klepnutí na totéž pole. Na úzké obrazovce mapa sama jede za tím, kdo je na tahu.
+- **SPO-1 – společníci (`rules/companions.gd`).** Seznam `companions` na kartě postavy; v souboji a průzkumu mají id
+  `co_<postava>_<společník>`, stranu družiny a ovládá je hráč, kterému postava patří. HP po souboji zůstává na kartě, na 0 HP
+  společník zmizí a jde ho vyvolat znovu. Dlouhý odpočinek ho vyléčí.
+- **SPO-2 – kdo smí co.** Hráč si přivolá jen to, na co má kouzlo (kouzelníkovi stačí kniha). Cenu a čas seslání hlídají hráči.
+  V souboji přivolává jen DM. Familiár neútočí ani příležitostně (vlastnost `no_attacks`), s Pact of the Chain smí.
+- **SPO-3 – zjednodušení.** Oř hází vlastní iniciativu a jezdec se s ním neveze (přesune DM). V průzkumu zabírá jedno pole.
+  Družina vidí i očima společníků, bonusovou akci na to nehlídáme.
+- **SPO-4 – `dm.set_control`.** DM změní stranu a ovládání kteréhokoli tvora v souboji (okouzlené monstrum, najatý žoldnéř).

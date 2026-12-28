@@ -6,14 +6,14 @@ extends SceneTree
 
 const Runner = preload("res://tests/run_tests.gd")
 const PLAYER_TYPES := [Protocol.CHAR_CREATE, Protocol.CHAR_UPDATE, Protocol.CHAR_CLAIM, Protocol.CHAR_RELEASE, Protocol.CHAR_ROLL_ABILITIES,
-	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
+	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.CHAR_COMPANION, Protocol.CHAR_COMPANION, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
 	Protocol.ACTION_REQUEST, Protocol.REACTION_ANSWER, Protocol.ROLL_PHYSICAL_RESULT, Protocol.PREFS_SET, Protocol.CHAT_SEND, Protocol.ROLL_REQUEST_ANSWER,
 	Protocol.EXPLORE_MOVE, Protocol.EXPLORE_DOOR, Protocol.PING, Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END,
 	Protocol.ASSET_GET, Protocol.CAMPAIGN_LIST, Protocol.CAMPAIGN_CREATE, Protocol.CAMPAIGN_JOIN, "neznámá.zpráva"]
 const WM := ["availability", "schedule_setting", "plan", "unplan", "board_post", "board_update", "board_interest", "board_delete",
 	"downtime_request", "downtime_resolve", "world_save", "pin_reveal", "safety"]
 const DM := ["start_combat", "set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token", "end_turn", "end_turn", "reorder_initiative",
-	"add_combatant", "remove_combatant", "reveal_token", "grant_inspiration", "trigger_ready", "set_reaction_timeout", "set_setting", "force_digital",
+	"add_combatant", "set_control", "remove_combatant", "reveal_token", "grant_inspiration", "trigger_ready", "set_reaction_timeout", "set_setting", "force_digital",
 	"hidden_roll", "award_xp", "give_item", "short_rest", "long_rest", "approve_character", "delete_character", "create_invite", "revoke_invite",
 	"reveal_area", "hide_area", "door", "remove_zone", "light", "save_map", "save_encounter", "session_start", "session_end", "session_recap",
 	"homebrew_save", "homebrew_delete", "delete_encounter", "request_roll", "explore_start", "explore_end", "explore_token", "explore_remove",
@@ -25,7 +25,8 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"roll_id", "roll_hp", "reward", "reveal_hidden", "results", "result", "response", "resource", "prompt_id", "portrait", "plan_id", "pin_id",
 	"owner_user_id", "order", "monsters", "mime", "map", "light", "levels", "invite_code", "interested", "index", "goal", "encounter", "enabled",
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
-	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256"]
+	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
+	"companion_id", "companion_of", "controller", "form", "monster_id"]
 
 var catcher := Runner.ErrorCatcher.new()
 var rng := RandomNumberGenerator.new()
@@ -170,7 +171,7 @@ func _good(k: String):
 	var cr: Array = camp.combat.data.get("creatures", {}).keys()
 	var cell := [rng.randi_range(-1, 26), rng.randi_range(-1, 18)]
 	match k:
-		"op": return _pick(["equip", "unequip", "attune", "unattune", "use", "learn", "give", "drop"])
+		"op": return _pick(["add", "add", "restore", "away", "back", "rename", "remove", "equip", "unequip", "attune", "unattune", "use", "learn", "give", "drop"])
 		"char_id", "to_char_id", "owner": return _pick(s["characters"].keys())
 		"char_ids", "character_ids": return s["characters"].keys()
 		"creature_id", "actor_id", "target_id": return _pick(cr) if cr.size() > 0 else "m1"
@@ -193,7 +194,12 @@ func _good(k: String):
 			var o: Dictionary = _pick(db.all(_pick(["monsters", "spells", "weapons", "gear"])))
 			return _mutate(o.merged({"id": "hb_x%d" % rng.randi_range(1, 3), "title": "Něco", "kind": _pick(["npc", "lore", str(o.get("kind", ""))])}, true))
 		"obj": return {"id": "x1", "title": "Něco", "name": "Něco", "kind": _pick(["npc", "lore", "spell", "monster", "item"]), "body": "text", "public": true, "level": 1}
-		"kind": return _pick(Homebrew.KINDS.keys() + ["npc", "skill", "save", "spells", "monsters", "subclasses", "torch", "read_aloud", "rumor", "craft", "attack"])
+		"companion_id": return "k%d" % rng.randi_range(1, 3)
+		"side": return _pick(["party", "enemy", "neutral", "x"])
+		"companion_of": return _pick(s["characters"].keys())
+		"controller": return _pick(s["members"].keys() + ["dm", "nikdo"])
+		"form": return _pick(["fey", "celestial", "fiend", "x"])
+		"kind": return _pick(Homebrew.KINDS.keys() + ["familiar", "familiar", "steed", "ally", "ally","npc", "skill", "save", "spells", "monsters", "subclasses", "torch", "read_aloud", "rumor", "craft", "attack"])
 		"key": return _pick(["perception", "dex", "str", "initiative"])
 		"condition": return _pick(Conditions.ALL if Conditions.ALL is Array else ["prone"])
 		"dice": return _pick(["1d20+3", "2d6", "d8"])
@@ -212,7 +218,8 @@ func _good(k: String):
 		"req_id": return _pick(s["roll_requests"].keys()) if s["roll_requests"].size() > 0 else "r1"
 		"roll_id": return "g1:r1"
 		"monsters": return [{"id": "goblin_warrior", "count": 1, "pos": cell}]
-		"monster_id", "id": return _pick(["goblin_warrior", "wolf", "x"])
+		"monster_id": return _pick(["goblin_warrior", "wolf", "owl", "cat", "warhorse", Companions.STEED, "x"])
+		"id": return _pick(["goblin_warrior", "wolf", "x"])
 		"ambient": return _pick(["bright", "dim", "dark"])
 		"light": return {"ambient": "dim", "sources": [{"pos": cell, "kind": "torch"}]}
 		"sources": return [{"pos": cell, "kind": "torch"}]

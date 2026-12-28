@@ -65,7 +65,8 @@ static func validate_db(db: ContentDB) -> Array:
 			for d in act.get("damage", []):
 				if not DAMAGE_TYPES.has(d.get("type", "")):
 					errs.append("monsters/%s/%s: neplatný typ zranění" % [m.get("id"), act.get("id")])
-		if int(m.get("xp", 0)) != Ability.xp_for_cr(str(m.get("cr", "0"))):
+		# CR 0 má podle SRD 10 XP, nebo 0, když tvor neumí ublížit (Seahorse).
+		if int(m.get("xp", 0)) != Ability.xp_for_cr(str(m.get("cr", "0"))) and not (str(m.get("cr", "0")) == "0" and int(m.get("xp", 0)) == 0):
 			errs.append("monsters/%s: XP neodpovídá CR" % m.get("id"))
 		_check_monster_extras(errs, db, m)
 	for c in db.all("classes"):

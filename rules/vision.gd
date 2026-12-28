@@ -212,7 +212,7 @@ static func party_viewers(s: Dictionary, map_id: String, user_id: String, cd: Di
 		if own_only and str(ch.get("owner_user_id", "")) != user_id:
 			continue
 		var p: Array = t.get("pos", [0, 0])
-		var dv := CharacterBuilder.darkvision_of(ch) if not ch.is_empty() else int(t.get("darkvision", 0))
+		var dv := CharacterBuilder.darkvision_of(ch) if not ch.is_empty() and not t.has("companion") else int(t.get("darkvision", 0))
 		out.append([Vector2i(int(p[0]), int(p[1])), Creature.size_cells(t), dv])
 	return out
 
@@ -237,7 +237,8 @@ static func _obscuring(map_id: String, cd: Dictionary) -> Array:
 static func with_light(s: Dictionary, t: Dictionary) -> Dictionary:
 	# Token průzkumu i s neseným světlem: postava ho má na kartě, NPC přímo na tokenu.
 	var ch: Dictionary = s.get("characters", {}).get(str(t.get("char_id", "")), {})
-	var l := LightMap.carried(str(ch.get("light", "")) if not ch.is_empty() else str(t.get("light_kind", "")))
+	var own := not ch.is_empty() and not t.has("companion")       # společník nenese pochodeň svého pána
+	var l := LightMap.carried(str(ch.get("light", "")) if own else str(t.get("light_kind", "")))
 	if l.is_empty():
 		return t
 	var out := t.duplicate()

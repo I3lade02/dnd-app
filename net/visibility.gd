@@ -180,7 +180,7 @@ static func filter_grid(grid: Dictionary, fog: Dictionary) -> Dictionary:
 static func creature_visible(c: Dictionary, fog: Dictionary) -> bool:
 	if bool(c.get("hidden", false)):
 		return false
-	if c.get("kind", "") == "pc":
+	if is_open(c):
 		return true
 	var sight := sight_of(fog)
 	if not fog_active(sight):
@@ -196,7 +196,7 @@ static func filter_creature(c: Dictionary, user_id: String) -> Dictionary:
 	var out: Dictionary = c.duplicate(true)
 	if str(c.get("controller", "")) == user_id:
 		return out
-	if c.get("kind", "") == "pc":
+	if is_open(c):
 		for k in PC_PRIVATE_KEYS:
 			out.erase(k)
 		return out
@@ -395,7 +395,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 		EventTypes.MOVED:
 			# Cizí tvor: z cesty jen políčka ve výhledu (poslední = kde stojí, ten je vidět, jinak by událost nepřišla).
 			var mc: Dictionary = creatures.get(str(d.get("creature_id", "")), {})
-			if fog_active(fog) and mc.get("kind", "") != "pc" and str(mc.get("controller", "")) != user_id:
+			if fog_active(fog) and not is_open(mc) and str(mc.get("controller", "")) != user_id:
 				var seen2: Dictionary = sight_of(fog).get("visible", {})
 				var path: Array = d.get("path", [])
 				var kept: Array = []
@@ -412,7 +412,7 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 		EventTypes.ROLL:
 			if bool(d.get("hidden", false)):
 				return _hidden_roll(ev)
-			if creatures.has(tid) and creatures[tid].get("kind", "") != "pc":
+			if creatures.has(tid) and not is_open(creatures[tid]):
 				od.erase("ac")
 		EventTypes.HP_MAX_CHANGED:
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
@@ -482,9 +482,14 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 	return out
 
 
+static func is_open(c: Dictionary) -> bool:
+	# Postavy a jejich společníci: družina o nich ví totéž co o sobě navzájem.
+	return c.get("kind", "") == "pc" or c.has("companion_of")
+
+
 static func _hp_secret(c: Dictionary, user_id: String) -> bool:
 	# Přesné HP hráči vidí u postav (družina) a u tvorů, které sami ovládají.
-	return c.get("kind", "") != "pc" and str(c.get("controller", "")) != user_id
+	return not is_open(c) and str(c.get("controller", "")) != user_id
 
 
 static func _hidden_roll(ev: Dictionary) -> Dictionary:

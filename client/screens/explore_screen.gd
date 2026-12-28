@@ -230,7 +230,7 @@ func _refresh_side() -> void:
 		if tid == selected:
 			b.add_theme_color_override("font_color", UISkin.ACCENT)
 		side.add_child(b)
-	if selected != "" and mine.has(selected) and not LightMap.is_plain(cs.explore.get("grid", {}).get("light")):
+	if selected != "" and mine.has(selected) and not toks[selected].has("companion") and not LightMap.is_plain(cs.explore.get("grid", {}).get("light")):
 		var lrow := LightMenu.char_row(cs, ContentDB.load_default(), cs.campaign.get("characters", {}).get(str(toks[selected].get("char_id", "")), {}),
 			func(t, p): send.emit(t, p))
 		if lrow != null:

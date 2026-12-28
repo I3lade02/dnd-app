@@ -564,6 +564,9 @@ func _show_sheet(char_id: String) -> void:
 		send(Protocol.CHAR_UPDATE, {"char_id": cid, "portrait": id})
 		show_toast("Portrét změněn."))
 	sh.item_op.connect(func(p): send(Protocol.CHAR_ITEM, p))
+	sh.companion_op.connect(func(p): send(Protocol.CHAR_COMPANION, p))
+	sh.companion_add.connect(func(cid):
+		CompanionDialog.open(ui, db, cs.campaign.get("characters", {}).get(cid, {}), cs.is_dm(), func(t, p): send(t, p)))
 	sh.rest_prep.connect(func(cid):
 		var ch4: Dictionary = cs.campaign.get("characters", {}).get(cid, {})
 		_close_overlay()

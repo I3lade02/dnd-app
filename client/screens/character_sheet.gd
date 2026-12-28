@@ -8,6 +8,8 @@ signal save_notes(char_id: String, notes: String)
 signal level_up(char_id: String)
 signal rest_prep(char_id: String)
 signal item_op(p: Dictionary)
+signal companion_op(p: Dictionary)
+signal companion_add(char_id: String)
 signal resource_change(char_id: String, resource: String, delta: int)
 signal portrait_change(char_id: String, portrait: String)
 
@@ -181,6 +183,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		var fl := UITheme.label("%s%s" % [FeatureInfo.name_of(str(f)), (" – " + FeatureInfo.desc_of(str(f))) if FeatureInfo.desc_of(str(f)) != "" else ""], 13, UISkin.TEXT_DIM)
 		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(fl)
+	_companions(v, ch, editable)
 	# Inventář
 	v.add_child(UITheme.subhead("Inventář"))
 	v.add_child(UITheme.label("Naladěné předměty: %d ze %d%s" % [Items.attuned_count(ch), Items.MAX_ATTUNED,
@@ -207,6 +210,49 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		for l in v.get_children():
 			if l is Label:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _companions(v: VBoxContainer, ch: Dictionary, editable: bool) -> void:
+	# Familiár, oř a spojenci: stav a tlačítka. Bez kouzla a bez společníků se oddíl neukazuje (DM ho vidí vždy).
+	var arr := Companions.list(ch)
+	var can_add := editable and (dm or not Companions.options(ch, db).is_empty())
+	if arr.is_empty() and not can_add:
+		return
+	v.add_child(UITheme.subhead("Společníci"))
+	var cid := str(ch.get("id", ""))
+	var change := editable and (dm or not in_combat)
+	for k in arr:
+		var c := Companions.make(ch, k, db)
+		var state := "" if Companions.present(k) else ("  – zmizel(a)" if bool(k.get("dead", false)) else "  – pryč")
+		var nm := UITheme.label("%s%s" % [str(k.get("name", "")), state], 15, UISkin.TEXT if Companions.present(k) else UISkin.TEXT_DIM)
+		var sub := UITheme.label("%s, %s" % [str(Companions.KIND_NAMES.get(str(k.get("kind", "")), "")), "HP %d/%d, AC %d" % [int(c.get("hp", 0)), int(c.get("hp_max", 0)), int(c.get("ac", 0))]
+			if not c.is_empty() else "neznámé monstrum"], 13, UISkin.TEXT_DIM)
+		var txt := UITheme.vbox([nm, sub], 0)
+		var btns := HFlowContainer.new()
+		if change:
+			var act := func(label: String, op: String, tip: String):
+				var b := UITheme.button(label, func(): companion_op.emit({"char_id": cid, "companion_id": str(k["id"]), "op": op}), tip)
+				b.add_theme_font_size_override("font_size", UITheme.SIZE_CAPTION)
+				btns.add_child(b)
+			if bool(k.get("dead", false)):
+				act.call("Vyvolat znovu", "restore", "Kouzlo seslané znovu: vrátí se s plnými HP")
+			elif bool(k.get("away", false)):
+				act.call("Zavolat zpátky", "back", "Objeví se vedle tebe")
+			else:
+				act.call("Poslat pryč", "away", "Familiár zmizí do své kapsy, spojenec počká jinde")
+			act.call("Propustit", "remove", "Smazat ze společníků")
+		var pv := PortraitView.make(str(c.get("portrait", "")), 44, UISkin.token_color(ch), str(k.get("name", "")))
+		pv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _narrow:
+			v.add_child(UITheme.hbox([pv, UITheme.expand(UITheme.vbox([txt, btns], 4))]))
+		else:
+			btns.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			btns.custom_minimum_size = Vector2(230, 0)
+			v.add_child(UITheme.hbox([pv, UITheme.expand(txt), btns]))
+	if change and can_add:
+		var add := UITheme.button("Přivolat společníka…", func(): companion_add.emit(cid), "Familiár, oř z Find Steed" + (", libovolný spojenec" if dm else ""))
+		add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(add)
 
 
 func _item_row(ch: Dictionary, it: Dictionary, can_change: bool) -> Control:

@@ -175,7 +175,7 @@ Poslední aktualizace: 2026-12-21
 - West Marches: plánovač jen po dnech (ne po hodinách); pozice družiny na mapě světa a cestování (dny, setkání)
   nejsou – mapa světa je přehled míst.
 - Handouty s obrázkem (spec: „později“).
-- Úrovně nad 5, jiné featy než zvýšení vlastností, přivolaní tvorové (Find Familiar, Find Steed) jako tokeny.
+- Úrovně nad 5, jiné featy než zvýšení vlastností.
 - Portréty pro 4 nové druhy a 103 nových monster (Meshy, stojí kredity).
 
 ## Obsah do 5. úrovně, světlo, zálohy (28. 12. 2026) – větev `obsah-uroven-5`, nenasazeno
@@ -198,6 +198,8 @@ Poslední aktualizace: 2026-12-21
 - [x] Telefon: karta postavy, tvorba postavy, postup na úroveň, příprava kouzel a handouty se vejdou na úzkou obrazovku.
 - [x] Dotykové ovládání mapy: posun prstem, přiblížení dvěma, potvrzení tahu a míření kouzel tlačítky, „Konec tahu“ nahoře,
   mapa startuje zblízka u vlastní postavy (test `tools/ui_phone.gd`).
+- [x] Společníci: familiár (11 podob a další zvířata CR 0, Pact of the Chain), oř z Find Steed, spojenci od DM; vlastní tah
+  v souboji, token v průzkumu, HP na kartě. DM může předat ovládání kteréhokoli tvora hráči („Ovládá…“). 18 nových statbloků.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

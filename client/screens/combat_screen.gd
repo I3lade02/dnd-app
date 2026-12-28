@@ -29,6 +29,7 @@ var pending_move := Vector2i(-1, -1)
 var _banner_t := 0.0
 var _toast_t := 0.0
 var _last_turn_id := -1
+var _last_cur_at := ""
 var _last_prompt := ""
 var _pending_log: Array = []
 var _spell_box: Control = null
@@ -248,14 +249,20 @@ func _on_changed() -> void:
 		_last_turn_id = int(cs.combat.get("turn_id", 0))
 		_set_mode("", {})
 		_show_current_in_bar()
-		if _compact():
-			grid.focus_on(cur)
+		grid.steered = false
+		_last_cur_at = ""
 		if cs.can_control(cur):
 			grid.selected_cid = cur
 			if not cs.is_dm() or cs.creature(cur).get("kind", "") != "pc":
 				pass
 	if grid.selected_cid == "" or cs.creature(grid.selected_cid).is_empty():
 		grid.selected_cid = actor_id if actor_id != "" else cur
+	# Telefon: mapa jede za tím, kdo hraje, i když popojde – dokud ji hráč v tomhle tahu sám neposune
+	var cur_at := str(cs.creature(cur).get("pos", ""))
+	if cur_at != _last_cur_at:
+		_last_cur_at = cur_at
+		if _compact() and not grid.steered:
+			grid.focus_on(cur)
 	_refresh_side()
 	_refresh_overlays()
 	_build_dm_bar()
@@ -343,7 +350,7 @@ func _creature_card(c: Dictionary) -> Control:
 			lab += " %d" % int(e.get("level", 1))
 		conds.append(lab)
 	for e in c.get("effects", []):
-		if str(e.get("name", "")) != "":
+		if str(e.get("name", "")) != "" and not conds.has(str(e["name"])):      # Shield má víc účinků, jméno stačí jednou
 			conds.append(str(e["name"]))
 	if not c.get("concentration", {}).is_empty():
 		conds.append("koncentrace: %s" % str(c["concentration"].get("name", c["concentration"].get("spell_id", ""))))
@@ -377,6 +384,8 @@ func _creature_card(c: Dictionary) -> Control:
 			send.emit("dm.reveal_token", {"creature_id": c["id"], "hidden": not bool(c.get("hidden", false))})))
 		row.add_child(UITheme.button("Světlo", func(): LightMenu.open_token(self, str(c.get("light", {}).get("kind", "")), func(k):
 			send.emit("dm.light", {"creature_id": c["id"], "kind": k})), "Co tvor nese: pochodeň, lucerna…"))
+		if c.get("kind", "") != "pc":
+			row.add_child(UITheme.button("Ovládá…", func(): _menu_control(c), "Na čí je straně a kdo za něj hraje (spojenec, okouzlené monstrum)"))
 		if c.get("kind", "") == "pc":
 			row.add_child(UITheme.button("Inspirace", func(): send.emit("dm.grant_inspiration", {"creature_id": c["id"]})))
 		if Creature.has_effect(c, "readied"):
@@ -384,6 +393,21 @@ func _creature_card(c: Dictionary) -> Control:
 		row.add_child(UITheme.button("Odebrat", func(): send.emit("dm.remove_combatant", {"creature_id": c["id"]})))
 		v.add_child(row)
 	return v
+
+
+func _menu_control(c: Dictionary) -> void:
+	var opts: Array = [["Nepřítel (DM)", "enemy", "dm"], ["Neutrální (DM)", "neutral", "dm"], ["Spojenec (DM)", "party", "dm"]]
+	for uid in cs.campaign.get("members", {}):
+		if uid != cs.user_id():
+			opts.append(["Spojenec – hraje %s" % cs.member_name(uid), "party", str(uid)])
+	var m := PopupMenu.new()
+	for i in opts.size():
+		m.add_radio_check_item(opts[i][0], i)
+		m.set_item_checked(i, str(c.get("side", "")) == opts[i][1] and str(c.get("controller", "dm")) == opts[i][2])
+	m.id_pressed.connect(func(i): send.emit("dm.set_control", {"creature_id": c["id"], "side": opts[i][1], "controller": opts[i][2]}))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	add_child(m)
+	m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10)))
 
 
 func _refresh_overlays() -> void:

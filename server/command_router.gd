@@ -53,6 +53,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_ITEM:
 			ItemCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_COMPANION:
+			CompanionCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LIGHT:
 			_char_light(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_RESOURCE:
@@ -545,17 +547,17 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 	var cid := str(p.get("creature_id", ""))
 	var needs_combat := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token",
 		"move_token", "end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "reveal_token",
-		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital", "remove_zone"]
+		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital", "remove_zone", "set_control"]
 	if needs_combat.has(cmd) and not in_combat:
 		_err(conn_id, "no_combat", "Neprobíhá souboj.", rid)
 		return
 	if ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "move_any_token", "move_token", "remove_combatant",
-			"reveal_token", "trigger_ready"].has(cmd) and not cs.has_creature(cid):
+			"reveal_token", "trigger_ready", "set_control"].has(cmd) and not cs.has_creature(cid):
 		_err(conn_id, "bad_target", "Neznámý tvor.", rid)
 		return
 	var blocked_by_pending := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "move_any_token", "move_token",
 		"end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "trigger_ready", "end_combat", "start_combat",
-		"edit_roll"]
+		"edit_roll", "set_control"]
 	if camp.pending != null and blocked_by_pending.has(cmd):
 		_err(conn_id, "waiting", "Nejdřív se musí vyřešit výzva (nebo ji zruš přes Vrátit).", rid)
 		return
@@ -649,6 +651,16 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs.append(camp.emit(EventTypes.COMBATANT_REMOVED, {"creature_id": cid}, "all", g))
 		"reveal_token":
 			evs.append(camp.emit(EventTypes.HIDDEN_CHANGED, {"creature_id": cid, "hidden": bool(p.get("hidden", false))}, "all", g))
+		"set_control":
+			# Kdo tvora ovládá a na čí je straně (spojenec, okouzlené monstrum, najatý žoldnéř).
+			var side := str(p.get("side", cs.creature(cid).get("side", "enemy")))
+			var ctrl := str(p.get("controller", "dm"))
+			if not ["enemy", "neutral", "party"].has(side) or (ctrl != "dm" and not camp.is_member(ctrl)):
+				_err(conn_id, "bad_target", "Neznámá strana nebo hráč.", rid)
+				return
+			for ov in [["side", side], ["controller", ctrl]]:
+				if str(cs.creature(cid).get(ov[0], "")) != ov[1]:
+					evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": ov[0], "target_id": cid, "before": cs.creature(cid).get(ov[0], ""), "after": ov[1]}, "all", g))
 		"grant_inspiration":
 			if cs.has_creature(cid):
 				evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "field", "field": "inspiration", "target_id": cid, "before": cs.creature(cid).get("inspiration", false), "after": true}, "all", g))
@@ -972,7 +984,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			if not camp.state["maps"].has(emid):
 				_err(conn_id, "bad_map", "Neznámá mapa.", rid)
 				return
-			var toks := Exploration.start_tokens(camp.state, emid, p.get("character_ids", []))
+			var toks := Exploration.start_tokens(camp.state, emid, p.get("character_ids", []), camp.engine.content)
 			evs.append(camp.emit(Exploration.STARTED, {"map_id": emid, "map_name": camp.state["maps"][emid].get("name", ""),
 				"tokens": toks}, "all", g))
 		"explore_end":
@@ -1128,6 +1140,21 @@ func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
 		cr2["pos"] = [pos.x, pos.y]
 		taken[pos] = true
 		creatures[pcid] = cr2
+	# Společníci vedle svých postav (nebo tam, kde stáli v průzkumu)
+	for chid5 in char_ids:
+		var owner: Dictionary = camp.state["characters"].get(str(chid5), {})
+		for k in Companions.list(owner):
+			var co := Companions.make(owner, k, db) if Companions.present(k) else {}
+			if co.is_empty():
+				continue
+			var ex2: Dictionary = camp.state.get("explore", {})
+			var from: Array = creatures["pc_" + str(chid5)]["pos"]
+			if str(ex2.get("map_id", "")) == map_id and ex2.get("tokens", {}).has(co["id"]):
+				from = ex2["tokens"][co["id"]].get("pos", from)
+			co["pos"] = _free_area(tg, from, taken, co)
+			for cell2 in Creature.footprint(co):
+				taken[cell2] = true
+			creatures[co["id"]] = co
 	var physical := {}
 	var oa := {}
 	for uid in camp.state.get("members", {}):
@@ -1166,11 +1193,32 @@ func _free_cell(tg: TacticalGrid, preferred: Array, taken: Dictionary) -> Vector
 	return best
 
 
+func _free_area(tg: TacticalGrid, from: Array, taken: Dictionary, c: Dictionary) -> Array:
+	# Nejbližší místo k danému poli, kam se tvor vejde celý (velký oř potřebuje 2×2).
+	var o := TacticalGrid.v2i(from)
+	var probe := c.duplicate()
+	for r in range(0, 9):
+		for y in range(o.y - r, o.y + r + 1):
+			for x in range(o.x - r, o.x + r + 1):
+				if maxi(absi(x - o.x), absi(y - o.y)) != r or not tg.in_bounds(Vector2i(x, y)) or not tg.has_los(o, Vector2i(x, y)):
+					continue
+				probe["pos"] = [x, y]
+				if Creature.footprint(probe).all(func(f): return tg.in_bounds(f) and not tg.is_blocked(f) and not taken.has(f)):
+					return [x, y]
+	var v := _free_cell(tg, [from], taken)
+	return [v.x, v.y]
+
+
 func add_combatant(camp: Campaign, p: Dictionary, g: String) -> Dictionary:
 	var cs := camp.combat
 	var db: ContentDB = camp.engine.content
 	var cr := {}
-	if p.has("monster_id"):
+	if p.has("companion_of"):
+		var owner: Dictionary = camp.state["characters"].get(str(p["companion_of"]), {})
+		var entry := Companions.find(owner, str(p.get("companion_id", "")))
+		if not entry.is_empty() and not cs.has_creature(Companions.creature_id(str(owner["id"]), str(entry["id"]))):
+			cr = Companions.make(owner, entry, db)
+	elif p.has("monster_id"):
 		var k := 1
 		while cs.has_creature("m%d" % k):
 			k += 1
@@ -1187,9 +1235,12 @@ func add_combatant(camp: Campaign, p: Dictionary, g: String) -> Dictionary:
 	for c in cs.creatures():
 		for f in Creature.footprint(c):
 			taken[f] = true
-	var pos := _free_cell(cs.grid(), [[cell.x, cell.y]], taken)
-	cr["pos"] = [pos.x, pos.y]
+	cr["pos"] = _free_area(cs.grid(), [cell.x, cell.y], taken, cr)
 	cr["hidden"] = bool(p.get("hidden", false))
+	if ["party", "neutral"].has(str(p.get("side", ""))):
+		cr["side"] = str(p["side"])
+	if camp.is_member(str(p.get("controller", ""))):
+		cr["controller"] = str(p["controller"])
 	var roll := camp.dice.roll_die(20)
 	var total := roll + int(cr.get("initiative_bonus", 0))
 	var order: Array = cs.data.get("order", []).duplicate()
@@ -1203,7 +1254,7 @@ func add_combatant(camp: Campaign, p: Dictionary, g: String) -> Dictionary:
 	evs.append(camp.emit(EventTypes.COMBATANT_ADDED, {"creature": cr, "order": order}, "all", g))
 	evs.append(camp.emit(EventTypes.ROLL, {"roll_id": g + ":init", "roller_id": cr["id"], "kind": "initiative", "dice": "1d20",
 		"results": [roll], "kept": [roll], "modifier": int(cr.get("initiative_bonus", 0)), "total": total, "adv": "none",
-		"physical": false, "hidden": cr.get("kind", "") != "pc"}, "all", g))
+		"physical": false, "hidden": cr.get("kind", "") != "pc" and str(cr.get("controller", "dm")) == "dm"}, "all", g))
 	evs.append(camp.emit(EventTypes.INITIATIVE_SET, {"creature_id": cr["id"], "total": total,
 		"dex": int(cr.get("abilities", {}).get("dex", 10)), "tiebreak": 0}, "all", g))
 	return {"ok": true, "events": evs}
@@ -1222,6 +1273,12 @@ func end_combat(camp: Campaign, g: String) -> Array:
 			var m := (camp.engine.content as ContentDB).monster(str(c.get("monster_id", "")))
 			xp += int(m.get("xp", 0))
 			defeated.append(c.get("name", ""))
+	for chid in camp.state["characters"]:
+		var owner: Dictionary = synced.get(chid, camp.state["characters"][chid])
+		if not Companions.list(owner).is_empty():
+			var after := Companions.after_combat(owner, cs.creatures())
+			if after != owner:
+				synced[chid] = after
 	var evs: Array = []
 	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "rounds": cs.data.get("round", 0),
 		"participants": synced.keys()}, "all", g))
@@ -1281,6 +1338,7 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 			c["conditions"] = conds
 			c["death_saves"] = {"s": 0, "f": 0}
 			c["mage_armor"] = false
+			Companions.after_long_rest(c)
 			if not CharacterBuilder.rest_changes(c, db).is_empty():
 				c["rest_open"] = true      # hráč si může změnit přípravu
 		else:

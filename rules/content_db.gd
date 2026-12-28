@@ -100,6 +100,8 @@ func all(kind: String) -> Array:
 	var arr: Array = tables.get(kind, {}).values()
 	if kind == "spells":
 		arr = arr.filter(func(x): return not bool(x.get("monster_action", false)))
+	elif kind == "monsters":
+		arr = arr.filter(func(x): return not bool(x.get("summon", false)))      # přivolané bytosti (oř) jen jako společníci
 	arr.sort_custom(func(a, b): return str(a.get("name", a.get("id", ""))) < str(b.get("name", b.get("id", ""))))
 	return arr
 

@@ -61,12 +61,27 @@ static func pc_token(ch: Dictionary, pos: Vector2i) -> Dictionary:
 		"owner": str(ch.get("owner_user_id", "")), "pos": [pos.x, pos.y], "hidden": false}
 
 
+static func companion_token(ch: Dictionary, k: Dictionary, db: ContentDB, pos: Vector2i) -> Dictionary:
+	# Společník postavy: patří témuž hráči (char_id), ale nese vlastní vzhled a zrak. V průzkumu zabírá vždy jedno pole.
+	var c := Companions.make(ch, k, db)
+	var size := str(c.get("size", "small"))
+	return {"id": Companions.creature_id(str(ch.get("id", "")), str(k.get("id", ""))), "char_id": str(ch.get("id", "")), "companion": str(k.get("id", "")),
+		"name": str(k.get("name", "")), "side": "party", "token_color": str(ch.get("token_color", "")),
+		"size": size if size in ["tiny", "small"] else "medium", "portrait": str(c.get("portrait", "")),
+		"darkvision": maxi(int(c.get("darkvision", 0)), int(c.get("blindsight", 0))),
+		"owner": str(ch.get("owner_user_id", "")), "pos": [pos.x, pos.y], "hidden": false}
+
+
+static func free_near(s: Dictionary, pos: Array, taken: Dictionary) -> Vector2i:
+	return _free_cell(explore_grid(s), [pos], taken)
+
+
 static func npc_token(tid: String, name: String, color: String, pos: Vector2i, hidden: bool, side: String = "neutral") -> Dictionary:
 	return {"id": tid, "char_id": "", "name": name.left(40), "side": side, "token_color": color, "size": "medium", "owner": "",
 		"pos": [pos.x, pos.y], "hidden": hidden}
 
 
-static func start_tokens(s: Dictionary, map_id: String, char_ids: Array) -> Dictionary:
+static func start_tokens(s: Dictionary, map_id: String, char_ids: Array, db: ContentDB = null) -> Dictionary:
 	# Tokeny pro začátek průzkumu: vybrané postavy (jinak všechny schválené s hráčem) na spawn body mapy.
 	# Pokud průzkum na téže mapě už běžel, postavy zůstanou, kde byly.
 	var m: Dictionary = s.get("maps", {}).get(map_id, {})
@@ -105,6 +120,17 @@ static func start_tokens(s: Dictionary, map_id: String, char_ids: Array) -> Dict
 			pos = _free_cell(grid, cells, taken)
 		taken[pos] = true
 		out[tid2] = pc_token(ch2, pos)
+	if db == null:
+		return out
+	for chid4 in ids:
+		var owner: Dictionary = s.get("characters", {}).get(str(chid4), {})
+		for k in Companions.list(owner):
+			var cid := Companions.creature_id(str(chid4), str(k.get("id", "")))
+			if not Companions.present(k) or db.monster(str(k.get("monster_id", ""))).is_empty():
+				continue
+			var kp := Vector2i(int(prev[cid]["pos"][0]), int(prev[cid]["pos"][1])) if prev.has(cid) else _free_cell(grid, [out["pc_" + str(chid4)]["pos"]], taken)
+			taken[kp] = true
+			out[cid] = companion_token(owner, k, db, kp)
 	return out
 
 

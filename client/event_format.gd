@@ -177,6 +177,10 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			var who := name_of(cs, str(d.get("target_id", "")))
 			if d.has("after") and what == "hp":
 				return _b("DM: %s HP » %d" % [who, int(d["after"])], UISkin.ACCENT)
+			if d.has("after") and what == "side":
+				return _b("%s je teď %s" % [who, {"party": "spojenec družiny", "neutral": "neutrální"}.get(str(d["after"]), "nepřítel")], UISkin.ACCENT)
+			if d.has("after") and what == "controller":
+				return _b("%s: ovládá %s" % [who, "DM" if str(d["after"]) == "dm" else plain(cs.member_name(str(d["after"])))], UISkin.ACCENT)
 			return _b("DM upravil: %s (%s)" % [who, what], UISkin.ACCENT)
 		"undo":
 			return _b("« DM vrátil poslední akci", UISkin.ACCENT)

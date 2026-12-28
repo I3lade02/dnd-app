@@ -130,7 +130,7 @@ static func oa_candidates(eng, state: CombatState, mover: Dictionary, from: Vect
 			continue
 		if not Creature.has_reaction(e):
 			continue
-		if Creature.has_effect(e, "no_opportunity_attacks"):
+		if Creature.has_effect(e, "no_opportunity_attacks") or Creature.has_feature(e, "no_attacks"):
 			continue
 		var melee := Creature.melee_attacks(e)
 		var reach := Creature.reach_ft(e) if melee.size() > 0 else 5

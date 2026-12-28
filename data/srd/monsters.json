@@ -1,5 +1,70 @@
 [
  {
+  "id": "baboon",
+  "name": "Baboon",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 3,
+   "dice": "1d6"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 8,
+   "dex": 14,
+   "con": 11,
+   "int": 4,
+   "wis": 12,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "passive_perception": 11
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 1,
+    "damage": [
+     {
+      "dice": "1d4-1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "id": "badger",
   "name": "Badger",
   "source": "SRD 5.2.1",
@@ -48,6 +113,64 @@
     "id": "bite",
     "name": "Bite",
     "to_hit": 2,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "bat",
+  "name": "Bat",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 5,
+   "fly": 30
+  },
+  "abilities": {
+   "str": 2,
+   "dex": 15,
+   "con": 8,
+   "int": 2,
+   "wis": 12,
+   "cha": 4
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 60,
+   "passive_perception": 11
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 4,
     "damage": [
      {
       "dice": "1",
@@ -131,6 +254,72 @@
   "reactions": []
  },
  {
+  "id": "crab",
+  "name": "Crab",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 11,
+  "hp": {
+   "avg": 3,
+   "dice": "1d4+1"
+  },
+  "speed": {
+   "walk": 20,
+   "swim": 20
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 11,
+   "con": 12,
+   "int": 1,
+   "wis": 8,
+   "cha": 2
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 2
+  },
+  "senses": {
+   "blindsight": 30,
+   "passive_perception": 9
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "amphibious",
+    "name": "Amphibious",
+    "text": "Dýchá vzduch i vodu."
+   }
+  ],
+  "actions": [
+   {
+    "id": "claw",
+    "name": "Claw",
+    "to_hit": 2,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "id": "deer",
   "name": "Deer",
   "source": "SRD 5.2.1",
@@ -188,6 +377,137 @@
      {
       "dice": "1d4",
       "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "eagle",
+  "name": "Eagle",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 4,
+   "dice": "1d6+1"
+  },
+  "speed": {
+   "walk": 10,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 15,
+   "con": 12,
+   "int": 2,
+   "wis": 14,
+   "cha": 7
+  },
+  "saves": {},
+  "skills": {
+   "perception": 6
+  },
+  "senses": {
+   "passive_perception": 16
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "talons",
+    "name": "Talons",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "frog",
+  "name": "Frog",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 11,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 20,
+   "swim": 20
+  },
+  "abilities": {
+   "str": 1,
+   "dex": 13,
+   "con": 8,
+   "int": 1,
+   "wis": 8,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {
+   "perception": 1,
+   "stealth": 3
+  },
+  "senses": {
+   "darkvision": 30,
+   "passive_perception": 11
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "amphibious",
+    "name": "Amphibious",
+    "text": "Dýchá vzduch i vodu."
+   },
+   {
+    "id": "small_leap",
+    "name": "Standing Leap",
+    "text": "Skočí 10 stop daleko a 5 stop vysoko i bez rozběhu (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 3,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
      }
     ],
     "kind": "melee_weapon",
@@ -256,6 +576,65 @@
      {
       "dice": "1",
       "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "hawk",
+  "name": "Hawk",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 13,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 10,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 5,
+   "dex": 16,
+   "con": 8,
+   "int": 2,
+   "wis": 14,
+   "cha": 6
+  },
+  "saves": {},
+  "skills": {
+   "perception": 6
+  },
+  "senses": {
+   "passive_perception": 16
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "talons",
+    "name": "Talons",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "slashing"
      }
     ],
     "kind": "melee_weapon",
@@ -393,6 +772,279 @@
   "reactions": []
  },
  {
+  "id": "lizard",
+  "name": "Lizard",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 10,
+  "hp": {
+   "avg": 2,
+   "dice": "1d4"
+  },
+  "speed": {
+   "walk": 20,
+   "climb": 20
+  },
+  "abilities": {
+   "str": 2,
+   "dex": 11,
+   "con": 10,
+   "int": 1,
+   "wis": 8,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 30,
+   "passive_perception": 9
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě bez ověření."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 2,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "octopus",
+  "name": "Octopus",
+  "source": "SRD 5.2.1",
+  "size": "small",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 3,
+   "dice": "1d6"
+  },
+  "speed": {
+   "walk": 5,
+   "swim": 30
+  },
+  "abilities": {
+   "str": 4,
+   "dex": 15,
+   "con": 11,
+   "int": 3,
+   "wis": 10,
+   "cha": 4
+  },
+  "saves": {},
+  "skills": {
+   "perception": 2,
+   "stealth": 6
+  },
+  "senses": {
+   "darkvision": 30,
+   "passive_perception": 12
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "compression",
+    "name": "Compression",
+    "text": "Protáhne se škvírou širokou 1 palec, aniž by to stálo pohyb navíc."
+   },
+   {
+    "id": "water_breathing",
+    "name": "Water Breathing",
+    "text": "Dýchá jen pod vodou."
+   },
+   {
+    "id": "ink_cloud",
+    "name": "Ink Cloud (1/den)",
+    "text": "Reakce pod vodou, když tvor skončí tah do 5 stop: inkoust zakalí krychli 5 stop a chobotnice odplave (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "tentacles",
+    "name": "Tentacles",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "bludgeoning"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "otherworldly_steed",
+  "name": "Otherworldly Steed",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "large",
+  "type": "celestial",
+  "ac": 12,
+  "hp": {
+   "avg": 25,
+   "dice": "2d10+14"
+  },
+  "speed": {
+   "walk": 60
+  },
+  "abilities": {
+   "str": 18,
+   "dex": 12,
+   "con": 14,
+   "int": 6,
+   "wis": 12,
+   "cha": 8
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "passive_perception": 11
+  },
+  "languages": "Telepathy 1 mile (jen s tebou)",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "life_bond",
+    "name": "Life Bond",
+    "text": "Když tě vyléčí kouzlo aspoň 1. kruhu a oř je do 5 stop, vyléčí se o stejně (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "otherworldly_slam",
+    "name": "Otherworldly Slam",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d8+2",
+      "type": "radiant"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "specials": [
+   {
+    "id": "healing_touch",
+    "name": "Healing Touch",
+    "casting_time": "bonus",
+    "uses": 1,
+    "range_ft": 5,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 5,
+     "allow": "any"
+    },
+    "effects": [
+     {
+      "type": "heal",
+      "dice": "2d8",
+      "add_mod": true
+     }
+    ],
+    "desc": "Bonusová akce, jednou za dlouhý odpočinek: tvor do 5 stop se vyléčí o 2d8 + kruh kouzla."
+   },
+   {
+    "id": "fey_step",
+    "name": "Fey Step",
+    "casting_time": "bonus",
+    "uses": 1,
+    "range_ft": 60,
+    "target": {
+     "mode": "point",
+     "range_ft": 60
+    },
+    "effects": [
+     {
+      "type": "teleport"
+     }
+    ],
+    "desc": "Bonusová akce, jednou za dlouhý odpočinek: přenese se až o 60 stop na volné pole, které vidí (jezdce přesune DM)."
+   },
+   {
+    "id": "fell_glare",
+    "name": "Fell Glare",
+    "casting_time": "bonus",
+    "uses": 1,
+    "range_ft": 60,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 60
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "wis",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "frightened",
+        "ends": {
+         "type": "end_of_turn",
+         "of": "caster"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Bonusová akce, jednou za dlouhý odpočinek: tvor do 60 stop, záchrana WIS proti DC tvých kouzel, jinak Frightened do konce dalšího tahu oře."
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "id": "owl",
   "name": "Owl",
   "source": "SRD 5.2.1",
@@ -452,6 +1104,75 @@
      {
       "dice": "1",
       "type": "slashing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "piranha",
+  "name": "Piranha",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 13,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 5,
+   "swim": 40
+  },
+  "abilities": {
+   "str": 2,
+   "dex": 16,
+   "con": 9,
+   "int": 1,
+   "wis": 7,
+   "cha": 2
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 8
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "water_breathing",
+    "name": "Water Breathing",
+    "text": "Dýchá jen pod vodou."
+   },
+   {
+    "id": "blood_scent",
+    "name": "Bite – krev",
+    "text": "Na zraněný cíl má výhodu na útok (přidá DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
      }
     ],
     "kind": "melee_weapon",
@@ -595,6 +1316,124 @@
   "reactions": []
  },
  {
+  "id": "scorpion",
+  "name": "Scorpion",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 11,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 10
+  },
+  "abilities": {
+   "str": 2,
+   "dex": 11,
+   "con": 8,
+   "int": 1,
+   "wis": 8,
+   "cha": 2
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 10,
+   "passive_perception": 9
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "sting",
+    "name": "Sting",
+    "to_hit": 2,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "seahorse",
+  "name": "Seahorse",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 12,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 5,
+   "swim": 20
+  },
+  "abilities": {
+   "str": 1,
+   "dex": 12,
+   "con": 8,
+   "int": 1,
+   "wis": 10,
+   "cha": 2
+  },
+  "saves": {},
+  "skills": {
+   "perception": 2,
+   "stealth": 5
+  },
+  "senses": {
+   "passive_perception": 12
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "water_breathing",
+    "name": "Water Breathing",
+    "text": "Dýchá jen pod vodou."
+   },
+   {
+    "id": "bubble_dash",
+    "name": "Bubble Dash",
+    "text": "Akcí pod vodou proplave svou rychlost bez příležitostných útoků (řeší DM)."
+   }
+  ],
+  "actions": [],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
   "id": "spider",
   "name": "Spider",
   "source": "SRD 5.2.1",
@@ -660,6 +1499,135 @@
      {
       "dice": "1d4",
       "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "vulture",
+  "name": "Vulture",
+  "source": "SRD 5.2.1",
+  "size": "medium",
+  "type": "beast",
+  "ac": 10,
+  "hp": {
+   "avg": 5,
+   "dice": "1d8+1"
+  },
+  "speed": {
+   "walk": 10,
+   "fly": 50
+  },
+  "abilities": {
+   "str": 7,
+   "dex": 10,
+   "con": 13,
+   "int": 2,
+   "wis": 12,
+   "cha": 4
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3
+  },
+  "senses": {
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "pack_tactics"
+  ],
+  "traits": [
+   {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "text": "Výhoda na útoky proti tvoru, u kterého je do 5 stop spojenec, který není Incapacitated."
+   }
+  ],
+  "actions": [
+   {
+    "id": "beak",
+    "name": "Beak",
+    "to_hit": 2,
+    "damage": [
+     {
+      "dice": "1d4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "weasel",
+  "name": "Weasel",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "beast",
+  "ac": 13,
+  "hp": {
+   "avg": 1,
+   "dice": "1d4-1"
+  },
+  "speed": {
+   "walk": 30,
+   "climb": 30
+  },
+  "abilities": {
+   "str": 3,
+   "dex": 16,
+   "con": 8,
+   "int": 2,
+   "wis": 12,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {
+   "acrobatics": 5,
+   "perception": 3,
+   "stealth": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 13
+  },
+  "languages": "",
+  "cr": "0",
+  "xp": 10,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
      }
     ],
     "kind": "melee_weapon",
@@ -2731,6 +3699,115 @@
   }
  },
  {
+  "id": "pseudodragon",
+  "name": "Pseudodragon",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "dragon",
+  "ac": 14,
+  "hp": {
+   "avg": 10,
+   "dice": "3d4+3"
+  },
+  "speed": {
+   "walk": 15,
+   "fly": 60
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 15,
+   "con": 13,
+   "int": 10,
+   "wis": 12,
+   "cha": 10
+  },
+  "saves": {},
+  "skills": {
+   "perception": 5,
+   "stealth": 4
+  },
+  "senses": {
+   "blindsight": 10,
+   "darkvision": 60,
+   "passive_perception": 15
+  },
+  "languages": "Understands Common and Draconic but can't speak",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "magic_resistance"
+  ],
+  "traits": [
+   {
+    "id": "magic_resistance",
+    "name": "Magic Resistance",
+    "text": "Výhoda na záchrany proti kouzlům a magickým účinkům."
+   }
+  ],
+  "actions": [
+   {
+    "id": "bite",
+    "name": "Bite",
+    "to_hit": 4,
+    "damage": [
+     {
+      "dice": "1d4+2",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "bite": 2
+   },
+   "text": "Dva útoky Bite."
+  },
+  "specials": [
+   {
+    "id": "sting",
+    "name": "Sting",
+    "casting_time": "action",
+    "save_dc": 12,
+    "range_ft": 5,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 5
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "con",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "2d4",
+        "damage_type": "poison"
+       },
+       {
+        "type": "add_condition",
+        "condition": "poisoned"
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 5 stop, záchrana CON DC 12, jinak 2d4 jedem a na hodinu Poisoned. Kdo neuspěje o 5 a víc, navíc upadne do bezvědomí (přidá DM)."
+   }
+  ]
+ },
+ {
   "id": "riding_horse",
   "name": "Riding Horse",
   "source": "SRD 5.2.1",
@@ -2869,6 +3946,104 @@
   ],
   "bonus_actions": [],
   "reactions": []
+ },
+ {
+  "id": "sprite",
+  "name": "Sprite",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "fey",
+  "ac": 15,
+  "hp": {
+   "avg": 10,
+   "dice": "4d4"
+  },
+  "speed": {
+   "walk": 10,
+   "fly": 40
+  },
+  "abilities": {
+   "str": 3,
+   "dex": 18,
+   "con": 10,
+   "int": 14,
+   "wis": 13,
+   "cha": 11
+  },
+  "saves": {},
+  "skills": {
+   "perception": 3,
+   "stealth": 8
+  },
+  "senses": {
+   "passive_perception": 13
+  },
+  "languages": "Common, Elvish, Sylvan",
+  "cr": "1/4",
+  "xp": 50,
+  "pb": 2,
+  "initiative": 4,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "heart_sight",
+    "name": "Heart Sight",
+    "text": "Akcí pozná emoce a přesvědčení tvora do 5 stop, pokud nezvládne záchranu CHA DC 10 (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "needle_sword",
+    "name": "Needle Sword",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d4+4",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   },
+   {
+    "id": "enchanting_bow",
+    "name": "Enchanting Bow",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1",
+      "type": "piercing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "charmed",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "caster"
+      }
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     40,
+     160
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "spellcasting": {
+   "ability": "cha",
+   "at_will": [
+    "invisibility"
+   ]
+  }
  },
  {
   "id": "swarm_of_bats",
@@ -5257,6 +6432,98 @@
   }
  },
  {
+  "id": "imp",
+  "name": "Imp",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "fiend (devil)",
+  "ac": 13,
+  "hp": {
+   "avg": 21,
+   "dice": "6d4+6"
+  },
+  "speed": {
+   "walk": 20,
+   "fly": 40
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 17,
+   "con": 13,
+   "int": 11,
+   "wis": 12,
+   "cha": 14
+  },
+  "saves": {},
+  "skills": {
+   "deception": 4,
+   "insight": 3,
+   "stealth": 5
+  },
+  "senses": {
+   "darkvision": 120,
+   "passive_perception": 11
+  },
+  "languages": "Common, Infernal",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [
+   "cold"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "fire",
+   "poison"
+  ],
+  "condition_immunities": [
+   "poisoned"
+  ],
+  "features": [
+   "magic_resistance"
+  ],
+  "traits": [
+   {
+    "id": "magic_resistance",
+    "name": "Magic Resistance",
+    "text": "Výhoda na záchrany proti kouzlům a magickým účinkům."
+   },
+   {
+    "id": "shape_shift",
+    "name": "Shape-Shift",
+    "text": "Akcí se promění v podobu: krysy, havrana nebo pavouka, nebo zpátky. Mění se jen rychlost (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "sting",
+    "name": "Sting",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d6+3",
+      "type": "piercing"
+     },
+     {
+      "dice": "2d6",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "spellcasting": {
+   "ability": "cha",
+   "at_will": [
+    "invisibility"
+   ]
+  }
+ },
+ {
   "id": "lion",
   "name": "Lion",
   "source": "SRD 5.2.1",
@@ -5481,6 +6748,133 @@
   ]
  },
  {
+  "id": "quasit",
+  "name": "Quasit",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "fiend (demon)",
+  "ac": 13,
+  "hp": {
+   "avg": 25,
+   "dice": "10d4"
+  },
+  "speed": {
+   "walk": 40
+  },
+  "abilities": {
+   "str": 5,
+   "dex": 17,
+   "con": 10,
+   "int": 7,
+   "wis": 10,
+   "cha": 10
+  },
+  "saves": {},
+  "skills": {
+   "stealth": 5
+  },
+  "senses": {
+   "darkvision": 120,
+   "passive_perception": 10
+  },
+  "languages": "Abyssal, Common",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [
+   "cold",
+   "fire",
+   "lightning"
+  ],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison"
+  ],
+  "condition_immunities": [
+   "poisoned"
+  ],
+  "features": [
+   "magic_resistance"
+  ],
+  "traits": [
+   {
+    "id": "magic_resistance",
+    "name": "Magic Resistance",
+    "text": "Výhoda na záchrany proti kouzlům a magickým účinkům."
+   },
+   {
+    "id": "shape_shift",
+    "name": "Shape-Shift",
+    "text": "Akcí se promění v podobu: netopýra, stonožky nebo ropuchy, nebo zpátky. Mění se jen rychlost (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "slashing"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "add_condition",
+      "condition": "poisoned",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "caster"
+      }
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "spellcasting": {
+   "ability": "cha",
+   "at_will": [
+    "invisibility"
+   ]
+  },
+  "specials": [
+   {
+    "id": "scare",
+    "name": "Scare",
+    "casting_time": "action",
+    "save_dc": 10,
+    "range_ft": 20,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 20
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "wis",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "frightened",
+        "repeat_save": {
+         "ability": "wis"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Tvor do 20 stop, záchrana WIS DC 10, jinak Frightened; na konci svých tahů záchranu opakuje. 1/den.",
+    "uses": 1
+   }
+  ]
+ },
+ {
   "id": "specter",
   "name": "Specter",
   "source": "SRD 5.2.1",
@@ -5567,6 +6961,89 @@
     "on_hit": [
      {
       "type": "hp_max_drain"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
+ },
+ {
+  "id": "sphinx_of_wonder",
+  "name": "Sphinx of Wonder",
+  "source": "SRD 5.2.1",
+  "size": "tiny",
+  "type": "celestial",
+  "ac": 13,
+  "hp": {
+   "avg": 24,
+   "dice": "7d4+7"
+  },
+  "speed": {
+   "walk": 20,
+   "fly": 40
+  },
+  "abilities": {
+   "str": 6,
+   "dex": 17,
+   "con": 13,
+   "int": 15,
+   "wis": 12,
+   "cha": 11
+  },
+  "saves": {},
+  "skills": {
+   "arcana": 4,
+   "religion": 4,
+   "stealth": 5
+  },
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 11
+  },
+  "languages": "Celestial, Common",
+  "cr": "1",
+  "xp": 200,
+  "pb": 2,
+  "initiative": 3,
+  "resistances": [
+   "necrotic",
+   "psychic",
+   "radiant"
+  ],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [
+   "magic_resistance"
+  ],
+  "traits": [
+   {
+    "id": "magic_resistance",
+    "name": "Magic Resistance",
+    "text": "Výhoda na záchrany proti kouzlům a magickým účinkům."
+   },
+   {
+    "id": "burst_of_ingenuity",
+    "name": "Burst of Ingenuity (2/den)",
+    "text": "Reakce: k ověření nebo záchraně tvora do 30 stop přidá +2 (řeší DM)."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 5,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "slashing"
+     },
+     {
+      "dice": "2d6",
+      "type": "radiant"
      }
     ],
     "kind": "melee_weapon",
