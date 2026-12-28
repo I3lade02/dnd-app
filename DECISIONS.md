@@ -573,3 +573,7 @@ Pro změny map vznikla větev `maps-v2`.
 - **SPO-3 – zjednodušení.** Oř hází vlastní iniciativu a jezdec se s ním neveze (přesune DM). V průzkumu zabírá jedno pole.
   Družina vidí i očima společníků, bonusovou akci na to nehlídáme.
 - **SPO-4 – `dm.set_control`.** DM změní stranu a ovládání kteréhokoli tvora v souboji (okouzlené monstrum, najatý žoldnéř).
+- **KZL-10 – Counterspell.** Krok `magic.counter` před sesláním se postupně ptá nepřátel, kteří ho umí, vidí sesilatele do 60 stop
+  a mají reakci i slot 3. kruhu. Na cantripy se neptá (výzva by skákala pořád), Subtle Spell výzvu obejde. Ve výzvě je název kouzla.
+  Counterspell na Counterspell appka neřeší. Svitek nebo seslání zdarma se přerušením spotřebuje.
+- **KZL-11 – teleport velkého tvora** kontroluje celý jeho prostor (dřív jen levé horní políčko).

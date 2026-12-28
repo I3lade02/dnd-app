@@ -372,6 +372,8 @@ static func _prompt_kind(k: String) -> String:
 			return "snížení zranění"
 		"retaliate":
 			return "odveta"
+		"counterspell":
+			return "Counterspell"
 		"bardic_inspiration":
 			return "Bardic Inspiration"
 	return k

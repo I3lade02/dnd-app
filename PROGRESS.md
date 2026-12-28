@@ -200,6 +200,7 @@ Poslední aktualizace: 2026-12-21
   mapa startuje zblízka u vlastní postavy (test `tools/ui_phone.gd`).
 - [x] Společníci: familiár (11 podob a další zvířata CR 0, Pact of the Chain), oř z Find Steed, spojenci od DM; vlastní tah
   v souboji, token v průzkumu, HP na kartě. DM může předat ovládání kteréhokoli tvora hráči („Ovládá…“). 18 nových statbloků.
+- [x] Counterspell jako reakce s výzvou (záchrana CON, sesilatel přijde o akci, ne o slot).
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

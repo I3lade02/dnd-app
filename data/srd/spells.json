@@ -5193,7 +5193,7 @@
    "mode": "self"
   },
   "effects": [],
-  "desc": "Reakce na kouzlo do 60 stop: sesilatel hází záchranu CON, jinak kouzlo selže (řeší DM)."
+  "desc": "Reakce, když nepřítel do 60 stop sesílá kouzlo 1. a vyššího kruhu: hodí záchranu CON, jinak kouzlo selže. Akci ztratí, slot ne. Appka se tě zeptá."
  },
  {
   "id": "create_food_and_water",

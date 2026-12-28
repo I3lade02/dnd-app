@@ -194,3 +194,17 @@ func test_dm_adds_companion_in_combat() -> void:
 	assert_true(cb.creature(cid)["attacks"].size() > 0, "spojenec útočí normálně")
 	assert_eq(_msg(core, 1, Protocol.CHAR_COMPANION, {"char_id": "ch_thorin", "op": "remove", "companion_id": "k1"}), {})
 	assert_false(cb.has_creature(cid))
+
+
+func test_large_steed_teleports_only_where_it_fits() -> void:
+	var ch := _char("paladin", 5)
+	var s := Companions.make(ch, {"id": "k1", "kind": "steed", "monster_id": Companions.STEED, "name": "Blesk", "form": "fey"}, F.db())
+	s["pos"] = [1, 1]
+	var eng := F.engine()
+	var st := F.start(eng, [s, F.monster("goblin_warrior", "g", [6, 5])], F.grid(12, 12), [s["id"], "g"])
+	var step := {"type": "cast", "spell_id": "otherworldly_steed:fey_step", "slot_level": 0}
+	assert_false(F.act(eng, st, s["id"], step.merged({"point": [5, 4]}))["ok"], "goblin by stál pod ořem")
+	assert_false(F.act(eng, st, s["id"], step.merged({"point": [11, 3]}))["ok"], "půlka by byla mimo mapu")
+	var r := F.act(eng, st, s["id"], step.merged({"point": [8, 3]}))
+	assert_true(r["ok"], str(r.get("reason", "")))
+	assert_eq(st.creature(s["id"])["pos"], [8, 3])

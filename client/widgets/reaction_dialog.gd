@@ -43,7 +43,7 @@ func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 		"opportunity_attack":
 			_box.add_child(UITheme.title("Příležitostný útok", 22))
 			_box.add_child(_lbl(str(d.get("text", "")) + ("" if mine else "\n(Výzva pro hráče postavy %s – můžeš odpovědět za něj.)" % who), 16))
-			var row := HBoxContainer.new()
+			var row := HFlowContainer.new()
 			for a in d.get("attacks", []):
 				row.add_child(UITheme.button("Útočit: %s" % str(a.get("name", "")), func(): _send({"choice": "yes", "option": a.get("id", "")})))
 			row.add_child(UITheme.button("Nechat utéct", func(): _send({"choice": "no"})))
@@ -61,7 +61,7 @@ func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 		"physical_roll":
 			_box.add_child(UITheme.title("Hoď fyzickou kostkou", 22))
 			_box.add_child(_lbl("%s – %s" % [who, str(d.get("label", ""))] + ("" if mine else "\n(Čeká se na hráče; můžeš hodit digitálně.)"), 16))
-			var row2 := HBoxContainer.new()
+			var row2 := HFlowContainer.new()
 			for s in d.get("sides", []):
 				var sp := SpinBox.new()
 				sp.min_value = 1
@@ -107,7 +107,7 @@ func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 func _lbl(text: String, size: int = 15, color: Color = UISkin.TEXT) -> Label:
 	var l := UITheme.label(text, size, color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(420, 0)
+	l.custom_minimum_size = Vector2(minf(420.0, UITheme.screen_size().x - 80.0), 0)      # telefon: výzva se musí vejít
 	return l
 
 

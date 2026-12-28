@@ -10,6 +10,7 @@ const STD := ["dash", "disengage", "dodge", "help", "hide", "search", "study", "
 	"adrenaline_rush", "action_surge", "steady_aim", "escape_grapple", "stand_up"]
 
 var catcher := Runner.ErrorCatcher.new()
+var last_chars := {}               # id tvora → postava, ze které vznikl (pro společníky)
 var rng := RandomNumberGenerator.new()
 var db: ContentDB
 var problems := {}          # text -> [počet, první kontext]
@@ -37,7 +38,7 @@ func _initialize() -> void:
 	for i in runs:
 		_combat(seed0 + i, rounds)
 	print("Soubojů %d za %.1f s: %s" % [runs, (Time.get_ticks_msec() - t0) / 1000.0, str(stats)])
-	print("Různých věcí použito: %d" % used.size())
+	print("Různých věcí použito: %d, reakce: %s" % [used.size(), ", ".join(used.keys().filter(func(k): return str(k).begins_with("reakce:")).map(func(k): return str(k).substr(7)))])
 	var unused: Array = db.all("spells").filter(func(s): return not used.has("cast:" + str(s["id"])) and s.get("classes", []).size() > 0 and not bool(s.get("utility", false))).map(func(s): return str(s["id"]))
 	if verbose:
 		print("Kouzla, na která nedošlo: ", unused)
@@ -102,7 +103,10 @@ func _hero(i: int) -> Dictionary:
 	var c := CharacterBuilder.to_creature(b["character"], db, "h%d" % i)
 	c["name"] = "%s-%s%d" % [cls, sp["id"], lvl]
 	c["controller"] = "u%d" % i
+	last_chars[c["id"]] = b["character"]
 	if sc is Dictionary:
+		if rng.randf() < 0.3 and not c["spells"].has("counterspell"):
+			c["spells"].append("counterspell")
 		# Navíc pár kouzel mimo volby (i z cizích seznamů), aby se vystřídala všechna.
 		for _k in 6:
 			var s2: Dictionary = _pick(db.all("spells"))
@@ -146,6 +150,22 @@ func _combat(seed_v: int, rounds: int) -> void:
 		var c := _hero(i)
 		if not c.is_empty() and _place(c, g, taken, 0, 4):
 			creatures[c["id"]] = c
+	# Společníci hrdinů a občas nepřátelský kouzelník (Counterspell z obou stran)
+	for cid0 in creatures.keys():
+		if rng.randf() < 0.35:
+			var kind := str(_pick(["familiar", "steed", "ally"]))
+			var mid := Companions.STEED if kind == "steed" else str(_pick(Companions.FAMILIARS + Companions.CHAIN) if kind == "familiar" else _pick(db.all("monsters"))["id"])
+			var co := Companions.make(last_chars[cid0], {"id": "k1", "kind": kind, "monster_id": mid, "name": kind, "form": str(_pick(Companions.FORMS.keys()))}, db)
+			co["id"] = "co_" + str(cid0)
+			co["controller"] = creatures[cid0]["controller"]
+			if _place(co, g, taken, 0, 6):
+				creatures[co["id"]] = co
+	if rng.randf() < 0.4:
+		var foe := _hero(9)
+		if not foe.is_empty() and not foe["slots"].is_empty() and _place(foe, g, taken, w - 8, w - 1):
+			foe["side"] = "enemy"
+			foe["spells"].append("counterspell")
+			creatures[foe["id"]] = foe
 	for i in rng.randi_range(1, 4):
 		var m := F.monster(str(_pick(db.all("monsters"))["id"]), "m%d" % i, [0, 0])
 		if _place(m, g, taken, w - 8, w - 1):
@@ -325,7 +345,7 @@ func _check(st: CombatState, seed_v: int, what: String, n_events: int) -> void:
 			var full := st.creature(id)
 			if bool(full.get("hidden", false)) and str(full.get("controller", "")) != "u0" and str(full.get("side", "")) != "party":
 				_problem("hráč vidí skrytého tvora", ctx)
-			if str(full.get("kind", "")) != "pc":
+			if not Visibility.is_open(full):
 				for k in Visibility.MONSTER_SECRET_KEYS:
 					if vc.has(k):
 						_problem("hráč vidí tajný údaj %s" % k, ctx)

@@ -246,6 +246,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				return "Tam se teleportovat nelze."
 			if state.creature_at(pt) != "":
 				return "Pole je obsazené."
+			if Creature.size_cells(actor) > 1 and not state.fits(actor, pt, Creature.size_cells(actor)):
+				return "Na to místo se nevejde (potřebuje %d×%d polí, vybrané je levé horní)." % [Creature.size_cells(actor), Creature.size_cells(actor)]
 			if not state.grid().has_los(Creature.pos(actor), pt):
 				return "Cílové pole nevidíš."
 		"area":
@@ -293,13 +295,18 @@ static func creatures_in_cells(state: CombatState, cells: Array, exclude: String
 
 
 static func begin(eng, state: CombatState, ctx: ResolutionContext) -> void:
-	ctx.push_back([{"op": "magic.cast", "cid": ctx.actor_id, "action": ctx.action}])
+	ctx.push_back([{"op": "magic.counter", "cid": ctx.actor_id, "action": ctx.action}, {"op": "magic.cast", "cid": ctx.actor_id, "action": ctx.action}])
 
 
 static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	match step["op"]:
 		"magic.cast":
 			return _cast(eng, state, ctx, step)
+		"magic.counter":
+			return _counter(eng, state, ctx, step)
+		"magic.countered":
+			ctx.vars["countered"] = true
+			return CONT
 		"magic.area":
 			return _area(eng, state, ctx, step)
 		"magic.save_target":
@@ -436,6 +443,59 @@ static func convert_ends(eng, state: CombatState, ends: Dictionary, caster_id: S
 	return {}
 
 
+static func counterable(sp: Dictionary, action: Dictionary) -> bool:
+	# Counterspell: jen skutečná kouzla se složkami. Na cantripy se neptáme (výzva by skákala při každém útoku).
+	return not sp.is_empty() and int(sp.get("level", 0)) > 0 and not bool(sp.get("monster_action", false)) and not sid_is_item(sp) \
+		and not bool(action.get("repeat", false)) and str(action.get("metamagic", "")) != "subtle" and sp.get("components", []).size() > 0
+
+
+static func can_counter(state: CombatState, o: Dictionary, caster: Dictionary) -> bool:
+	if o.is_empty() or not o.get("spells", []).has("counterspell") or not Creature.is_hostile(o, caster) or not Creature.is_active(o) \
+			or not Creature.has_reaction(o) or Creature.has_effect(o, "rage") or state.gap_ft(o, caster) > 60 or not state.can_see(o, caster):
+		return false
+	if int(o.get("free_casts", {}).get("counterspell", {}).get("current", 0)) > 0:
+		return true
+	return not Creature.flag(state.turn_id(), o, "slot_spent") and Creature.spell_slots_available(o, 3).size() > 0
+
+
+static func _counter(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Než kouzlo začne platit, dostanou protivníci s Counterspellem výzvu; ptá se postupně, dokud ho někdo nezruší.
+	var c := state.creature(step["cid"])
+	if c.is_empty() or bool(ctx.vars.get("countered", false)):
+		return CONT
+	var sp := spell_for(eng, ctx, str(step["action"].get("spell_id", "")), c)
+	if not counterable(sp, step["action"]):
+		return CONT
+	var who := str(step.get("_asked", ""))
+	if who != "":
+		step["_asked"] = ""
+		var o := state.creature(who)
+		if str(eng.take_answer(ctx).get("choice", "no")) == "counterspell" and can_counter(state, o, c):
+			eng.spend(state, ctx, who, "reaction")
+			if int(o.get("free_casts", {}).get("counterspell", {}).get("current", 0)) > 0:
+				eng.spend(state, ctx, who, "free:counterspell")
+			else:
+				eng.spend(state, ctx, who, "slot:%d" % int(Creature.spell_slots_available(o, 3)[0]))
+				eng.set_flag(state, ctx, who, "slot_spent")
+			eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": who, "spell_id": "counterspell", "name": "Counterspell", "targets": [c["id"]],
+				"level": 3, "reaction": true})
+			ctx.push_front([{"op": "save.roll", "cid": c["id"], "ability": "con", "dc": save_dc(spell_def(eng, "counterspell"), o), "source": who,
+				"label": "Counterspell", "vs_condition": "", "magic": true, "on_fail": [{"op": "magic.countered"}], "on_success": []},
+				{"op": "magic.counter", "cid": step["cid"], "action": step["action"], "done": step.get("done", []).duplicate()}])
+			return CONT
+	var done: Array = step.get("done", [])
+	for o2 in state.creatures():
+		if done.has(o2["id"]) or not can_counter(state, o2, c):
+			continue
+		done.append(o2["id"])
+		step["done"] = done
+		step["_asked"] = o2["id"]
+		return eng.ask(state, ctx, "counterspell", o2["id"], {"title": "Counterspell?", "options": [{"id": "counterspell", "name": "Seslat Counterspell"}],
+			"text": "%s sesílá %s (%d. kruh). Přerušit ho reakcí? Hází záchranu CON proti DC %d." % [c.get("name", ""), sp.get("name", ""),
+			maxi(int(sp.get("level", 0)), int(step["action"].get("slot_level", 0))), save_dc(spell_def(eng, "counterspell"), o2)]})
+	return CONT
+
+
 static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	var c := state.creature(step["cid"])
 	var a: Dictionary = step["action"]
@@ -466,6 +526,14 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		AttackAction.spend_main_attack(eng, state, ctx, c, attack_key(sp))
 	else:
 		eng.spend(state, ctx, cid, "action")
+	if bool(ctx.vars.get("countered", false)):
+		# Přerušené kouzlo: akce je pryč, slot zůstává. Svitek nebo seslání zdarma se spotřebuje.
+		if str(sp.get("resource_cost", "")) != "":
+			eng.spend(state, ctx, cid, "res:" + str(sp["resource_cost"]))
+		elif bool(a.get("free", false)) and not (c.get("at_will", []) as Array).has(sid):
+			eng.spend(state, ctx, cid, "free:" + sid)
+		eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s se rozplyne bez účinku." % [c.get("name", ""), sp.get("name", sid)]})
+		return CONT
 	if str(sp.get("resource_cost", "")) != "":
 		eng.spend(state, ctx, cid, "res:" + str(sp["resource_cost"]))
 		slot = 0
