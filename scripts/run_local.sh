@@ -14,6 +14,7 @@ for a in "$@"; do
   case "$a" in
     --fresh) FRESH=1 ;;
     --table) TABLE=1 ;;
+    *) sed -n '2,6p' "$0"; exit 2 ;;      # neznámý přepínač (i --help) nesmí nic spustit
   esac
 done
 if [[ $FRESH == 1 ]]; then
