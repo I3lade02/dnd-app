@@ -1,0 +1,293 @@
+# camp_magic.gd – kouzla mimo souboj (char.cast): léčení, dočasné HP, Aid, Mage Armor, Goodberry a Lay On Hands se spočítají,
+# u ostatních kouzel se odečte slot a účinek popíše DM. Čistá pravidla nad daty postav, nic neukládá.
+class_name CampMagic
+extends RefCounted
+
+const LAY := "lay_on_hands"
+const RITUAL_MINUTES := 10
+const COMBAT_ONLY := ["reaction"]
+const BERRY := "goodberry"
+const HANDLED := ["heal", "temp_hp", "hp_max_bonus", "remove_one_of", "remove_condition", "revive"]
+
+
+# --- Nabídka ----------------------------------------------------------------------------------
+
+static func options(ch: Dictionary, db: ContentDB) -> Array:
+	# Co postava umí seslat mimo souboj: [{id, name, level, auto, ritual_only}]; auto = účinek spočítá appka.
+	var d := CharacterBuilder.derive(ch, db)
+	var out: Array = []
+	if d["features"].has(LAY):
+		out.append({"id": LAY, "name": "Lay On Hands", "level": 0, "auto": true, "ritual_only": false})
+	var ids: Array = d["spells"].duplicate()
+	for sid in _book_rituals(ch, db):
+		if not ids.has(sid):
+			ids.append(sid)
+	for sid in ids:
+		var sp := db.spell(str(sid))
+		if not castable(sp):
+			continue
+		out.append({"id": str(sid), "name": str(sp.get("name", sid)), "level": int(sp.get("level", 0)), "auto": is_auto(sp), "ritual_only": not d["spells"].has(sid)})
+	out.sort_custom(func(a, b):
+		if a["auto"] != b["auto"]:
+			return a["auto"]
+		return a["level"] < b["level"] if a["level"] != b["level"] else a["name"] < b["name"])
+	return out
+
+
+static func _book_rituals(ch: Dictionary, db: ContentDB) -> Array:
+	# Kouzelník sešle jako rituál i kouzlo, které má jen v knize (Ritual Adept).
+	if str(ch.get("class", "")) != "wizard":
+		return []
+	return ch.get("spellbook", []).filter(func(s): return bool(db.spell(str(s)).get("ritual", false)))
+
+
+static func castable(sp: Dictionary) -> bool:
+	# Zraňující kouzla, reakce a volby u útoku mimo souboj nemají smysl; cantripy nic nestojí.
+	if sp.is_empty() or bool(sp.get("rider", false)) or bool(sp.get("weapon_cantrip", false)) or COMBAT_ONLY.has(str(sp.get("casting_time", ""))) \
+			or str(sp.get("id", "")).contains(":") or Wards.is_damaging(sp):
+		return false
+	return int(sp.get("level", 0)) > 0 or (sp.has("resource_cost") and is_auto(sp))
+
+
+static func is_auto(sp: Dictionary) -> bool:
+	return str(sp.get("id", "")) == BERRY or sp.get("effects", []).any(func(e): return HANDLED.has(str(e.get("type", ""))) or str(e.get("stat", "")) == "mage_armor")
+
+
+static func on_self(sp: Dictionary) -> bool:
+	return str(sp.get("target", {}).get("mode", "self")) != "creature"
+
+
+static func ways(ch: Dictionary, db: ContentDB, sid: String) -> Array:
+	# Čím seslání zaplatit: [{id: "free" | "ritual" | "slot:N" | "res", name}] – od nejlevnějšího.
+	var d := CharacterBuilder.derive(ch, db)
+	var sp := db.spell(sid)
+	var out: Array = []
+	var known: bool = d["spells"].has(sid)
+	if sp.has("resource_cost"):
+		var rc := str(sp["resource_cost"])
+		if known and int(d["resources"].get(rc, {}).get("current", 0)) > 0:
+			out.append({"id": "res", "name": "%s (zbývá %d)" % [str(sp.get("resource_name", rc)), int(d["resources"][rc]["current"])]})
+		return out
+	if known and (d.get("at_will", []) as Array).has(sid):
+		out.append({"id": "free", "name": "zdarma"})
+	elif known and int(d["free_casts"].get(sid, {}).get("current", 0)) > 0:
+		out.append({"id": "free", "name": "zdarma (zbývá %d)" % int(d["free_casts"][sid]["current"])})
+	if bool(sp.get("ritual", false)) and (known or _book_rituals(ch, db).has(sid)):
+		out.append({"id": "ritual", "name": "rituál (+%d minut, bez slotu)" % RITUAL_MINUTES})
+	if known:
+		var ks: Array = d["slots"].keys()
+		ks.sort_custom(func(a, b): return int(a) < int(b))
+		for k in ks:
+			if int(k) >= int(sp.get("level", 1)) and int(d["slots"][k]["current"]) > 0:
+				out.append({"id": "slot:%s" % k, "name": "slot %s. kruhu (zbývá %d)" % [k, int(d["slots"][k]["current"])]})
+	return out
+
+
+static func max_targets(sp: Dictionary, way: String) -> int:
+	return MagicAction.max_targets(sp, slot_of(sp, way)) if not on_self(sp) else 1
+
+
+static func slot_of(sp: Dictionary, way: String) -> int:
+	return int(way.get_slice(":", 1)) if way.begins_with("slot:") else int(sp.get("level", 0))
+
+
+# --- Seslání ------------------------------------------------------------------------------------
+
+static func cast(chars: Dictionary, caster_id: String, sid: String, way: String, targets: Array, db: ContentDB, dice: Dice, is_dm: bool = false) -> Dictionary:
+	# chars: {id: postava}. Vrací {ok, reason, changed: {id: postava}, text}.
+	var ch: Dictionary = chars.get(caster_id, {})
+	var sp := db.spell(sid)
+	if ch.is_empty() or not options(ch, db).any(func(o): return o["id"] == sid) or sid == LAY:
+		return _no("Tohle kouzlo mimo souboj seslat nejde.")
+	if bool(ch.get("dead", false)) or int(ch.get("hp", {}).get("current", 1)) <= 0:
+		return _no("Postava teď nemůže sesílat.")
+	if not ways(ch, db, sid).any(func(w): return w["id"] == way):
+		return _no("Na tohle seslání už nemáš slot ani volné použití.")
+	var tids: Array = [caster_id] if on_self(sp) else _unique(targets)
+	if tids.is_empty():
+		return _no("Vyber cíl.") if is_auto(sp) else _finish(chars, caster_id, sp, way, db, {}, [])
+	if tids.size() > max_targets(sp, way):
+		return _no("Nejvýš %d cílů." % max_targets(sp, way))
+	for t in tids:
+		if not chars.has(t):
+			return _no("Neznámý cíl.")
+	var slot := slot_of(sp, way)
+	var me := CharacterBuilder.to_creature(ch, db, "x")
+	me["by_slot"] = way.begins_with("slot:")
+	var changed := {}
+	var notes: Array = []
+	for t in tids:
+		var c: Dictionary = chars[t].duplicate(true)
+		var r := _apply(c, sp, me, slot, db, dice, is_dm)
+		if r["reason"] != "" and tids.size() == 1:
+			return _no(r["reason"])
+		if r["note"] != "":
+			changed[t] = c
+			notes.append("%s %s" % [str(c.get("name", "")), r["note"]])
+	if is_auto(sp) and changed.is_empty():
+		return _no("Nikdo z vybraných to teď nepotřebuje.")
+	return _finish(chars, caster_id, sp, way, db, changed, notes)
+
+
+static func _finish(chars: Dictionary, caster_id: String, sp: Dictionary, way: String, db: ContentDB, changed: Dictionary, notes: Array) -> Dictionary:
+	var c: Dictionary = changed.get(caster_id, chars[caster_id].duplicate(true))
+	_pay(c, sp, way, db)
+	changed[caster_id] = c
+	var how: String = {"free": "zdarma", "ritual": "rituál, +%d minut" % RITUAL_MINUTES, "res": str(sp.get("resource_name", ""))}.get(way, "slot %d. kruhu" % slot_of(sp, way))
+	return {"ok": true, "reason": "", "changed": changed, "text": "sesílá %s (%s)%s" % [str(sp.get("name", "")), how,
+		": " + ", ".join(notes) if not notes.is_empty() else ("" if is_auto(sp) else " – účinek popíše DM")]}
+
+
+static func _pay(c: Dictionary, sp: Dictionary, way: String, db: ContentDB) -> void:
+	var d := CharacterBuilder.derive(c, db)
+	if way.begins_with("slot:"):
+		var k := way.get_slice(":", 1)
+		c["slots"] = d["slots"].duplicate(true)
+		c["slots"][k]["current"] = int(c["slots"][k]["current"]) - 1
+	elif way == "free" and not (d.get("at_will", []) as Array).has(sp["id"]):
+		c["free_casts"] = d["free_casts"].duplicate(true)
+		c["free_casts"][sp["id"]]["current"] = int(c["free_casts"][sp["id"]]["current"]) - 1
+	elif way == "res":
+		var rc := str(sp["resource_cost"])
+		var res: Dictionary = c.get("resources", {})
+		res[rc] = {"max": int(d["resources"][rc]["max"]), "current": int(d["resources"][rc]["current"]) - 1}
+		c["resources"] = res
+
+
+static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db: ContentDB, dice: Dice, is_dm: bool) -> Dictionary:
+	# Účinek na jednu postavu (mění c). {reason: proč to na ni nejde, note: co se stalo}
+	var nm := str(c.get("name", ""))
+	var dead := bool(c.get("dead", false))
+	var mx := int(CharacterBuilder.derive(c, db)["hp_max"])
+	var hp: Dictionary = c.get("hp", {"max": mx, "current": mx, "temp": 0})
+	c["hp"] = hp
+	var over := maxi(0, slot - int(sp.get("level", 0)))
+	if str(sp.get("id", "")) == BERRY:
+		c["inventory"] = Items.add(c.get("inventory", []), BERRY, 10)
+		return {"reason": "", "note": "má 10 bobulí"}
+	var reason := ""
+	var notes: Array = []
+	for e in sp.get("effects", []):
+		var t := str(e.get("type", ""))
+		if dead and t != "revive":
+			reason = "%s je po smrti." % nm
+			continue
+		match t:
+			"heal":
+				if int(hp.get("current", 0)) >= mx:
+					reason = "%s má plné HP." % nm
+					continue
+				var n := int(dice.roll_expr(MagicAction.scale_dice(str(e.get("dice", "")), sp, me, slot))["total"]) + (MagicAction.spell_mod(me) if bool(e.get("add_mod", true)) else 0)
+				if Creature.has_feature(me, "disciple_of_life") and bool(me.get("by_slot", false)):
+					n += 2 + slot
+				notes.append("+%d HP" % _heal(c, maxi(1, n), mx))
+			"temp_hp":
+				var tn := int(dice.roll_expr(MagicAction.scale_dice(str(e.get("dice", "")), sp, me, slot))["total"]) + int(sp.get("upcast", {}).get("flat_per_level", 0)) * over
+				hp["temp"] = maxi(int(hp.get("temp", 0)), tn)
+				notes.append("má %d dočasných HP" % int(hp["temp"]))
+			"hp_max_bonus":
+				# Aid: do dlouhého odpočinku; víc seslání se nesčítá.
+				var v := int(e.get("value", 5)) + int(sp.get("upcast", {}).get("value_per_level", 0)) * over
+				var more := v - int(c.get("aid", 0))
+				if more <= 0:
+					reason = "%s už Aid má." % nm
+					continue
+				c["aid"] = v
+				hp["max"] = mx + more
+				_heal(c, more, mx + more)
+				notes.append("+%d k maximu i aktuálním HP" % more)
+			"remove_one_of", "remove_condition":
+				var want: Array = e.get("conditions", [e.get("condition", "")])
+				var hit := ""
+				var rest: Array = []
+				for x in c.get("conditions", []):
+					var xid := str(x.get("id", "")) if x is Dictionary else str(x)
+					if hit == "" and want.has(xid):
+						hit = xid
+					else:
+						rest.append(x)
+				if hit == "":
+					reason = "%s nemá žádný stav, který by šel zrušit." % nm
+					continue
+				c["conditions"] = rest
+				notes.append("už není %s" % hit.capitalize())
+			"revive":
+				if not dead:
+					reason = "%s žije." % nm
+				elif not is_dm:
+					reason = "Oživení mimo souboj potvrdí DM na své obrazovce."
+				else:
+					c["dead"] = false
+					hp["current"] = 0
+					_heal(c, 1, mx)
+					notes.append("ožívá s 1 HP")
+			"modifier":
+				if str(e.get("stat", "")) == "mage_armor":
+					if int(CharacterBuilder.derive(c, db).get("ac_mage_armor", 0)) <= 0:
+						reason = "%s nosí zbroj." % nm
+						continue
+					if bool(c.get("mage_armor", false)):
+						reason = "%s už Mage Armor má." % nm
+						continue
+					c["mage_armor"] = true
+					notes.append("má AC 13 + Dex do dlouhého odpočinku")
+	return {"reason": reason if notes.is_empty() else "", "note": ", ".join(notes)}
+
+
+static func _heal(c: Dictionary, n: int, mx: int) -> int:
+	# Přidá HP; kdo byl na nule, přijde k sobě. Vrací, kolik se opravdu vyléčilo.
+	var before := int(c["hp"].get("current", 0))
+	c["hp"]["current"] = mini(mx, before + n)
+	if before <= 0 and int(c["hp"]["current"]) > 0:
+		c["conditions"] = c.get("conditions", []).filter(func(x): return (str(x.get("id", "")) if x is Dictionary else str(x)) != "unconscious")
+		c["death_saves"] = {"s": 0, "f": 0}
+	return int(c["hp"]["current"]) - before
+
+
+static func lay_on_hands(chars: Dictionary, caster_id: String, target_id: String, amount: int, db: ContentDB) -> Dictionary:
+	# Paladin: léčení ze zásoby (5× úroveň za dlouhý odpočinek).
+	var ch: Dictionary = chars.get(caster_id, {})
+	if ch.is_empty() or not chars.has(target_id):
+		return _no("Vyber cíl.")
+	var d := CharacterBuilder.derive(ch, db)
+	var pool := int(d["resources"].get(LAY, {}).get("current", 0))
+	if not d["features"].has(LAY) or pool <= 0:
+		return _no("Zásoba Lay On Hands je prázdná.")
+	if bool(ch.get("dead", false)) or int(ch.get("hp", {}).get("current", 1)) <= 0:
+		return _no("Postava teď nemůže léčit.")
+	var t: Dictionary = chars[target_id].duplicate(true)
+	var mx := int(CharacterBuilder.derive(t, db)["hp_max"])
+	if bool(t.get("dead", false)):
+		return _no("%s je po smrti." % str(t.get("name", "")))
+	var n := mini(clampi(amount, 1, pool), mx - int(t.get("hp", {}).get("current", mx)))
+	if n <= 0:
+		return _no("%s má plné HP." % str(t.get("name", "")))
+	_heal(t, n, mx)
+	var changed := {target_id: t}
+	var c: Dictionary = changed.get(caster_id, ch.duplicate(true))
+	var res: Dictionary = c.get("resources", {})
+	res[LAY] = {"max": int(d["resources"][LAY]["max"]), "current": pool - n}
+	c["resources"] = res
+	changed[caster_id] = c
+	return {"ok": true, "reason": "", "changed": changed, "text": "používá Lay On Hands: %s +%d HP (v zásobě zbývá %d)" % [str(t.get("name", "")), n, pool - n]}
+
+
+static func after_long_rest(c: Dictionary) -> void:
+	# Kouzla na 8–24 hodin vyprchají: Aid, Mage Armor, bobule.
+	c.erase("aid")
+	c["mage_armor"] = false
+	for it in c.get("inventory", []).duplicate():
+		if str(it.get("item", "")) == BERRY:
+			c["inventory"] = Items.remove(c["inventory"], BERRY, int(it.get("qty", 1)))
+
+
+static func _unique(a: Array) -> Array:
+	var out: Array = []
+	for x in a:
+		if not out.has(str(x)):
+			out.append(str(x))
+	return out
+
+
+static func _no(why: String) -> Dictionary:
+	return {"ok": false, "reason": why, "changed": {}, "text": ""}

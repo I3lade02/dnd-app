@@ -6,7 +6,7 @@ extends SceneTree
 
 const Runner = preload("res://tests/run_tests.gd")
 const PLAYER_TYPES := [Protocol.CHAR_CREATE, Protocol.CHAR_UPDATE, Protocol.CHAR_CLAIM, Protocol.CHAR_RELEASE, Protocol.CHAR_ROLL_ABILITIES,
-	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.CHAR_COMPANION, Protocol.CHAR_COMPANION, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
+	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.CHAR_COMPANION, Protocol.CHAR_COMPANION, Protocol.CHAR_CAST, Protocol.CHAR_CAST, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
 	Protocol.ACTION_REQUEST, Protocol.REACTION_ANSWER, Protocol.ROLL_PHYSICAL_RESULT, Protocol.PREFS_SET, Protocol.CHAT_SEND, Protocol.ROLL_REQUEST_ANSWER,
 	Protocol.EXPLORE_MOVE, Protocol.EXPLORE_DOOR, Protocol.PING, Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END,
 	Protocol.ASSET_GET, Protocol.CAMPAIGN_LIST, Protocol.CAMPAIGN_CREATE, Protocol.CAMPAIGN_JOIN, "neznámá.zpráva"]
@@ -26,7 +26,7 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"owner_user_id", "order", "monsters", "mime", "map", "light", "levels", "invite_code", "interested", "index", "goal", "encounter", "enabled",
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
 	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
-	"companion_id", "companion_of", "controller", "form", "monster_id"]
+	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way"]
 
 var catcher := Runner.ErrorCatcher.new()
 var rng := RandomNumberGenerator.new()
@@ -173,7 +173,15 @@ func _good(k: String):
 	match k:
 		"op": return _pick(["add", "add", "restore", "away", "back", "rename", "remove", "equip", "unequip", "attune", "unattune", "use", "learn", "give", "drop"])
 		"char_id", "to_char_id", "owner": return _pick(s["characters"].keys())
-		"char_ids", "character_ids": return s["characters"].keys()
+		"char_ids", "character_ids":
+			var ids: Array = s["characters"].keys()
+			var at := rng.randi() % ids.size()      # ne shuffle(): běh má být opakovatelný podle semínka
+			ids = ids.slice(at) + ids.slice(0, at)
+			return ids.slice(0, rng.randi_range(1, ids.size())) if rng.randf() < 0.6 else s["characters"].keys()
+		"spell_id":
+			var opt := CampMagic.options(_pick(s["characters"].values()), camp.engine.content)
+			return str(_pick(opt)["id"]) if not opt.is_empty() else "cure_wounds"
+		"way": return _pick(["slot:1", "slot:1", "slot:1", "slot:2", "free", "ritual", "res", "slot:x"])
 		"creature_id", "actor_id", "target_id": return _pick(cr) if cr.size() > 0 else "m1"
 		"order": return camp.combat.data.get("order", []).duplicate()
 		"map_id": return _pick(s["maps"].keys())

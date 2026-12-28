@@ -624,7 +624,7 @@ static func hp_max_for(c: Dictionary, db: ContentDB) -> int:
 	var subc := subclass_of(c, db)
 	if lvl >= int(subc.get("level", 99)) and subc.get("features", []).has("draconic_resilience"):
 		hp += lvl   # Draconic Resilience: +3 na 3. úrovni, pak +1 za úroveň
-	return maxi(1, hp)
+	return maxi(1, hp) + int(c.get("aid", 0))      # Aid seslaný mimo souboj platí do dlouhého odpočinku
 
 
 static func final_or_stored(c: Dictionary) -> Dictionary:
@@ -1100,6 +1100,8 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["hp_max"] = int(d["hp_max"])
 	cr["hp"] = clampi(int(hp.get("current", d["hp_max"])), 0, int(d["hp_max"]))
 	cr["temp_hp"] = int(hp.get("temp", 0))
+	if int(c.get("aid", 0)) > 0:
+		cr["aid"] = int(c["aid"])
 	cr["ac"] = int(d["ac"])
 	cr["ac_mage_armor"] = int(d["ac_mage_armor"])
 	cr["abilities"] = d["abilities"].duplicate()

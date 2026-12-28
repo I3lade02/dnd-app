@@ -312,7 +312,7 @@ func add_effect(state: CombatState, ctx: ResolutionContext, target_id: String, k
 
 
 func remove_effect(state: CombatState, ctx: ResolutionContext, target_id: String, eid: int, reason: String = "") -> void:
-	var hasted := Creature.effects_of(state.creature(target_id), "haste").any(func(e): return int(e["eid"]) == eid)
+	var hasted := Creature.effects_of(state.creature(target_id), "haste").any(func(e): return int(e["eid"]) == eid and str(e.get("ends", {}).get("type", "")) == "concentration")      # Potion of Speed únavu nemá
 	emit(state, ctx, EventTypes.EFFECT_REMOVED, {"target_id": target_id, "eid": eid, "reason": reason})
 	if hasted and reason != "concentration":
 		_lethargy(state, ctx, target_id)

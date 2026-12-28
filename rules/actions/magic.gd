@@ -183,6 +183,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	var on_turn: bool = state.acts_now(actor["id"])
 	if ct == "reaction":
 		return "Toto kouzlo se sesílá jako reakce (nabídne se samo)."
+	if ["minute", "hour"].has(ct):
+		return "Sesílá se minuty až hodiny, v souboji na to není čas."
 	if not on_turn:
 		if not bool(turn.get("ready_window", false)) or int(turn.get("reaction", 0)) <= 0:
 			return "Nejsi na tahu."
@@ -365,7 +367,9 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			var ht := state.creature(step["target"])
 			if ht.is_empty() or Creature.is_dead(ht):
 				return CONT
-			var amt := int(step.get("amount", 5))
+			var amt := int(step.get("amount", 5)) - int(ht.get("aid", 0))      # Aid z doby před soubojem se nesčítá
+			if amt <= 0:
+				return CONT
 			eng.emit(state, ctx, EventTypes.HP_MAX_CHANGED, {"target_id": ht["id"], "hp_max_before": int(ht.get("hp_max", 0)),
 				"hp_max_after": int(ht.get("hp_max", 0)) + amt, "hp_before": int(ht.get("hp", 0)), "hp_after": int(ht.get("hp", 0)) + amt,
 				"amount": amt, "reason": str(step.get("spell_id", ""))})

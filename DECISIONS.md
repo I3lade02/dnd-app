@@ -601,4 +601,7 @@ Pro změny map vznikla větev `maps-v2`.
 - **KOU-2 – Enlarge/Reduce.** Velikost žetonu se nemění (stejně jako u Large Form), počítá se jen Síla a zranění. Spojenec záchranu nehází
   (`willing_ok`).
 - **KOU-3 – Plant Growth a Gust of Wind.** Porost je zóna `overgrown` (políčko stojí čtyřnásobek), vítr čára s `width_ft: 10`.
+- **TÁB-1 – kouzla mimo souboj.** Zpráva `char.cast`, pravidla v `rules/camp_magic.gd`, server `server/camp_commands.gd`. Cíle jen postavy
+  družiny, které nejsou v souboji. Když by kouzlo nikomu nepomohlo, neprojde a slot zůstane. Vzdálenosti se neřeší.
+- **TÁB-2 – Aid a Mage Armor před bojem.** `aid` a `mage_armor` na postavě platí do dlouhého odpočinku a jdou s ní do souboje.
 - **DM-1 – přesun žetonu.** Když se tvor na vybrané pole nevejde, server ho postaví na nejbližší volné místo.

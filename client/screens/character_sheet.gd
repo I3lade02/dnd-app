@@ -10,6 +10,7 @@ signal rest_prep(char_id: String)
 signal item_op(p: Dictionary)
 signal companion_op(p: Dictionary)
 signal companion_add(char_id: String)
+signal camp_cast(char_id: String)
 signal resource_change(char_id: String, resource: String, delta: int)
 signal portrait_change(char_id: String, portrait: String)
 
@@ -143,6 +144,10 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 			sl.append("%s. kruh %d/%d" % [k, int(d["slots"][k]["current"]), int(d["slots"][k]["max"])])
 		if sl.size() > 0:
 			v.add_child(UITheme.label("Sloty: " + ", ".join(sl), 14))
+		if editable and not in_combat and not CampMagic.options(ch, db).is_empty():
+			var cc := UITheme.button("Seslat mimo souboj…", func(): camp_cast.emit(str(ch.get("id", ""))), "Léčení, rituály a další kouzla mezi souboji; slot se odečte sám")
+			cc.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			v.add_child(cc)
 		for s in d["spells"]:
 			var spd := db.spell(str(s))
 			var l := UITheme.label("%s (%s)%s – %s" % [str(spd.get("name", s)), "cantrip" if int(spd.get("level", 0)) == 0 else "%d. kruh" % int(spd.get("level", 0)),

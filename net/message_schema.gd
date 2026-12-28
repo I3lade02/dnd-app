@@ -13,7 +13,7 @@ const MAX_DEPTH := 24
 # Klíč zprávy → typ (stejný název znamená ve všech zprávách totéž; "to" je hráč i políčko).
 const TOP := {"char_id": S, "to_char_id": S, "op": S, "mod": S, "actor_id": S, "creature_id": S, "target_id": S, "token_id": S, "map_id": S, "encounter_id": S, "campaign_id": S,
 	"asset_id": S, "zone_id": S, "wiki_id": S, "post_id": S, "plan_id": S, "pin_id": S, "door_id": S, "area_id": S, "session_id": S, "req_id": S,
-	"prompt_id": S, "roll_id": S, "upload_id": S, "user_id": S, "owner_user_id": S, "source_id": S, "monster_id": S, "id": S, "companion_id": S, "companion_of": S, "controller": S, "form": S,
+	"prompt_id": S, "roll_id": S, "upload_id": S, "user_id": S, "owner_user_id": S, "source_id": S, "monster_id": S, "id": S, "companion_id": S, "companion_of": S, "spell_id": S, "way": S, "controller": S, "form": S,
 	"text": S, "title": S, "name": S, "note": S, "notes": S, "label": S, "goal": S, "reward": S, "dm_note": S, "description": S, "username": S,
 	"password": S, "token": S, "invite_code": S, "code": S, "kind": S, "key": S, "status": S, "state": S, "adv": S, "choice": S, "option": S,
 	"attack_id": S, "condition": S, "dice": S, "date": S, "time": S, "item": S, "resource": S, "response": S, "portrait": S, "token_color": S,

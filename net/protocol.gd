@@ -28,6 +28,7 @@ const CHAR_LIGHT := "char.light"           # {char_id, kind} – nesené světlo
 const CHAR_LEVEL_UP := "char.level_up"      # {char_id, changes: {spellbook, prepared, cantrips, scholar}}
 const CHAR_PREPARE := "char.prepare"        # {char_id, changes: {prepared, cantrips, weapon_masteries, "pick:land"}} po dlouhém odpočinku
 const CHAR_ITEM := "char.item"              # {char_id, item, op: equip|unequip|attune|unattune|use|learn|give|drop, qty?, to_char_id?}
+const CHAR_CAST := "char.cast"              # {char_id, spell_id, way: slot:N|free|ritual|res, char_ids: cíle, amount?} – kouzlo mimo souboj
 const CHAR_COMPANION := "char.companion"    # {char_id, op: add|restore|away|back|rename|remove, companion_id?, kind?, monster_id?, name?, form?}
 const ACTION_REQUEST := "action.request"
 const REACTION_ANSWER := "reaction.answer"

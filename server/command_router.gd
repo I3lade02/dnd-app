@@ -53,6 +53,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_ITEM:
 			ItemCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_CAST:
+			CampCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_COMPANION:
 			CompanionCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LIGHT:
@@ -1317,6 +1319,8 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 		if ch.is_empty() or bool(ch.get("dead", false)):
 			continue
 		var c: Dictionary = ch.duplicate(true)
+		if long_rest:
+			CampMagic.after_long_rest(c)
 		var d := CharacterBuilder.derive(c, db)
 		var hpmax := int(d["hp_max"])
 		var hp: Dictionary = c.get("hp", {"max": hpmax, "current": hpmax, "temp": 0})
@@ -1346,7 +1350,6 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 					conds.append(cx)
 			c["conditions"] = conds
 			c["death_saves"] = {"s": 0, "f": 0}
-			c["mage_armor"] = false
 			Companions.after_long_rest(c)
 			if not CharacterBuilder.rest_changes(c, db).is_empty():
 				c["rest_open"] = true      # hráč si může změnit přípravu

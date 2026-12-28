@@ -1957,7 +1957,7 @@
   },
   "effects": [],
   "utility": true,
-  "desc": "Deset bobulí, každá vyléčí 1 HP a zasytí na den."
+  "desc": "Deset bobulí, každá vyléčí 1 HP a zasytí na den. Mimo souboj je appka přidá do inventáře."
  },
  {
   "id": "grease",
@@ -3065,7 +3065,7 @@
   "upcast": {
    "value_per_level": 5
   },
-  "desc": "Až 3 tvorové do 30 ft: maximum i aktuální HP +5 (8 hodin; v aplikaci do konce souboje). +5 za vyšší slot."
+  "desc": "Až 3 tvorové do 30 ft: maximum i aktuální HP +5 (v souboji do jeho konce, seslaný mimo souboj do dlouhého odpočinku). +5 za vyšší slot."
  },
  {
   "id": "alter_self",
@@ -4470,11 +4470,22 @@
   "concentration": false,
   "duration": "instant",
   "target": {
-   "mode": "self"
+   "mode": "creature",
+   "count": 5,
+   "range_ft": 30,
+   "allow": "ally"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "10 minut: až 5 tvorů +2d8 HP a krátký odpočinek."
+  "effects": [
+   {
+    "type": "heal",
+    "dice": "2d8",
+    "add_mod": false
+   }
+  ],
+  "desc": "10 minut, mimo souboj: až 5 tvorů +2d8 HP a účinky krátkého odpočinku (ten přidá DM).",
+  "upcast": {
+   "dice_per_level": "1d8"
+  }
  },
  {
   "id": "protection_from_poison",

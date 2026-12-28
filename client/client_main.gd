@@ -567,6 +567,14 @@ func _show_sheet(char_id: String) -> void:
 	sh.companion_op.connect(func(p): send(Protocol.CHAR_COMPANION, p))
 	sh.companion_add.connect(func(cid):
 		CompanionDialog.open(ui, db, cs.campaign.get("characters", {}).get(cid, {}), cs.is_dm(), func(t, p): send(t, p)))
+	sh.camp_cast.connect(func(cid):
+		var people: Array = []
+		for oid2 in cs.campaign.get("characters", {}):
+			var o2: Dictionary = cs.campaign["characters"][oid2]
+			var busy: bool = cs.in_combat() and cs.combat.get("creatures", {}).has("pc_" + str(oid2))
+			if (oid2 == cid or bool(o2.get("approved", false))) and not busy and (cs.is_dm() or not bool(o2.get("dead", false))):
+				people.insert(0 if oid2 == cid else people.size(), {"id": oid2, "name": str(o2.get("name", "")), "hp": o2.get("hp", {})})
+		CampCastDialog.open(ui, db, cs.campaign.get("characters", {}).get(cid, {}), people, func(t, p): send(t, p)))
 	sh.rest_prep.connect(func(cid):
 		var ch4: Dictionary = cs.campaign.get("characters", {}).get(cid, {})
 		_close_overlay()

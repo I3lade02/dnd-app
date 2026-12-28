@@ -219,6 +219,12 @@ Poslední aktualizace: 2026-12-21
   Enhance Ability na vlastnost, Enlarge/Reduce na směr. K tomu Suggestion, Fly, Gust of Wind a Plant Growth; Potion of Growth.
 - [ ] Dál řeší DM: spolknutí (obří žába a ropucha), Blink, Ink Cloud, proměny Impa a Quasita, chůze skrz zdi u duchů, vysátá Síla a kletba mumie mezi boji.
 
+## Kouzla mimo souboj (28. 12. 2026) – větev `slunce-a-jizda`
+
+- [x] Tlačítko „Seslat mimo souboj…“ na kartě postavy: léčení, Aid, Mage Armor, Lesser Restoration, Prayer of Healing, Goodberry (bobule
+  do inventáře) a Lay On Hands appka spočítá, slot nebo volné použití odečte. Rituály jsou bez slotu, kouzelník i z knihy.
+- [x] U ostatních kouzel se odečte slot a účinek popíše DM. Revivify potvrzuje DM (sešle ho ze své obrazovky).
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší
