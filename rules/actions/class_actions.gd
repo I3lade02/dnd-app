@@ -26,6 +26,7 @@ const DEFS := {
 	"wild_shape": {"name": "Wild Shape", "cost": "bonus", "res": "wild_shape", "feature": "wild_shape", "tip": "Podoba zvířete: jeho útoky, rychlost a AC, tvoje HP a dočasné HP podle úrovně."},
 	"wild_shape_end": {"name": "Zpět do své podoby", "cost": "bonus", "feature": "wild_shape", "tip": "Ukončí Wild Shape."},
 	"wild_resurgence": {"name": "Slot → Wild Shape", "cost": "", "feature": "wild_resurgence", "tip": "Bez použití Wild Shape: utratí nejnižší slot za jedno použití (jednou za tah)."},
+	"wild_resurgence_slot": {"name": "Wild Shape → slot", "cost": "", "res": "wild_resurgence_slot", "feature": "wild_resurgence", "tip": "Jednou za dlouhý odpočinek: použití Wild Shape za slot 1. kruhu."},
 	"large_form": {"name": "Large Form", "cost": "bonus", "res": "large_form", "feature": "large_form", "tip": "10 minut: rychlost +10 stop a výhoda na ověření Síly."},
 }
 # Zvířata pro Wild Shape: druidova úroveň → nejvyšší CR (bez létání do 8. úrovně).
@@ -102,7 +103,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				return "Zdroj máš plný."
 			if t == "wild_resurgence" and (int(r.get("current", 0)) > 0 or eng.flag(state, actor["id"], "resurgence_used")):
 				return "Jen bez použití Wild Shape, jednou za tah."
-		"points_to_slot":
+		"wild_resurgence_slot", "points_to_slot":
+			if t == "wild_resurgence_slot" and int(actor.get("resources", {}).get("wild_shape", {}).get("current", 0)) <= 0:
+				return "Nemáš použití Wild Shape."
 			var s1: Dictionary = actor.get("slots", {}).get("1", {})
 			if s1.is_empty() or int(s1.get("current", 0)) >= int(s1.get("max", 0)):
 				return "Sloty 1. kruhu máš plné."
@@ -191,6 +194,9 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			eng.restore(state, ctx, cid, "res:" + key, mini(int(r["max"]), int(r["current"]) + (slot if t == "slot_to_points" else 1)))
 			if t == "wild_resurgence":
 				eng.set_flag(state, ctx, cid, "resurgence_used")
+		"wild_resurgence_slot":
+			eng.spend(state, ctx, cid, "res:wild_shape")
+			eng.restore(state, ctx, cid, "slot:1", int(c["slots"]["1"]["current"]) + 1)
 		"points_to_slot":
 			eng.restore(state, ctx, cid, "slot:1", int(c["slots"]["1"]["current"]) + 1)
 		"patient_defense":

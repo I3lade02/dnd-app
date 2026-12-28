@@ -210,6 +210,9 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 		errs.append("Vyber původ (background).")
 	if cls.is_empty() or sp.is_empty() or bg.is_empty():
 		return errs
+	if level_of(ch) > MAX_LEVEL:
+		errs.append("Nejvyšší úroveň je %d." % MAX_LEVEL)
+		return errs
 	# Vlastnosti
 	var base: Dictionary = ch.get("base_abilities", {})
 	var vals: Array = []
@@ -934,9 +937,18 @@ static func valid_portrait(p) -> bool:
 	return p is String and RegEx.create_from_string("^[a-z0-9_]{1,48}$").search(p) != null
 
 
+# Povolání bez vlastních obrázků si půjčí portrét nejbližšího ze čtyř původních.
+const PORTRAIT_CLASS := {"barbarian": "fighter", "paladin": "fighter", "ranger": "rogue", "monk": "rogue", "bard": "rogue",
+	"druid": "cleric", "sorcerer": "wizard", "warlock": "wizard"}
+
+
+static func portrait_class(cls_id: String) -> String:
+	return str(PORTRAIT_CLASS.get(cls_id, cls_id))
+
+
 static func default_portrait(c: Dictionary) -> String:
 	var g := "f" if abs(hash(str(c.get("id", c.get("name", ""))))) % 2 == 1 else "m"
-	return "pc_%s_%s_%s" % [str(c.get("species", "human")), str(c.get("class", "fighter")), g]
+	return "pc_%s_%s_%s" % [str(c.get("species", "human")), portrait_class(str(c.get("class", "fighter"))), g]
 
 
 static func portrait_of(c: Dictionary) -> String:

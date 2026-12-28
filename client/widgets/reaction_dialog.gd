@@ -78,9 +78,18 @@ func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 					res.append(int(sp2.value))
 				_send({"choice": "roll", "results": res})),
 				UITheme.button("Hodit digitálně", func(): _send({"choice": "roll", "digital": true}))]))
+		_ when d.get("options", []).size() > 0:
+			# Obecná reakce s možnostmi (Uncanny Dodge, Deflect Attacks, Hellish Rebuke…)
+			_box.add_child(UITheme.title(str(d.get("title", "Reakce?")), 22))
+			_box.add_child(_lbl(str(d.get("text", "")) + ("" if mine else "\n(Výzva pro hráče postavy %s.)" % who), 16))
+			var row3 := HFlowContainer.new()
+			for o in d["options"]:
+				row3.add_child(UITheme.button(str(o.get("name", o["id"])), func(): _send({"choice": str(o["id"])})))
+			row3.add_child(UITheme.button("Ne", func(): _send({"choice": "no"})))
+			_box.add_child(row3)
 		_:
-			_box.add_child(UITheme.title("Výzva", 22))
-			_box.add_child(_lbl(str(d.get("text", kind)), 16))
+			_box.add_child(UITheme.title(str(d.get("title", "Výzva")), 22))
+			_box.add_child(_lbl(str(d.get("text", kind)) + ("" if mine else "\n(Výzva pro hráče postavy %s.)" % who), 16))
 			_box.add_child(UITheme.hbox([UITheme.button("Ano", func(): _send({"choice": "yes"})), UITheme.button("Ne", func(): _send({"choice": "no"}))]))
 	var timeout := int(p.get("timeout", 0))
 	if timeout > 0:

@@ -141,9 +141,10 @@ func _auto_portrait() -> void:
 	# Dokud si hráč portrét nevybral sám, sleduje rasu a povolání.
 	if _portrait_manual or _portrait_view == null:
 		return
-	var id := "pc_%s_%s_%s" % [str(ch["species"]), str(ch["class"]), _gender]
+	var pcls := CharacterBuilder.portrait_class(str(ch["class"]))
+	var id := "pc_%s_%s_%s" % [str(ch["species"]), pcls, _gender]
 	if not PortraitList.IDS.has(id):
-		id = "pc_%s_%s_%s" % [str(ch["species"]), str(ch["class"]), "f" if _gender == "m" else "m"]
+		id = "pc_%s_%s_%s" % [str(ch["species"]), pcls, "f" if _gender == "m" else "m"]
 	ch["portrait"] = id if PortraitList.IDS.has(id) else ""
 	_portrait_view.set_portrait(str(ch["portrait"]))
 

@@ -131,6 +131,9 @@ func _build() -> void:
 	actions.begin_attack.connect(_begin_attack)
 	actions.begin_spell.connect(_begin_spell)
 	actions.begin_help.connect(func(): _set_mode("help", {}))
+	actions.begin_class.connect(func(a, targets):
+		_set_mode("attack", {"action": a, "targets": targets, "attack_id": ""})
+		show_toast("Vyber cíl (pravé tlačítko = zrušit)"))
 	actions.do_action.connect(_do_action)
 	side.add_child(actions)
 	grid = GridView.new()
@@ -355,6 +358,8 @@ func _refresh_overlays() -> void:
 			var atk := Creature.find_attack(actor, str(mode_data.get("attack_id", "")))
 			if not atk.is_empty():
 				grid.range_ft = int(atk.get("reach", 5)) if atk.get("kind", "") == "melee" else int(atk.get("range", [0, 0])[1])
+			elif ClassActions.has(str(mode_data.get("action", {}).get("type", ""))):
+				grid.range_ft = int(ClassActions.DEFS[mode_data["action"]["type"]].get("range", 5))
 			else:
 				grid.range_ft = Creature.reach_ft(actor) if mode == "attack" else 5
 		"spell":
@@ -362,7 +367,7 @@ func _refresh_overlays() -> void:
 			grid.chosen_ids = mode_data.get("chosen", [])
 			grid.selected_cid = actor_id
 			var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
-			grid.range_ft = int(sp.get("range_ft", 0))
+			grid.range_ft = MagicAction.range_ft(sp, actor, mode_data.get("action", {}))
 		"dm_move":
 			grid.dm_mode_text = "DM: klikni na pole, kam přesunout %s (pravé tlačítko = zrušit)" % EventFormat.name_of(cs, str(mode_data.get("cid", "")))
 		"dm_place":
@@ -415,6 +420,8 @@ func _do_action(action: Dictionary) -> void:
 func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dictionary) -> void:
 	var base := {"type": "attack", "attack_id": attack_id, "mode": amode, "variant": variant}
 	base.merge(extra, true)
+	if variant == "damage" and actions.riders_on.size() > 0:
+		base["riders"] = actions.riders_on.duplicate()
 	var targets := actions.targets_for(cs.combat_state(), base)
 	if targets.is_empty():
 		show_toast("Žádný platný cíl.", true)
@@ -423,16 +430,28 @@ func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dic
 	show_toast("Vyber cíl (pravé tlačítko = zrušit)")
 
 
-func _begin_spell(spell_id: String, slot: int, free: bool) -> void:
+func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false, dtype: String = "") -> void:
 	var sp: Dictionary = eng.content.spell(spell_id)
+	var actor := cs.combat_state().creature(actor_id)
 	var base := {"type": "cast", "spell_id": spell_id, "slot_level": slot, "free": free}
+	if repeat:
+		# Běžící kouzlo (Spiritual Weapon, přesun Hex…) se opakuje bez slotu.
+		base = {"type": "cast", "spell_id": spell_id, "repeat": true}
+	elif actions.metamagic != "":
+		base["metamagic"] = actions.metamagic
+	var choices: Array = sp.get("choose_type", [])
+	if choices.size() > 0 and dtype == "" and not repeat and str(actor.get("breath_type", "")) == "":
+		_choose_damage_type(choices, func(t): _begin_spell(spell_id, slot, free, repeat, t))
+		return
+	if dtype != "":
+		base["damage_type"] = dtype
 	var tmode := str(sp.get("target", {}).get("mode", "creature"))
 	if tmode == "self":
 		var a := base.duplicate()
 		a["targets"] = [actor_id]
 		_act(a)
 		return
-	if tmode == "area" and str(sp.get("target", {}).get("origin", "point")) == "self":
+	if tmode == "area" and str(sp.get("target", {}).get("origin", "point")) == "self" and str(sp["target"].get("shape", "")) == "emanation":
 		var a0 := base.duplicate()
 		a0["point"] = cs.combat_state().creature(actor_id).get("pos", [0, 0])
 		_act(a0)
@@ -452,9 +471,19 @@ func _begin_spell(spell_id: String, slot: int, free: bool) -> void:
 	var maxn := MagicAction.darts(sp, maxi(slot, int(sp.get("level", 0))))
 	var is_mm := maxn > 0
 	if not is_mm:
-		maxn = MagicAction.max_targets(sp, maxi(slot, int(sp.get("level", 0))))
+		maxn = MagicAction.max_targets(sp, maxi(slot, int(sp.get("level", 0))), actor, base)
 	_set_mode("spell", {"action": base, "spell_id": spell_id, "targets": targets, "chosen": [], "max": maxn, "mm": is_mm})
 	show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
+
+
+func _choose_damage_type(types: Array, cb: Callable) -> void:
+	var m := PopupMenu.new()
+	for i in types.size():
+		m.add_item("Zranění: %s" % str(EventFormat.DMG_CS.get(str(types[i]), types[i])), i)
+	m.id_pressed.connect(func(i): cb.call(str(types[i])))
+	m.popup_hide.connect(m.queue_free)
+	add_child(m)
+	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
 
 
 func _spell_mode_controls() -> void:
@@ -561,7 +590,9 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 				return
 			if clicked != "" and mode_data.get("targets", []).has(clicked):
 				var chosen: Array = mode_data.get("chosen", [])
-				var is_mm := bool(mode_data.get("mm", false))
+				# Šipky a paprsky smí mířit víckrát na týž cíl.
+				var is_mm := bool(mode_data.get("mm", false)) \
+					or bool(eng.content.spell(str(mode_data.get("spell_id", ""))).get("target", {}).get("allow_repeat", false))
 				if not is_mm and chosen.has(clicked):
 					chosen.erase(clicked)
 				else:

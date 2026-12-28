@@ -108,8 +108,15 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return _b("  %s už není %s" % [name_of(cs, str(d.get("target_id", ""))), Conditions.label(str(d.get("condition", ""))).to_lower()], UISkin.TEXT_DIM)
 		"spell_cast":
 			var lvl := int(d.get("slot_level", 0))
-			return "%s sesílá %s%s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), Color(0.75, 0.6, 1.0)),
-				(" (slot %d)" % lvl) if lvl > 0 and not bool(d.get("free", false)) else ""]
+			var tail := " (slot %d)" % lvl if lvl > 0 and not bool(d.get("free", false)) and not bool(d.get("repeat", false)) else ""
+			if str(d.get("metamagic", "")) != "":
+				tail += " – %s Spell" % str(d["metamagic"]).capitalize()
+			if bool(d.get("repeat", false)):
+				tail += " (pokračuje)"
+			return "%s sesílá %s%s" % [_b(name_of(cs, str(d.get("caster_id", ""))), UISkin.TEXT), _b(str(d.get("name", "")), Color(0.75, 0.6, 1.0)), tail]
+		"shape_changed":
+			var who := name_of(cs, str(d.get("creature_id", "")))
+			return _b("  %s se mění: %s" % [who, str(d.get("name", ""))] if str(d.get("form", "")) != "" else "  %s je zpět ve své podobě" % who, Color(0.6, 0.85, 0.5))
 		"save_resolved":
 			var ok := bool(d.get("success", false))
 			var txt := "  %s – záchrana %s" % [name_of(cs, str(d.get("creature_id", ""))), ABIL.get(str(d.get("ability", "")), "")]
@@ -306,4 +313,14 @@ static func _prompt_kind(k: String) -> String:
 			return "Shield"
 		"physical_roll":
 			return "fyzický hod"
+		"parry":
+			return "Parry"
+		"cutting_words":
+			return "Cutting Words"
+		"reduce_damage":
+			return "snížení zranění"
+		"retaliate":
+			return "odveta"
+		"bardic_inspiration":
+			return "Bardic Inspiration"
 	return k

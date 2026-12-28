@@ -4,14 +4,18 @@ class_name ActionPanel
 extends VBoxContainer
 
 signal begin_attack(attack_id: String, mode: String, variant: String, extra: Dictionary)
-signal begin_spell(spell_id: String, slot: int, free: bool)
+signal begin_spell(spell_id: String, slot: int, free: bool, repeat: bool)
 signal begin_help
+signal begin_class(action: Dictionary, targets: Array)
 signal do_action(action: Dictionary)
 
 var cs: ClientState
 var eng: RulesEngine
 var actor_id := ""
-var slot_choice := {}   # spell_id -> slot
+var slot_pref := 0       # 0 = nejnižší volný slot, jinak chtěný kruh
+var riders_on: Array = [] # zapnuté volby „při zásahu“ (Divine Smite, Stunning Strike…)
+var metamagic := ""      # metamagie pro příští kouzlo
+var _riders_for := ""
 
 
 func _ready() -> void:
@@ -30,6 +34,106 @@ func _valid(st: CombatState, action: Dictionary) -> String:
 func _section(title: String) -> void:
 	var l := UITheme.subhead(title)
 	add_child(l)
+
+
+func _attack_btn(g: GridContainer, st: CombatState, label: String, action: Dictionary, tip: String = "") -> void:
+	var a := action.duplicate()
+	var id := str(a.get("attack_id", ""))
+	g.add_child(_btn(label, first_reason(st, a), func(): begin_attack.emit(id, str(a.get("mode", "main")), str(a.get("variant", "damage")), {}), tip))
+
+
+func _riders(c: Dictionary) -> void:
+	# Volby „při zásahu“ se zapínají předem; platí se až při zásahu a nevyužité zůstávají zapnuté.
+	if _riders_for != actor_id:
+		riders_on = []
+		metamagic = ""
+		_riders_for = actor_id
+	var known := Riders.known(c)
+	riders_on = riders_on.filter(func(r): return known.has(r))
+	if known.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.add_child(UITheme.label("Při zásahu:", 13, UISkin.TEXT_DIM))
+	for r in known:
+		var why := Riders.block(eng, cs.combat_state(), c, r)
+		var chip := UITheme.chip(str(Riders.NAMES[r]), riders_on.has(r), func(on):
+			if on and not riders_on.has(r):
+				riders_on.append(r)
+			elif not on:
+				riders_on.erase(r), str(Riders.DESC[r]) + ("\n(Teď nejde: %s)" % why if why != "" else ""))
+		chip.add_theme_font_size_override("font_size", 13)
+		row.add_child(chip)
+	add_child(row)
+
+
+func _slot_row(slots: Dictionary) -> void:
+	# Kruh slotu pro sesílání: „auto“ = nejnižší volný.
+	var row := HFlowContainer.new()
+	var keys: Array = slots.keys()
+	keys.sort()
+	if keys.size() > 1:
+		row.add_child(UITheme.chip("auto", slot_pref == 0, func(_v):
+			slot_pref = 0
+			rebuild(), "Nejnižší volný slot"))
+	for k in keys:
+		var L := int(k)
+		var chip := UITheme.chip("%s. kruh %d/%d" % [k, int(slots[k].get("current", 0)), int(slots[k].get("max", 0))], slot_pref == L and keys.size() > 1, func(_v):
+			slot_pref = 0 if slot_pref == L else L
+			rebuild(), "Sesílat slotem %d. kruhu (kde to jde)" % L)
+		chip.disabled = keys.size() < 2
+		chip.add_theme_font_size_override("font_size", 13)
+		row.add_child(chip)
+	add_child(row)
+
+
+func _metamagic_row(c: Dictionary) -> void:
+	var opts: Array = MagicAction.METAMAGIC.keys().filter(func(m): return Creature.has_feature(c, "metamagic_" + m))
+	if opts.is_empty():
+		return
+	var pts: Dictionary = c.get("resources", {}).get("sorcery_points", {})
+	var row := HFlowContainer.new()
+	row.add_child(UITheme.label("Metamagic (%d/%d bodů):" % [int(pts.get("current", 0)), int(pts.get("max", 0))], 13, UISkin.TEXT_DIM))
+	for m in opts:
+		var chip := UITheme.chip("%s (%d)" % [str(m).capitalize(), int(MagicAction.METAMAGIC[m])], metamagic == m, func(on):
+			metamagic = m if on else ""
+			rebuild(), "Použije se na příští kouzlo")
+		chip.disabled = int(pts.get("current", 0)) < int(MagicAction.METAMAGIC[m])
+		chip.add_theme_font_size_override("font_size", 13)
+		row.add_child(chip)
+	add_child(row)
+
+
+func _class_button(st: CombatState, c: Dictionary, t: String) -> Button:
+	# Akce povolání / druhu; s cílem → vyber na mapě, Wild Shape → nabídka podob.
+	var d: Dictionary = ClassActions.DEFS[t]
+	var tag := ""
+	if str(d.get("res", "")) != "":
+		var r: Dictionary = c.get("resources", {}).get(str(d["res"]), {})
+		tag = " [%d/%d]" % [int(r.get("current", 0)), int(r.get("max", 0))]
+	var act := {"type": t}
+	var probe := {"type": t, "_cost_only": true}
+	var targets: Array = []
+	var reason := _valid(st, probe)
+	if reason == "" and str(d.get("target", "")) != "":
+		targets = targets_for(st, act)
+		if targets.is_empty():
+			reason = "Žádný vhodný cíl v dosahu."
+	var b := _btn(str(d["name"]) + tag, reason, func(): pass, str(d.get("tip", "")))
+	if t == "wild_shape":
+		b.pressed.connect(func():
+			var m := PopupMenu.new()
+			var forms := ClassActions.wild_forms(eng.content, int(c.get("level", 1)))
+			for i in forms.size():
+				m.add_item("%s (CR %s, AC %d)" % [str(forms[i]["name"]), str(forms[i].get("cr", "0")), int(forms[i].get("ac", 10))], i)
+			m.id_pressed.connect(func(i): do_action.emit({"type": t, "form": str(forms[i]["id"])}))
+			m.popup_hide.connect(m.queue_free)
+			add_child(m)
+			m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10))))
+	elif str(d.get("target", "")) != "":
+		b.pressed.connect(func(): begin_class.emit(act, targets))
+	else:
+		b.pressed.connect(func(): do_action.emit(act))
+	return b
 
 
 func _btn(text: String, reason: String, cb: Callable, tip: String = "") -> Button:
@@ -118,8 +222,11 @@ func rebuild() -> void:
 		return
 	# Útoky
 	_section("Útoky")
+	_riders(c)
 	var g := _grid()
 	for a in c.get("attacks", []):
+		if a.has("requires_effect") and not Creature.has_effect(c, str(a["requires_effect"])):
+			continue
 		var act := {"type": "attack", "attack_id": a["id"]}
 		var reason := first_reason(st, act)
 		var dmg := ""
@@ -136,6 +243,20 @@ func rebuild() -> void:
 	if cl is Dictionary and not cl.is_empty():
 		var clv := {"type": "attack", "mode": "cleave"}
 		g.add_child(_btn("Cleave (2. cíl)", first_reason(st, clv), func(): begin_attack.emit(str(cl.get("attack_id", "")), "cleave", "damage", {})))
+	var hb = eng.flag_value(st, actor_id, "horde_ready", {})
+	if hb is Dictionary and not hb.is_empty() and not eng.flag(st, actor_id, "horde_used"):
+		_attack_btn(g, st, "Horde Breaker", {"type": "attack", "mode": "horde", "attack_id": str(hb.get("attack_id", ""))}, "Stejnou zbraní jiný tvor do 5 stop od prvního cíle")
+	if bool(c.get("martial", false)):
+		_attack_btn(g, st, "Úder (bonus)", {"type": "attack", "attack_id": "unarmed", "mode": "martial"}, "Martial Arts: úder beze zbraně bonusovou akcí")
+		if Creature.has_feature(c, "monks_focus"):
+			var left := int(eng.flag_value(st, actor_id, "flurry_left", 0))
+			_attack_btn(g, st, "Flurry of Blows" + (" (ještě %d)" % left if left > 0 else ""), {"type": "attack", "attack_id": "unarmed", "mode": "flurry"},
+				"2 údery bonusovou akcí za 1 Focus (%d/%d)" % [int(c.get("resources", {}).get("focus", {}).get("current", 0)), int(c.get("resources", {}).get("focus", {}).get("max", 0))])
+	if int(turn.get("haste", 0)) > 0:
+		for ha in c.get("attacks", []):
+			if not bool(ha.get("cast_action", false)) and str(ha.get("kind", "")) == str(c["attacks"][0].get("kind", "")):
+				_attack_btn(g, st, "Haste: %s" % str(ha.get("name", "")), {"type": "attack", "attack_id": ha["id"], "mode": "haste"}, "Jeden útok navíc z kouzla Haste")
+				break
 	g.add_child(_btn("Úder pěstí", first_reason(st, {"type": "attack", "attack_id": "unarmed"}), func(): begin_attack.emit("unarmed", "main", "damage", {})))
 	g.add_child(_btn("Chvat (grapple)", first_reason(st, {"type": "attack", "variant": "grapple"}), func(): begin_attack.emit("unarmed", "main", "grapple", {})))
 	g.add_child(_btn("Odstrčit", first_reason(st, {"type": "attack", "variant": "shove", "shove": "push"}), func(): begin_attack.emit("unarmed", "main", "shove", {"shove": "push"})))
@@ -146,20 +267,20 @@ func rebuild() -> void:
 		_section("Kouzla")
 		var slots: Dictionary = c.get("slots", {})
 		if not slots.is_empty():
-			var sl := ""
-			var keys: Array = slots.keys()
-			keys.sort()
-			for k in keys:
-				sl += "%s. kruh: %d/%d   " % [k, int(slots[k].get("current", 0)), int(slots[k].get("max", 0))]
-			add_child(UITheme.label(sl, 13, UISkin.TEXT_DIM))
+			_slot_row(slots)
+		_metamagic_row(c)
 		var g2 := _grid()
-		for sid in spells:
-			var sp: Dictionary = eng.content.spell(sid) if eng.content != null else {}
-			if sp.is_empty() or str(sp.get("casting_time", "")) == "reaction":
-				continue
+		var shown: Array = spells.filter(func(s): return _castable_in_combat(eng.content.spell(s)))
+		# Podle kruhu; kouzla, jejichž účinek řeší DM, až na konec.
+		var rank := func(s) -> int: return int(eng.content.spell(s).get("level", 0)) + (100 if bool(eng.content.spell(s).get("utility", false)) else 0)
+		shown.sort_custom(func(x, y): return rank.call(x) < rank.call(y))
+		for sid in shown:
+			var sp: Dictionary = eng.content.spell(sid)
 			var lvl := int(sp.get("level", 0))
-			var slot := int(slot_choice.get(sid, _lowest_slot(c, lvl)))
+			var slot := _slot_for(c, lvl)
 			var act2 := {"type": "cast", "spell_id": sid, "slot_level": slot}
+			if metamagic != "":
+				act2["metamagic"] = metamagic
 			var mode := str(sp.get("target", {}).get("mode", "creature"))
 			var reason2 := ""
 			if mode == "creature":
@@ -177,23 +298,31 @@ func rebuild() -> void:
 			else:
 				reason2 = _valid(st, act2)
 			var nm := str(sp.get("name", sid))
-			var tag := "" if lvl == 0 else " (%d)" % slot
+			var tag := (" ·" if bool(sp.get("utility", false)) else "") + ("" if lvl == 0 else " (%d)" % slot)
 			if sp.has("resource_cost"):
 				var rc: Dictionary = c.get("resources", {}).get(str(sp["resource_cost"]), {})
 				tag = " [%d/%d]" % [int(rc.get("current", 0)), int(rc.get("max", 0))]
-			if str(sp.get("casting_time", "")) == "bonus":
+			if MagicAction.casting_time(sp, act2) == "bonus":
 				tag += " (B)"
-			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false), _spell_tip(sp)))
-			if lvl > 0 and int(c.get("free_casts", {}).get(sid, {}).get("current", 0)) > 0:
+			var rep := MagicAction.repeat_effect(c, sid)
+			if not rep.is_empty():
+				var ra := {"type": "cast", "spell_id": sid, "repeat": true}
+				var rr := _spell_reason(st, ra, mode)
+				g2.add_child(_btn("%s: %s%s" % [nm, "přesunout" if str(sp["repeat"].get("when", "")) == "mark_down" else "znovu",
+					" (B)" if str(sp["repeat"].get("cast", "")) == "bonus" else ""], rr, func(): begin_spell.emit(sid, int(rep.get("slot", 0)), false, true), "Kouzlo běží – další použití nestojí slot"))
+			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false, false), _spell_tip(sp)))
+			var will: bool = c.get("at_will", []).has(sid)
+			if lvl > 0 and (will or int(c.get("free_casts", {}).get(sid, {}).get("current", 0)) > 0):
 				var act3 := act2.duplicate()
 				act3["free"] = true
+				act3["slot_level"] = lvl
 				var r3 := ""
 				if mode == "creature":
 					act3["targets"] = [actor_id]
 					r3 = _valid(st, act3)
 					if r3 != "":
 						r3 = first_reason(st, act3, "targets")
-				g2.add_child(_btn(nm + " (zdarma)", r3, func(): begin_spell.emit(sid, lvl, true), "Volné seslání (Magic Initiate)"))
+				g2.add_child(_btn(nm + " (zdarma%s)" % ("" if will else " %d×" % int(c["free_casts"][sid]["current"])), r3, func(): begin_spell.emit(sid, lvl, true, false), "Seslání bez slotu"))
 	# Akce
 	_section("Akce")
 	var g3 := _grid()
@@ -225,6 +354,16 @@ func rebuild() -> void:
 		if StandardActions.bonus_allowed(c, t3):
 			var a7 := {"type": t3, "as_bonus": true}
 			bonus.append(_btn("%s (bonus)" % StandardActions.ACTION_NAMES[t3], _valid(st, a7), func(): do_action.emit(a7)))
+	if int(turn.get("haste", 0)) > 0:
+		for t4 in ["dash", "disengage", "hide"]:
+			var a8 := {"type": t4, "as_haste": true}
+			bonus.append(_btn("%s (Haste)" % StandardActions.ACTION_NAMES[t4], _valid(st, a8), func(): do_action.emit(a8)))
+	var cls_acts := ClassActions.available(c)
+	if cls_acts.size() > 0:
+		_section("Schopnosti")
+		var g5 := _grid()
+		for ct in cls_acts:
+			g5.add_child(_class_button(st, c, str(ct)))
 	if bonus.size() > 0:
 		_section("Bonusové akce")
 		var g4 := _grid()
@@ -239,6 +378,33 @@ func rebuild() -> void:
 
 func _dot(n: int) -> String:
 	return "•" if n > 0 else "·"
+
+
+func _castable_in_combat(sp: Dictionary) -> bool:
+	# Reakce mají vlastní výzvu, smity jsou u útoků, dlouhé rituály do souboje nepatří.
+	return not sp.is_empty() and not bool(sp.get("rider", false)) and not bool(sp.get("weapon_cantrip", false)) \
+		and not ["reaction", "minute", "hour"].has(str(sp.get("casting_time", "")))
+
+
+func _spell_reason(st: CombatState, act: Dictionary, mode: String) -> String:
+	if mode == "creature":
+		var r := first_reason(st, act, "targets")
+		if r != "":
+			var me := act.duplicate()
+			me["targets"] = [actor_id]
+			if _valid(st, me) == "":
+				return ""
+		return r
+	var a := act.duplicate()
+	if mode == "area" or mode == "point":
+		a["_cost_only"] = true
+	return _valid(st, a)
+
+
+func _slot_for(c: Dictionary, lvl: int) -> int:
+	if lvl > 0 and slot_pref >= lvl and int(c.get("slots", {}).get(str(slot_pref), {}).get("current", 0)) > 0:
+		return slot_pref
+	return _lowest_slot(c, lvl)
 
 
 func _lowest_slot(c: Dictionary, lvl: int) -> int:
@@ -257,5 +423,7 @@ func _spell_tip(sp: Dictionary) -> String:
 	if bool(sp.get("concentration", false)):
 		t += ", koncentrace"
 	if str(sp.get("desc_cs", sp.get("desc", ""))) != "":
-		t += "\n" + str(sp.get("desc_cs", sp.get("desc", ""))).left(300)
+		t += "\n" + PickGrid._wrap(str(sp.get("desc_cs", sp.get("desc", ""))).left(400))
+	if bool(sp.get("utility", false)):
+		t += "\n(Účinek řeší DM.)"
 	return t

@@ -461,8 +461,9 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 			targets = targets.filter(func(x): return str(state.creature(str(x)).get("creature_type", "humanoid")) == atype)
 		if bool(sp.get("enemies_only", false)):
 			targets = targets.filter(func(x): return Creature.is_hostile(c, state.creature(str(x))))
-	if bool(sp.get("beams", false)) and targets.size() > 0:
-		while targets.size() < beam_count(c):
+	if bool(sp.get("target", {}).get("allow_repeat", false)) and targets.size() > 0:
+		# Paprsky bez vlastního cíle letí na poslední vybraný (Eldritch Blast, Scorching Ray).
+		while targets.size() < max_targets(sp, slot, c, a):
 			targets = targets + [targets[targets.size() - 1]]
 	var effects: Array = sp.get("effects", [])
 	eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": cid, "spell_id": sid, "name": sp.get("name", sid),

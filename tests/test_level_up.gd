@@ -314,3 +314,41 @@ func test_thief_fast_hands_and_cunning_action() -> void:
 	assert_false(r["ok"], "bonusová akce už je pryč")
 	var pip1 := CharacterBuilder.to_creature(_leveled("ch_pip", 1), F.db(), "q")
 	assert_false(StandardActions.bonus_allowed(pip1, "utilize"))
+
+
+# --- Odpočinek (pravidla 2024) ----------------------------------------------------------------------
+
+func _rest(cls_id: String, level: int, long_rest: bool, prepare: Callable) -> Dictionary:
+	var core := _setup()
+	var camp: Campaign = core.get_campaign("demo")
+	var c: Dictionary = CharacterBuilder.build(F.auto_choices(cls_id, "human", level), F.db())["character"]
+	c["id"] = "ch_t"
+	prepare.call(c)
+	camp.state["characters"]["ch_t"] = c
+	var res: Dictionary = core.router.rest_result(camp, long_rest, ["ch_t"])
+	return res["ch_t"]
+
+
+func test_long_rest_restores_all_hit_dice() -> void:
+	var c := _rest("fighter", 5, true, func(x): x["hit_dice"]["spent"] = 5)
+	assert_eq(int(c["hit_dice"]["spent"]), 0)
+
+
+func test_short_rest_class_resources() -> void:
+	var c := _rest("warlock", 5, false, func(x): x["slots"]["3"]["current"] = 0)
+	assert_eq(int(c["slots"]["3"]["current"]), 2, "Pact Magic")
+	c = _rest("monk", 4, false, func(x): x["resources"]["focus"]["current"] = 0)
+	assert_eq(int(c["resources"]["focus"]["current"]), 4)
+	c = _rest("barbarian", 3, false, func(x): x["resources"]["rage"]["current"] = 0)
+	assert_eq(int(c["resources"]["rage"]["current"]), 1)
+	c = _rest("wizard", 5, false, func(x):
+		for k in x["slots"]:
+			x["slots"][k]["current"] = 0)
+	assert_eq([int(c["slots"]["3"]["current"]), int(c["slots"]["2"]["current"]), int(c["slots"]["1"]["current"])], [1, 0, 0], "Arcane Recovery: 3 kruhy")
+	assert_eq(int(c["resources"]["arcane_recovery"]["current"]), 0)
+	c = _rest("bard", 5, false, func(x): x["resources"]["bardic_inspiration"]["current"] = 0)
+	assert_eq(int(c["resources"]["bardic_inspiration"]["current"]), int(c["resources"]["bardic_inspiration"]["max"]))
+	c = _rest("bard", 4, false, func(x): x["resources"]["bardic_inspiration"]["current"] = 0)
+	assert_eq(int(c["resources"]["bardic_inspiration"]["current"]), 0, "až od 5. úrovně")
+	c = _rest("sorcerer", 5, false, func(x): x["resources"]["sorcery_points"]["current"] = 0)
+	assert_eq(int(c["resources"]["sorcery_points"]["current"]), 2)
