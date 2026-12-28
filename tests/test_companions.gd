@@ -208,3 +208,34 @@ func test_large_steed_teleports_only_where_it_fits() -> void:
 	var r := F.act(eng, st, s["id"], step.merged({"point": [8, 3]}))
 	assert_true(r["ok"], str(r.get("reason", "")))
 	assert_eq(st.creature(s["id"])["pos"], [8, 3])
+
+
+func test_riding_over_the_network() -> void:
+	var core := _core()
+	_state(core)["characters"]["ch_thorin"]["companions"] = [{"id": "k1", "kind": "ally", "monster_id": "warhorse", "name": "Šemík"}]
+	assert_eq(_msg(core, 1, "dm.start_combat", {"encounter_id": _state(core)["encounters"].keys()[0]}), {})
+	var camp := _camp(core)
+	if camp.pending != null:
+		core.router.answer_pending(camp, {"choice": "pass"})
+	var cb := camp.combat
+	var horse := Companions.creature_id("ch_thorin", "k1")
+	for i in 40:
+		if cb.current_id() == "pc_ch_thorin":
+			break
+		if camp.pending != null:
+			core.router.answer_pending(camp, {"choice": "no"})
+		else:
+			_msg(core, 1, "dm.end_turn", {})
+	assert_eq(cb.current_id(), "pc_ch_thorin")
+	_msg(core, 1, "dm.move_token", {"creature_id": "pc_ch_thorin", "to": [8, 6]})
+	_msg(core, 1, "dm.move_token", {"creature_id": horse, "to": [8, 6]})
+	var cells := {}
+	for c in cb.creatures():
+		for f in Creature.footprint(c):
+			assert_false(cells.has(f), "přesun od DM nikoho nepostaví na jiného")
+			cells[f] = true
+	assert_eq(_msg(core, 3, Protocol.ACTION_REQUEST, {"actor_id": "pc_ch_thorin", "action": {"type": "mount", "mount_id": horse}}), {})
+	assert_eq(cb.creature("pc_ch_thorin").get("mount", ""), horse)
+	assert_eq(_msg(core, 3, Protocol.ACTION_REQUEST, {"actor_id": horse, "action": {"type": "dash"}}), {})
+	assert_eq(_msg(core, 3, Protocol.ACTION_REQUEST, {"actor_id": "pc_ch_thorin", "action": {"type": "dismount"}}), {})
+	assert_false(cb.creature("pc_ch_thorin").has("mount"))

@@ -172,6 +172,8 @@ static func filter_grid(grid: Dictionary, fog: Dictionary) -> Dictionary:
 	var lv: PackedByteArray = sight.get("levels", PackedByteArray())
 	if not lv.is_empty():
 		g["light"] = LightMap.player_masks(lv, sight.get("visible", {}), not fog_active(sight), g0.get("light", {}), w, h)
+	elif str(g0.get("light", {}).get("ambient", "")) == "sun":
+		g["light"] = {"ambient": "sun", "sources": []}
 	return g
 
 
@@ -225,7 +227,9 @@ static func filter_combat(cd: Dictionary, fog0: Dictionary, user_id: String, is_
 	for cid in cd.get("creatures", {}):
 		var c: Dictionary = cd["creatures"][cid]
 		if creature_visible(c, fog):
-			creatures[cid] = filter_creature(c, user_id)
+			# Kdo na tvorovi jede, vede ho – potřebuje vidět jeho tah a možnosti.
+			var led := c.has("rider") and str(cd["creatures"].get(str(c["rider"]), {}).get("controller", "")) == user_id
+			creatures[cid] = c.duplicate(true) if led else filter_creature(c, user_id)
 	out["creatures"] = creatures
 	var order: Array = []
 	var init := {}

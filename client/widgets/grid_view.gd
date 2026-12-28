@@ -251,12 +251,20 @@ func flash(cid: String) -> void:
 
 func token_center(cid: String) -> Vector2:
 	# Střed tokenu ve světových px (podle vizuální pozice, i během pohybu).
-	var c := _cr(cid)
+	var g := token_place(_cr(cid), cid)
+	return Vector2(g.x, g.y) * CELL
+
+
+func token_place(c: Dictionary, cid: String) -> Vector3:
+	# (střed x, střed y, poloměr) v políčkách. Jezdec sedí v pravém horním rohu svého oře a jede s ním i během animace.
+	var at: Array = c.get("pos", [0, 0])
+	var own: Vector2 = vis_pos.get(cid, Vector2(at[0], at[1]))
 	var n := Creature.size_cells(c) if not c.is_empty() else 1
-	var p: Vector2 = vis_pos.get(cid, Vector2.ZERO)
-	if not vis_pos.has(cid) and not c.is_empty():
-		p = Vector2(c.get("pos", [0, 0])[0], c.get("pos", [0, 0])[1])
-	return (p + Vector2(n, n) / 2.0) * CELL
+	if c.has("mount") and not _cr(str(c["mount"])).is_empty():
+		var p: Vector2 = vis_pos.get(str(c["mount"]), own)
+		var k := 1.0 if n > 1 else 0.55
+		return Vector3(p.x + n - 0.5 * k, p.y + 0.5 * k, 0.4 * k)
+	return Vector3(own.x + n / 2.0, own.y + n / 2.0, n * 0.4)
 
 
 func _dir(from_cid: String, to_cid: String) -> Vector2:
@@ -613,7 +621,8 @@ func _draw() -> void:
 	# Tokeny (mrtví pod živými)
 	var crs: Dictionary = view().get("creatures", {})
 	var ids: Array = crs.keys()
-	ids.sort_custom(func(a, b): return int(Creature.is_dead(crs[a])) > int(Creature.is_dead(crs[b])))
+	var layer := func(c: Dictionary) -> int: return 0 if Creature.is_dead(c) else (2 if c.has("mount") else 1)      # mrtví, živí, jezdci nahoře
+	ids.sort_custom(func(a, b): return layer.call(crs[a]) < layer.call(crs[b]))
 	for cid in ids:
 		_draw_token(crs[cid], font, cz)
 	_draw_fx(cz)
@@ -993,9 +1002,8 @@ func _draw_fog(sight: Dictionary, w: int, h: int) -> void:
 
 func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 	var cid := str(c.get("id", ""))
-	var n := Creature.size_cells(c)
-	var p: Vector2 = vis_pos.get(cid, Vector2(c.get("pos", [0, 0])[0], c.get("pos", [0, 0])[1]))
-	var center := world_to_screen((p + Vector2(n, n) / 2.0) * CELL)
+	var place := token_place(c, cid)
+	var center := world_to_screen(Vector2(place.x, place.y) * CELL)
 	if shakes.has(cid):
 		var sk := clampf(shakes[cid] / 0.3, 0.0, 1.0)
 		center += Vector2(sin(_time * 80.0) * 7.0, cos(_time * 63.0) * 2.0) * sk
@@ -1012,7 +1020,7 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 	if dying.has(cid):
 		die_k = clampf(dying[cid] / DIE_TIME, 0.0, 1.0)
 		dead = true
-	var rad := n * cz * 0.4 * lerpf(1.0, 0.78, die_k)
+	var rad := place.z * cz * lerpf(1.0, 0.78, die_k)
 	var col := UISkin.token_color(c)
 	if dead:
 		col = col.lerp(Color(0.35, 0.35, 0.37), die_k)

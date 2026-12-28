@@ -266,7 +266,8 @@ func _choices() -> Dictionary:
 func _action(cell: Array, cr: Array) -> Dictionary:
 	var camp := core.get_campaign("demo")
 	var c := camp.combat.creature(camp.combat.current_id())
-	var a := {"type": _pick(["move", "attack", "cast", "end_turn", "dash", "hide", "help", "rage", "wild_shape", "ready", "door", "stand_up"]),
+	var a := {"type": _pick(["move", "attack", "cast", "end_turn", "dash", "hide", "help", "rage", "wild_shape", "ready", "door", "stand_up", "mount", "dismount"]),
+		"mount_id": _pick(cr),
 		"to": cell, "target_id": _pick(cr), "targets": [_pick(cr)], "point": cell, "slot_level": rng.randi_range(0, 3)}
 	if c.get("attacks", []).size() > 0:
 		a["attack_id"] = str(_pick(c["attacks"])["id"])

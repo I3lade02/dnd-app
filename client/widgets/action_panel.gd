@@ -8,6 +8,7 @@ signal begin_spell(spell_id: String, slot: int, free: bool, repeat: bool)
 signal begin_help
 signal begin_class(action: Dictionary, targets: Array)
 signal do_action(action: Dictionary)
+signal act_as(cid: String)          # přepnout ovládání mezi jezdcem a jeho ořem
 
 var cs: ClientState
 var eng: RulesEngine
@@ -249,7 +250,7 @@ func rebuild() -> void:
 	if c.is_empty():
 		return
 	var turn: Dictionary = c.get("turn", {})
-	var mine_turn := st.current_id() == actor_id
+	var mine_turn := st.acts_now(actor_id)
 	var head := UITheme.label(("Tah: %s" if mine_turn else "%s") % str(c.get("name", "")), 18, UISkin.ACCENT)
 	add_child(head)
 	# Zdroje tahu
@@ -262,6 +263,8 @@ func rebuild() -> void:
 		add_child(UITheme.label("V bezvědomí – na začátku tahu se hází záchrana před smrtí.", 14, UISkin.DANGER))
 	if not mine_turn:
 		add_child(UITheme.label("Teď není na tahu.", 13, UISkin.TEXT_DIM))
+		return
+	if _ride(st, c):
 		return
 	if Creature.has_feature(c, "no_attacks"):
 		add_child(UITheme.label("Familiár neútočí. Může pomoct (Help), odběhnout nebo se schovat.", 13, UISkin.TEXT_DIM))
@@ -377,11 +380,54 @@ func rebuild() -> void:
 		var g4 := _grid()
 		for b in bonus:
 			g4.add_child(b)
+	_end_button()
+
+
+func _end_button() -> void:
 	add_child(UITheme.spacer(6))
 	var end := UITheme.primary("Konec tahu", func(): do_action.emit({"type": "end_turn"}))
 	end.add_theme_font_size_override("font_size", 17)
 	end.custom_minimum_size = Vector2(0, 40)
 	add_child(end)
+
+
+func _ride(st: CombatState, c: Dictionary) -> bool:
+	# Jízda: přepínač jezdec / oř, nasednout, sesednout. True = panel patří oři a zbytek nabídky pro něj neplatí.
+	var led := Riding.acts_with_rider(st, c)
+	if led or c.has("mount"):
+		var rider := Riding.rider_of(st, c) if led else c
+		var mount := c if led else Riding.mount_of(st, c)
+		var row := HFlowContainer.new()
+		for o in [rider, mount]:
+			var chip := UITheme.chip(str(o.get("name", "")), o["id"] == actor_id, func(_v): act_as.emit(str(o["id"])),
+				"Hrát za jezdce" if o["id"] == rider["id"] else "Dash, Disengage, Dodge a schopnosti oře")
+			row.add_child(chip)
+		add_child(row)
+		add_child(UITheme.label("Klik na mapu = jede %s (%d / %d ft)." % [str(mount.get("name", "")), int(mount.get("turn", {}).get("move_left", 0)),
+			int(mount.get("turn", {}).get("move_total", Creature.current_speed(mount)))], 13, UISkin.TEXT_DIM))
+	if led:
+		_section("Akce oře")
+		var g := _grid()
+		for t in ["dash", "disengage", "dodge"]:
+			g.add_child(_btn(str(StandardActions.ACTION_NAMES[t]), _valid(st, {"type": t}), func(): do_action.emit({"type": t})))
+		if Conditions.has(c, "prone"):
+			g.add_child(_btn("Vstát", _valid(st, {"type": "stand_up"}), func(): do_action.emit({"type": "stand_up"})))
+		for sid in c.get("spells", []):
+			var sp: Dictionary = eng.content.spell(str(sid))
+			if Riding.limit(eng, {"type": "cast", "spell_id": sid}) == "":
+				var left := int(c.get("resources", {}).get(str(sp.get("resource_cost", "")), {}).get("current", 1))
+				g.add_child(_btn(str(sp.get("name", "")), "" if left > 0 and int(c.get("turn", {}).get("bonus", 0)) > 0 else "Už není k dispozici.",
+					func(): begin_spell.emit(str(sid), 0, false), str(sp.get("desc", ""))))
+		add_child(UITheme.label("Ovládaný oř neútočí; útočí jezdec.", 13, UISkin.TEXT_DIM))
+		_end_button()
+		return true
+	if c.has("mount"):
+		add_child(_btn("Sesednout (%d ft)" % Riding.cost(c), _valid(st, {"type": "dismount"}), func(): do_action.emit({"type": "dismount"}), "Půlka tvé rychlosti; slezeš vedle oře"))
+	else:
+		for m in Riding.candidates(st, c):
+			add_child(_btn("Nasednout: %s (%d ft)" % [str(m.get("name", "")), Riding.cost(c)], _valid(st, {"type": "mount", "mount_id": m["id"]}),
+				func(): do_action.emit({"type": "mount", "mount_id": str(m["id"])}), "Půlka tvé rychlosti. Oř pak hraje v tvém tahu."))
+	return false
 
 
 func _dot(n: int) -> String:

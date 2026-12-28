@@ -57,6 +57,31 @@ func _initialize() -> void:
 	cm.screen._menu_control(cm.cs.creature("m1"))
 	await _wait(0.3)
 	await _shot("k5_control")
+	# Jízda: Šemík vedle Elarina, nasednout, přepnout na oře, ujet
+	for n in _all(cm.screen):
+		if n is PopupMenu:
+			n.hide()
+	cm.send(Protocol.CHAR_COMPANION, {"char_id": "ch_elarin", "op": "back", "companion_id": "k3"})
+	await _wait(0.6)
+	for _i in 14:
+		if cm.cs.combat_state().current_id() == "pc_ch_elarin":
+			break
+		cm.send("dm.end_turn", {})
+		await _wait(0.4)
+	var me: Array = cm.cs.creature("pc_ch_elarin")["pos"]
+	cm.send("dm.move_token", {"creature_id": "pc_ch_elarin", "to": [9, 6]})
+	cm.send("dm.move_token", {"creature_id": "co_ch_elarin_k3", "to": [10, 6]})
+	await _wait(1.5)
+	await _shot("k6_beside")
+	cm.send(Protocol.ACTION_REQUEST, {"actor_id": "pc_ch_elarin", "action": {"type": "mount", "mount_id": "co_ch_elarin_k3"}})
+	await _wait(1.0)
+	await _shot("k7_riding")
+	cm.screen.actions.act_as.emit("co_ch_elarin_k3")
+	await _wait(0.3)
+	cm.screen._on_cell_clicked(Vector2i(13, 8), MOUSE_BUTTON_LEFT)
+	await _wait(0.3)
+	await _shot("k8_mount_panel")
+	print("jezdec: ", cm.cs.creature("pc_ch_elarin").get("mount", "nesedí"), " ", me)
 	print("hotovo")
 	quit()
 

@@ -590,7 +590,7 @@ func add_light(p: Vector2) -> void:
 		n += 1
 	var s: Dictionary = LightMap.SOURCES[light_kind]
 	m["light"]["sources"].append({"id": "l%d" % n, "name": s["name"], "pos": [snappedf(at.x, 0.01), snappedf(at.y, 0.01)],
-		"bright": s["bright"], "dim": s["dim"], "on": true, "color": s["color"]})
+		"bright": s["bright"], "dim": s["dim"], "on": true, "color": s["color"]}.merged({"sun": true} if s.has("sun") else {}))
 	sel_light = "l%d" % n
 	_changed()
 
@@ -612,10 +612,11 @@ func _panel_light() -> void:
 		m["light"]["ambient"] = a
 		_changed()
 		_refresh_side()))
-	side.add_child(_help({"bright": "Jasno: všichni vidí všude, světla na mapě nic nemění.",
+	side.add_child(_help({"sun": "Slunce: jako jasno, ale kobold, spektra a další tvorové citliví na slunce mají nevýhodu na útoky.",
+		"bright": "Jasno: všichni vidí všude, světla na mapě nic nemění.",
 		"dim": "Šero: vidět je všude, ale nejasně. Hodí se na soumrak nebo les.",
 		"dark": "Tma: vidí jen ten, kdo má darkvision nebo světlo. Postavy si můžou rozsvítit pochodeň."}[str(m["light"]["ambient"])]))
-	if str(m["light"]["ambient"]) != "bright" and str(m["vision"].get("mode", "dynamic")) != "dynamic":
+	if not LightMap.is_plain(m["light"]) and str(m["vision"].get("mode", "dynamic")) != "dynamic":
 		side.add_child(_help("Pozor: mapa má ruční mlhu. Tma pak mění jen pravidla a vzhled, hráčům nic neskryje (nástroj Výhled → Dynamický)."))
 	side.add_child(HSeparator.new())
 	side.add_child(UITheme.label("Přidat světlo", 15))

@@ -570,10 +570,21 @@ Pro změny map vznikla větev `maps-v2`.
   společník zmizí a jde ho vyvolat znovu. Dlouhý odpočinek ho vyléčí.
 - **SPO-2 – kdo smí co.** Hráč si přivolá jen to, na co má kouzlo (kouzelníkovi stačí kniha). Cenu a čas seslání hlídají hráči.
   V souboji přivolává jen DM. Familiár neútočí ani příležitostně (vlastnost `no_attacks`), s Pact of the Chain smí.
-- **SPO-3 – zjednodušení.** Oř hází vlastní iniciativu a jezdec se s ním neveze (přesune DM). V průzkumu zabírá jedno pole.
+- **SPO-3 – zjednodušení.** Oř hází vlastní iniciativu, v sedle ale hraje s jezdcem (JZD-1). V průzkumu zabírá jedno pole.
   Družina vidí i očima společníků, bonusovou akci na to nehlídáme.
 - **SPO-4 – `dm.set_control`.** DM změní stranu a ovládání kteréhokoli tvora v souboji (okouzlené monstrum, najatý žoldnéř).
 - **KZL-10 – Counterspell.** Krok `magic.counter` před sesláním se postupně ptá nepřátel, kteří ho umí, vidí sesilatele do 60 stop
   a mají reakci i slot 3. kruhu. Na cantripy se neptá (výzva by skákala pořád), Subtle Spell výzvu obejde. Ve výzvě je název kouzla.
   Counterspell na Counterspell appka neřeší. Svitek nebo seslání zdarma se přerušením spotřebuje.
 - **KZL-11 – teleport velkého tvora** kontroluje celý jeho prostor (dřív jen levé horní políčko).
+- **SVT-5 – slunce.** Okolní světlo `sun` je jasno, které navíc vadí tvorům s `sunlight_sensitivity` (útoky, ověření) a
+  `sunlight_weakness` (i záchrany). Zdroj nebo nesené světlo s `sun: true` (Daylight) platí jen ve svém jasném okruhu. Výhled se
+  kvůli slunci nepočítá. V mlze a magické tmě slunce nevadí.
+- **JZD-1 – jízda (`rules/actions/riding.gd`).** Jezdec stojí v prostoru oře (`mount`, `ride_n`) a sám ho nezabírá. Oř hraje v jezdcově
+  tahu (událost `mount_ready`) a jeho vlastní pořadí se přeskakuje; po sesednutí už v tom kole znovu nehraje. Když jezdec
+  nemůže jednat, hraje oř sám ve svém pořadí.
+- **JZD-2 – co smí.** Pohyb, Dash, Disengage, Dodge a bonusové schopnosti ze statblocku. Vede ho ten, kdo na něm jede, i když patří DM.
+  Každý oř se bere jako vycvičený. Na postavách a na tom, kdo sám jede, se jezdit nedá.
+- **JZD-3 – pády.** DEX DC 10, když je sražen jezdec nebo oř, nebo se oř hýbe proti své vůli. Odstrčený jezdec sletí vždy.
+  Bezvědomý spadne hned. Při smrti oře rozhoduje záchrana jen o tom, jestli jezdec dopadne na nohy.
+- **DM-1 – přesun žetonu.** Když se tvor na vybrané pole nevejde, server ho postaví na nejbližší volné místo.

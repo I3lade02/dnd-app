@@ -43,7 +43,7 @@ func enqueue(evs: Array) -> void:
 			e = {"type": t, "data": d}
 		var cid := str(d.get("creature_id", ""))
 		if speed > 0.0 and grid.vis_pos.has(cid):
-			if t in [EventTypes.MOVED, EventTypes.FORCED_MOVEMENT]:
+			if t in [EventTypes.MOVED, EventTypes.FORCED_MOVEMENT, EventTypes.RIDE_ENDED]:
 				grid.animating[cid] = int(grid.animating.get(cid, 0)) + 1
 			elif t == EventTypes.DIED:
 				grid.pending_deaths[cid] = true
@@ -154,7 +154,7 @@ func _play(e: Dictionary) -> void:
 	match t:
 		"moved":
 			_move(str(d["creature_id"]), d.get("path", []), false)
-		"forced_movement":
+		"forced_movement", "ride_ended":
 			_move(str(d["creature_id"]), [d["to"]], true)
 		"roll":
 			_roll(e)

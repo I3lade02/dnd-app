@@ -16,6 +16,9 @@ const TURN_ENDED := "turn_ended"
 # Pohyb
 const MOVED := "moved"
 const FORCED_MOVEMENT := "forced_movement"
+const RIDE_STARTED := "ride_started"     # {creature_id, mount_id, pos, ride_n} – nasedl (viz Riding)
+const RIDE_ENDED := "ride_ended"         # {creature_id, mount_id, to, fell} – sesedl nebo spadl
+const MOUNT_READY := "mount_ready"       # {creature_id, move, turn_id, round, full} – oř hraje v jezdcově tahu
 # Hody a výsledky
 const ROLL := "roll"
 const ATTACK_DECLARED := "attack_declared"
@@ -65,7 +68,7 @@ const HP_MAX_CHANGED := "hp_max_changed"   # {target_id, hp_max_before, hp_max_a
 
 # Události, které mění jen souboj (pro částečné posílání stavu klientům).
 const COMBAT_SCOPE := [COMBAT_STARTED, COMBATANT_ADDED, COMBATANT_REMOVED, INITIATIVE_SET,
-	INITIATIVE_REORDERED, ROUND_STARTED, TURN_STARTED, TURN_ENDED, MOVED, FORCED_MOVEMENT, ROLL,
+	INITIATIVE_REORDERED, ROUND_STARTED, TURN_STARTED, TURN_ENDED, MOVED, FORCED_MOVEMENT, RIDE_STARTED, RIDE_ENDED, MOUNT_READY, ROLL,
 	ATTACK_DECLARED, ATTACK_RESOLVED, SAVE_RESOLVED, CHECK_RESOLVED, ACTION_TAKEN, SPELL_CAST,
 	DAMAGE_APPLIED, HEALED, TEMP_HP_SET, DROPPED_TO_ZERO, STABILIZED, DEATH_SAVE_RECORDED, DIED, REVIVED,
 	CONDITION_ADDED, CONDITION_REMOVED, EFFECT_ADDED, EFFECT_REMOVED, CONCENTRATION_STARTED,

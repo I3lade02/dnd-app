@@ -154,7 +154,7 @@ func _combat(seed_v: int, rounds: int) -> void:
 	for cid0 in creatures.keys():
 		if rng.randf() < 0.35:
 			var kind := str(_pick(["familiar", "steed", "ally"]))
-			var mid := Companions.STEED if kind == "steed" else str(_pick(Companions.FAMILIARS + Companions.CHAIN) if kind == "familiar" else _pick(db.all("monsters"))["id"])
+			var mid := (Companions.STEED if rng.randf() < 0.5 else "warhorse") if kind == "steed" else str(_pick(Companions.FAMILIARS + Companions.CHAIN) if kind == "familiar" else _pick(db.all("monsters"))["id"])
 			var co := Companions.make(last_chars[cid0], {"id": "k1", "kind": kind, "monster_id": mid, "name": kind, "form": str(_pick(Companions.FORMS.keys()))}, db)
 			co["id"] = "co_" + str(cid0)
 			co["controller"] = creatures[cid0]["controller"]
@@ -189,18 +189,28 @@ func _combat(seed_v: int, rounds: int) -> void:
 		for _t in 14:
 			if st.current_id() != cid or not st.is_active() or Creature.is_down(c):
 				break
-			var a := _random_action(eng, st, c)
+			# Jezdec hraje i za svého oře; občas nasedne nebo sesedne.
+			var who := cid
+			if c.has("mount") and rng.randf() < 0.45:
+				who = str(c["mount"])
+			var a := _random_action(eng, st, st.creature(who))
+			if c.has("mount") and rng.randf() < 0.06:
+				who = cid
+				a = {"type": "dismount"}
+			elif not c.has("mount") and rng.randf() < 0.5 and not Riding.candidates(st, c).is_empty():
+				who = cid
+				a = {"type": "mount", "mount_id": str(_pick(Riding.candidates(st, c))["id"])}
 			if a.is_empty():
 				continue
-			var v := eng.validate(st, {"user_id": "dm", "is_dm": true}, cid, a)
+			var v := eng.validate(st, {"user_id": "dm", "is_dm": true}, who, a)
 			if not v["ok"]:
 				stats["odmítnuto"] += 1
 				_errors(seed_v, "validate " + JSON.stringify(a) + " kdo " + str(c["name"]))
 				continue
-			what = "%s: %s" % [str(c.get("name", cid)), JSON.stringify(a)]
+			what = "%s: %s" % [str(st.creature(who).get("name", who)), JSON.stringify(a)]
 			if verbose:
 				print("  ", seed_v, " ", what)
-			r = eng.resolve(st, cid, a, dice)
+			r = eng.resolve(st, who, a, dice)
 			var evs := _finish(eng, st, r, dice)
 			log.append_array(evs)
 			stats["akcí"] += 1
@@ -320,7 +330,13 @@ func _check(st: CombatState, seed_v: int, what: String, n_events: int) -> void:
 			for k in ["actions", "bonus", "move_left"]:
 				if int(c["turn"].get(k, 0)) < 0:
 					_problem("záporné %s v tahu" % k, ctx)
-		if Creature.is_dead(c):
+		if c.has("mount"):
+			var m := st.creature(str(c["mount"]))
+			if m.is_empty() or str(m.get("rider", "")) != str(c["id"]) or m.get("pos") != c.get("pos") or Creature.is_dead(m) or Creature.is_down(c):
+				_problem("rozbité spojení jezdce a oře", ctx + " – " + nm)
+		if c.has("rider") and str(st.creature(str(c["rider"])).get("mount", "")) != str(c["id"]):
+			_problem("oř s jezdcem, který na něm nesedí", ctx + " – " + nm)
+		if Creature.is_dead(c) or c.has("mount"):
 			continue
 		for cell in Creature.footprint(c):
 			if not g.in_bounds(cell):

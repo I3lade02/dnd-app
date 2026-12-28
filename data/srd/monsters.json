@@ -2271,7 +2271,8 @@
   "immunities": [],
   "condition_immunities": [],
   "features": [
-   "pack_tactics"
+   "pack_tactics",
+   "sunlight_sensitivity"
   ],
   "traits": [
    {
@@ -2282,7 +2283,7 @@
    {
     "id": "sunlight",
     "name": "Sunlight Sensitivity",
-    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+    "text": "Na slunci má nevýhodu na útoky a ověření."
    }
   ],
   "actions": [
@@ -5127,7 +5128,9 @@
    "restrained",
    "unconscious"
   ],
-  "features": [],
+  "features": [
+   "sunlight_weakness"
+  ],
   "traits": [
    {
     "id": "strength_drain",
@@ -5138,6 +5141,11 @@
     "id": "shadow_stealth",
     "name": "Shadow Stealth",
     "text": "V přítmí nebo tmě Hide bonusovou akcí (řeší DM)."
+   },
+   {
+    "id": "sunlight_weakness",
+    "name": "Sunlight Weakness",
+    "text": "Na slunci má nevýhodu na útoky, ověření i záchrany."
    }
   ],
   "actions": [
@@ -6934,7 +6942,9 @@
    "restrained",
    "unconscious"
   ],
-  "features": [],
+  "features": [
+   "sunlight_sensitivity"
+  ],
   "traits": [
    {
     "id": "incorporeal",
@@ -6944,7 +6954,7 @@
    {
     "id": "sunlight",
     "name": "Sunlight Sensitivity",
-    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+    "text": "Na slunci má nevýhodu na útoky a ověření."
    }
   ],
   "actions": [
@@ -9944,12 +9954,14 @@
    "exhaustion",
    "poisoned"
   ],
-  "features": [],
+  "features": [
+   "sunlight_sensitivity"
+  ],
   "traits": [
    {
     "id": "sunlight",
     "name": "Sunlight Sensitivity",
-    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+    "text": "Na slunci má nevýhodu na útoky a ověření."
    }
   ],
   "actions": [
@@ -11230,7 +11242,9 @@
    "restrained",
    "unconscious"
   ],
-  "features": [],
+  "features": [
+   "sunlight_sensitivity"
+  ],
   "traits": [
    {
     "id": "incorporeal",
@@ -11240,7 +11254,7 @@
    {
     "id": "sunlight",
     "name": "Sunlight Sensitivity",
-    "text": "Na slunci má nevýhodu na útoky a ověření (řeší DM)."
+    "text": "Na slunci má nevýhodu na útoky a ověření."
    }
   ],
   "actions": [

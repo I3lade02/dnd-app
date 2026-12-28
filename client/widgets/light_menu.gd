@@ -55,7 +55,7 @@ static func open_map(owner: Control, map: Dictionary, send: Callable) -> void:
 		m.add_radio_check_item(str(LightMap.AMBIENT_NAMES[amb[i]]), i)
 		m.set_item_checked(m.get_item_index(i), l["ambient"] == amb[i])
 	if l["sources"].size() > 0:
-		m.add_separator("Světla na mapě" + (" (projeví se v šeru a tmě)" if l["ambient"] == "bright" else ""))
+		m.add_separator("Světla na mapě" + (" (projeví se v šeru a tmě)" if LightMap.is_plain(l) else ""))
 	for i in mini(l["sources"].size(), 40):
 		var s: Dictionary = l["sources"][i]
 		m.add_check_item("%s (%d, %d)" % [str(s["name"]) if str(s["name"]) != "" else "Světlo", floori(s["pos"][0]), floori(s["pos"][1])], 100 + i)

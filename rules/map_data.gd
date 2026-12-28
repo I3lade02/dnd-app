@@ -117,7 +117,7 @@ static func grid_data(m: Dictionary) -> Dictionary:
 	var n := normalize(m) if not is_v2(m) else m
 	var out := {"version": VERSION, "w": cols(n), "h": rows(n), "walls": (n.get("walls", []) as Array).duplicate(true),
 		"regions": (n.get("regions", empty_regions()) as Dictionary).duplicate(true)}
-	if not LightMap.is_plain(n.get("light")):
+	if LightMap.matters(n.get("light")):
 		out["light"] = (n["light"] as Dictionary).duplicate(true)
 	return out
 

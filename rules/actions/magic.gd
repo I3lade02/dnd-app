@@ -146,7 +146,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	if mmb != "":
 		return mmb
 	var ct := casting_time(sp, action)
-	var on_turn: bool = state.current_id() == actor["id"]
+	var on_turn: bool = state.acts_now(actor["id"])
 	if ct == "reaction":
 		return "Toto kouzlo se sesílá jako reakce (nabídne se samo)."
 	if not on_turn:
@@ -246,8 +246,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				return "Tam se teleportovat nelze."
 			if state.creature_at(pt) != "":
 				return "Pole je obsazené."
-			if Creature.size_cells(actor) > 1 and not state.fits(actor, pt, Creature.size_cells(actor)):
-				return "Na to místo se nevejde (potřebuje %d×%d polí, vybrané je levé horní)." % [Creature.size_cells(actor), Creature.size_cells(actor)]
+			var tn := Riding.natural_cells(actor)
+			if tn > 1 and not state.fits(actor, pt, tn):
+				return "Na to místo se nevejde (potřebuje %d×%d polí, vybrané je levé horní)." % [tn, tn]
 			if not state.grid().has_los(Creature.pos(actor), pt):
 				return "Cílové pole nevidíš."
 		"area":
@@ -443,6 +444,22 @@ static func convert_ends(eng, state: CombatState, ends: Dictionary, caster_id: S
 	return {}
 
 
+static func _dispel_darkness(eng, state: CombatState, ctx: ResolutionContext, sp: Dictionary, targets: Array) -> void:
+	# Daylight: magická tma z kouzla do 3. kruhu, která zasahuje do jeho světla, zmizí.
+	for tid in targets:
+		var t := state.creature(str(tid))
+		for z in Zones.all(state).duplicate():
+			if str(z.get("obscure", "")) != "dark" or int(z.get("slot", 0)) > 3 or t.is_empty():
+				continue
+			if not Zones.cell_set(z).keys().any(func(c): return TacticalGrid.rect_gap(Creature.pos(t), Creature.size_cells(t), c, 1) * 5 <= int(sp["dispels_dark"])):
+				continue
+			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s rozptýlil(a) tmu." % str(sp.get("name", ""))})
+			if str(z.get("ends", {}).get("type", "")) == "concentration":
+				eng.end_concentration(state, ctx, str(z["source_id"]), "dispelled")
+			if state.data.get("zones", {}).has(z["id"]):
+				eng.emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z["id"], "name": z["name"], "reason": "dispelled"})
+
+
 static func counterable(sp: Dictionary, action: Dictionary) -> bool:
 	# Counterspell: jen skutečná kouzla se složkami. Na cantripy se neptáme (výzva by skákala při každém útoku).
 	return not sp.is_empty() and int(sp.get("level", 0)) > 0 and not bool(sp.get("monster_action", false)) and not sid_is_item(sp) \
@@ -513,7 +530,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		slot = int(rep.get("slot", lvl))
 	if lvl == 0:
 		slot = 0
-	var on_turn: bool = state.current_id() == cid
+	var on_turn: bool = state.acts_now(cid)
 	var ct := casting_time(sp, a)
 	if mm != "":
 		eng.spend(state, ctx, cid, "res:sorcery_points", int(METAMAGIC[mm]))
@@ -586,6 +603,8 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 				eng.remove_effect(state, ctx, cid, int(old["eid"]), "new_spell")
 		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "source_id": cid,
 			"ends": {"type": "concentration", "of": cid} if bool(sp.get("concentration", false)) else {"type": "long"}})
+	if sp.has("dispels_dark"):
+		_dispel_darkness(eng, state, ctx, sp, targets)
 	var steps: Array = []
 	# Magic Missile – šipky
 	if darts(sp, slot) > 0:

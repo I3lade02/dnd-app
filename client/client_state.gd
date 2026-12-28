@@ -161,7 +161,10 @@ func can_control(cid: String) -> bool:
 	var c := creature(cid)
 	if c.is_empty():
 		return false
-	return is_dm() or str(c.get("controller", "")) == user_id()
+	if is_dm() or str(c.get("controller", "")) == user_id():
+		return true
+	# Oře (třeba půjčeného od DM) vede ten, kdo na něm jede.
+	return c.has("rider") and str(creature(str(c["rider"])).get("controller", "")) == user_id()
 
 
 func my_creature_ids() -> Array:

@@ -73,8 +73,8 @@ static func is_bloodied(c: Dictionary) -> bool:
 
 
 static func blocks_space(c: Dictionary) -> bool:
-	# Mrtví tvorové neblokují pohyb (jsou to předměty).
-	return not is_dead(c)
+	# Mrtví tvorové neblokují pohyb (jsou to předměty). Jezdec stojí v prostoru svého oře.
+	return not is_dead(c) and not c.has("mount")
 
 
 static func is_hostile(a: Dictionary, b: Dictionary) -> bool:
@@ -95,6 +95,8 @@ static func pos(c: Dictionary) -> Vector2i:
 
 
 static func size_cells(c: Dictionary) -> int:
+	if c.has("ride_n"):
+		return int(c["ride_n"])      # jezdec je „všude“ v prostoru oře (dosah, oblasti)
 	return Ability.size_cells(str(c.get("size", "medium")))
 
 

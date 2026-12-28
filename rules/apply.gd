@@ -35,6 +35,9 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 		EventTypes.COMBATANT_REMOVED:
 			var rid: String = d.get("creature_id", "")
 			var cur_id := state.current_id()
+			var gone: Dictionary = cs.get(rid, {})
+			Riding.unlink(state, gone)
+			Riding.unlink(state, state.creature(str(gone.get("rider", ""))))
 			cs.erase(rid)
 			var order: Array = state.data.get("order", [])
 			order.erase(rid)
@@ -80,12 +83,30 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			if d.has("move_left"):
 				c["turn"]["move_left"] = int(d["move_left"])
 			c["turn"]["moved"] = true
+			Riding.sync(state, c)
+			if c.has("rider") and state.creature(str(c["rider"])).get("turn") is Dictionary:
+				state.creature(str(c["rider"]))["turn"]["moved"] = true
+		EventTypes.RIDE_STARTED:
+			Riding.link(state, c, d)
+		EventTypes.RIDE_ENDED:
+			Riding.unlink(state, c)
+			c["pos"] = d.get("to", c.get("pos", [0, 0])).duplicate()
+		EventTypes.MOUNT_READY:
+			if not c.is_empty():
+				c["turn"] = {"action": 1, "bonus": 1, "reaction": 1, "object": 1, "move_left": int(d.get("move", 30)), "move_total": int(d.get("move", 30)),
+					"attacks_left": 0, "moved": false, "ready_window": false}
+				c["rode_turn"] = int(d.get("turn_id", 0))
+				c["rode_round"] = int(d.get("round", 0))
+				c["rode_full"] = bool(d.get("full", false))
+				if c["rode_full"]:
+					c["turns_taken"] = int(c.get("turns_taken", 0)) + 1
 		EventTypes.ATTACK_DECLARED:
 			var att := state.creature(str(d.get("attacker_id", "")))
 			if att.get("turn") is Dictionary:
 				att["turn"].erase("run")      # rozběh platí jen pro útok hned po něm
 		EventTypes.FORCED_MOVEMENT:
 			c["pos"] = d.get("to", c.get("pos", [0, 0])).duplicate()
+			Riding.sync(state, c)
 		EventTypes.HP_MAX_CHANGED:
 			# U tvorů se skrytými HP (filtr viditelnosti) čísla chybí → nic neměnit.
 			if d.has("hp_max_after"):
@@ -260,6 +281,7 @@ static func _apply_override(state: CombatState, c: Dictionary, d: Dictionary) ->
 			c["temp_hp"] = int(after)
 		"pos":
 			c["pos"] = after.duplicate()
+			Riding.sync(state, c)
 		"side":
 			c["side"] = str(after)
 		"controller":

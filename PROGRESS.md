@@ -203,6 +203,12 @@ Poslední aktualizace: 2026-12-21
 - [x] Counterspell jako reakce s výzvou (záchrana CON, sesilatel přijde o akci, ne o slot).
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
+## Slunce a jízda (28. 12. 2026) – větev `slunce-a-jizda`
+
+- [x] Sluneční světlo (`Slunce` v osvětlení mapy, kouzlo Daylight): nevýhoda pro kobolda, spektru, wighta, wraitha a stín.
+  Daylight rozptýlí magickou tmu do 3. kruhu.
+- [x] Jízda: nasednutí, oř v jezdcově tahu, pády ze sedla, vypůjčený kůň od DM, ovládání i na telefonu.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

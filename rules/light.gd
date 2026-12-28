@@ -2,16 +2,16 @@
 # kouzlo Light…). Pro každé políčko dá úroveň 0 tma / 1 šero / 2 jasno; zdi a zavřené dveře světlo stíní.
 # Prázdné pole = všude jasno (mapa bez osvětlení se chová jako dřív a nic nepočítá).
 #
-# Data v mapě i v mřížce souboje: light = {ambient: "bright"|"dim"|"dark", sources: [{id, name, pos: [x, y], bright, dim, on, color}]}
-# (bright a dim = dosah ve stopách od zdroje, dim je celkový). Hráč místo zdrojů dostane masky {lit, dim, glow}.
+# Data v mapě i v mřížce souboje: light = {ambient: "sun"|"bright"|"dim"|"dark", sources: [{id, name, pos: [x, y], bright, dim, on, color, sun?}]}
+# (bright a dim = dosah ve stopách od zdroje, dim je celkový; sun = sluneční světlo, vadí koboldům a nemrtvým). Hráč místo zdrojů dostane masky {lit, dim, glow}.
 class_name LightMap
 extends RefCounted
 
 const DARK := 0
 const DIM := 1
 const BRIGHT := 2
-const AMBIENT := {"bright": BRIGHT, "dim": DIM, "dark": DARK}
-const AMBIENT_NAMES := {"bright": "Jasno", "dim": "Šero", "dark": "Tma"}
+const AMBIENT := {"sun": BRIGHT, "bright": BRIGHT, "dim": DIM, "dark": DARK}
+const AMBIENT_NAMES := {"sun": "Slunce", "bright": "Jasno", "dim": "Šero", "dark": "Tma"}
 const MAX_SOURCES := 200
 # Světla, která jde nést nebo postavit: [název, jasno ft, šero ft (celkem), barva]
 const SOURCES := {
@@ -20,7 +20,7 @@ const SOURCES := {
 	"lamp": {"name": "Lampa", "bright": 15, "dim": 45, "color": "#ffc27a"},
 	"hooded_lantern": {"name": "Lucerna", "bright": 30, "dim": 60, "color": "#ffcf8f"},
 	"light": {"name": "Kouzlo Light", "bright": 20, "dim": 40, "color": "#dfe9ff"},
-	"daylight": {"name": "Kouzlo Daylight", "bright": 60, "dim": 120, "color": "#fff6d8"},
+	"daylight": {"name": "Kouzlo Daylight", "bright": 60, "dim": 120, "color": "#fff6d8", "sun": true},
 	"campfire": {"name": "Oheň", "bright": 20, "dim": 40, "color": "#ff9448"},
 	"brazier": {"name": "Ohniště / koš", "bright": 30, "dim": 60, "color": "#ff9448"},
 }
@@ -55,12 +55,19 @@ static func normalize(l) -> Dictionary:
 		out["sources"].append({"id": id, "name": str(s.get("name", "")).left(40), "pos": [snappedf(p.x, 0.01), snappedf(p.y, 0.01)],
 			"bright": bright, "dim": clampi(int(s.get("dim", bright * 2)), bright, 600), "on": bool(s.get("on", true)),
 			"color": col if Color.html_is_valid(col) else "#ffab57"})
+		if bool(s.get("sun", false)):
+			out["sources"][-1]["sun"] = true
 	return out
 
 
 static func is_plain(l) -> bool:
-	# Osvětlení, které nic nemění (jasno) – do dat mřížky se nepřidává.
-	return not (l is Dictionary) or (str(l.get("ambient", "bright")) == "bright" and not l.has("lit"))
+	# Osvětlení, které nemění, co je vidět (jasno i slunce) – úrovně se nepočítají.
+	return not (l is Dictionary) or (int(AMBIENT.get(str(l.get("ambient", "bright")), BRIGHT)) == BRIGHT and not l.has("lit"))
+
+
+static func matters(l) -> bool:
+	# Má se osvětlení přidat do dat mřížky souboje? Slunce ano: nemění výhled, ale vadí citlivým tvorům.
+	return not is_plain(l) or (l is Dictionary and (str(l.get("ambient", "")) == "sun" or l.get("sources", []).any(func(s): return bool(s.get("sun", false)))))
 
 
 # --- Nesená světla ------------------------------------------------------------------------
@@ -69,7 +76,10 @@ static func carried(kind: String) -> Dictionary:
 	if not SOURCES.has(kind):
 		return {}
 	var s: Dictionary = SOURCES[kind]
-	return {"kind": kind, "name": s["name"], "bright": s["bright"], "dim": s["dim"], "color": s["color"]}
+	var out := {"kind": kind, "name": s["name"], "bright": s["bright"], "dim": s["dim"], "color": s["color"]}
+	if s.has("sun"):
+		out["sun"] = true
+	return out
 
 
 static func of_creature(c: Dictionary) -> Vector2i:
@@ -95,7 +105,38 @@ static func carriers(creatures: Array) -> Array:
 	return out
 
 
+static func sun_carriers(creatures: Array) -> Array:
+	# Totéž co carriers, ale jen sluneční světlo (kouzlo Daylight): [[políčko, velikost, jasno, šero], …].
+	var out: Array = []
+	for c in creatures:
+		var ls: Array = c.get("effects", []).filter(func(e): return str(e.get("kind", "")) == "light")
+		if c.get("light") is Dictionary:
+			ls.append(c["light"])
+		for l in ls:
+			if bool(l.get("sun", false)):
+				out.append([Creature.pos(c), Creature.size_cells(c), int(l.get("bright", 0)), int(l.get("dim", 0))])
+	return out
+
+
 # --- Výpočet -------------------------------------------------------------------------------
+
+static func in_sun(gd: Dictionary, g: TacticalGrid, carr: Array, cells: Array) -> bool:
+	# Svítí na některé z políček slunce? Celá mapa pod sluncem, nebo jasný okruh slunečního zdroje (zdi stíní).
+	var l = gd.get("light")
+	if l is Dictionary and str(l.get("ambient", "")) == "sun":
+		return true
+	var srcs: Array = (l.get("sources", []) as Array).filter(func(s): return bool(s.get("sun", false)) and bool(s.get("on", true))) if l is Dictionary else []
+	if srcs.is_empty() and carr.is_empty():
+		return false
+	var out := PackedByteArray()
+	out.resize(g.w * g.h)
+	for s in srcs:
+		var p := MapData.pt(s.get("pos", [0, 0]))
+		_add(g, out, Vector2i(floori(p.x), floori(p.y)), 1, p, int(s.get("bright", 0)), int(s.get("dim", 0)))
+	for c in carr:
+		_add(g, out, c[0], int(c[1]), Vector2(c[0]) + Vector2(c[1], c[1]) * 0.5, int(c[2]), int(c[3]))
+	return cells.any(func(c): return g.in_bounds(c) and out[g.idx(c)] == BRIGHT)
+
 
 static func levels(gd: Dictionary, g: TacticalGrid, carr: Array) -> PackedByteArray:
 	var l = gd.get("light")

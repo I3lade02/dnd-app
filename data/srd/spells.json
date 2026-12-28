@@ -5251,14 +5251,16 @@
     "stat": "light",
     "fields": {
      "bright": 60,
-     "dim": 120
+     "dim": 120,
+     "sun": true
     },
     "ends": {
      "type": "long"
     }
    }
   ],
-  "desc": "Hodinu svítí z předmětu u cíle: jasno 60 stop, šero dalších 60. Rozptýlí kouzelnou tmu do 3. kruhu (řeší DM)."
+  "dispels_dark": 60,
+  "desc": "Hodinu svítí z předmětu u cíle: jasno 60 stop, šero dalších 60. Je to sluneční světlo. Kouzelnou tmu do 3. kruhu v dosahu rozptýlí."
  },
  {
   "id": "dispel_magic",

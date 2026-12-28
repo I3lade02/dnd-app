@@ -118,6 +118,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		"wild_shape":
 			if str(actor.get("shape", "")) != "":
 				return "Už jsi ve zvířecí podobě."
+			if actor.has("mount"):
+				return "Nejdřív sesedni."
 			if bool(action.get("_cost_only", false)):
 				return ""
 			var form := str(action.get("form", ""))

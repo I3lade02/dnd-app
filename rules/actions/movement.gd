@@ -216,8 +216,10 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		seg_cost += cost
 		segment.append([nxt.x, nxt.y])
 		var hits: Array = []
+		var riding: Array = []
 		if not state.data.get("zones", {}).is_empty():
 			hits = Zones.entered(state, c, cur, nxt)
+			riding = Zones.entered(state, Riding.rider_of(state, c), cur, nxt) if c.has("rider") else []
 			for z in Zones.at(state, Creature.footprint(c, nxt)):
 				if not z.get("per_5ft", {}).is_empty():
 					thorns[z["id"]] = int(thorns.get(z["id"], 0)) + 1
@@ -227,7 +229,8 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 			# Vstup do zóny (Web, Grease…): účinek hned, pak pohyb pokračuje, pokud to jde.
 			eng.emit(state, ctx, EventTypes.MOVED, {"creature_id": cid, "path": segment, "cost_ft": seg_cost, "move_left": move_left})
 			_check_grapple_range(eng, state, ctx, cid)
-			var steps2: Array = _thorn_steps(state, cid, thorns) + hits.map(func(z): return Zones.hit_step(z, cid))
+			var steps2: Array = _thorn_steps(state, cid, thorns) + hits.map(func(z): return Zones.hit_step(z, cid)) \
+				+ riding.map(func(z): return Zones.hit_step(z, str(c["rider"])))
 			if path.size() > 0:
 				var cont2 := step.duplicate(true)
 				cont2["expect"] = [cur.x, cur.y]
@@ -249,7 +252,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 static func settle_space(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
 	# Kdo zůstal stát v prostoru jiného tvora (přerušený průchod, zvětšení při Wild Shape), uhne na nejbližší volné místo.
 	var c := state.creature(cid)
-	if c.is_empty() or Creature.is_dead(c):
+	if c.is_empty() or Creature.is_dead(c) or c.has("mount"):
 		return
 	var n := Creature.size_cells(c)
 	var pos := Creature.pos(c)
@@ -290,6 +293,15 @@ static func _forced(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	# Odstrčení přímo od zdroje o N buněk; zastaví se o zeď nebo tvora. Nevyvolává příležitostné útoky.
 	var c := state.creature(step["cid"])
 	if c.is_empty() or Creature.is_dead(c):
+		return CONT
+	if c.has("mount"):
+		# Jezdce odstrčení shodí ze sedla vedle oře.
+		ctx.push_front([{"op": "ride.fall", "cid": c["id"], "prone": false}])
+		return CONT
+	if c.has("rider") and not bool(step.get("_held", false)):
+		# Oř se hýbe proti své vůli: jezdec se musí udržet, pak se odstrčení dokončí.
+		step["_held"] = true
+		ctx.push_front([Riding.fall_check(str(c["rider"])), step])
 		return CONT
 	var src_pos: Vector2i
 	if step.has("from_cell"):

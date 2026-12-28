@@ -113,3 +113,55 @@ func test_normalize_and_uvtt_lights() -> void:
 	assert_eq(l["sources"].size(), 2)
 	assert_eq([l["sources"][0]["dim"], l["sources"][1]["bright"], l["sources"][1]["dim"]], [60, 600, 600])
 	assert_true(l["sources"][0]["id"] != l["sources"][1]["id"])
+
+
+func _sunny(ambient: String, extra: Array = [], order: Array = ["a", "k"]) -> Array:
+	var g := F.grid2(30, 10)
+	g["light"] = {"ambient": ambient, "sources": []}
+	var eng := F.engine()
+	return [eng, F.start(eng, [F.monster("kobold_warrior", "k", [2, 2]), F.hero("a", [3, 2])] + extra, g, order)]
+
+
+func _mode(s: Array) -> String:
+	var k: Dictionary = s[1].creature("k")
+	return str(AttackAction.attack_advantage(s[0], s[1], k, s[1].creature("a"), Creature.melee_attacks(k)[0])["mode"])
+
+
+func test_sunlight_hurts_the_sensitive() -> void:
+	assert_eq(_mode(_sunny("bright")), "none")
+	var s := _sunny("sun")
+	assert_eq(_mode(s), "dis", "kobold na slunci")
+	assert_eq(s[0].check_mode(s[1], s[1].creature("k"), "stealth")["mode"], "dis")
+	assert_eq(s[0].check_mode(s[1], s[1].creature("a"), "stealth")["mode"], "none", "člověku slunce nevadí")
+	assert_false(s[1].sun_hurts(s[1].creature("k"), true), "Sensitivity neplatí na záchrany")
+	assert_true(F.db().monster("shadow")["features"].has("sunlight_weakness"))
+	assert_true(s[1].light_levels().is_empty(), "výhled se kvůli slunci nepočítá")
+
+
+func test_sun_reaches_the_combat_grid() -> void:
+	var m: Dictionary = MapData.normalize({"version": 2, "grid": {"cols": 6, "rows": 6}, "light": {"ambient": "sun", "sources": []}})
+	assert_eq(MapData.grid_data(m).get("light", {}).get("ambient", ""), "sun")
+	m["light"]["ambient"] = "bright"
+	assert_false(MapData.grid_data(m).has("light"), "obyčejné jasno se nepřenáší")
+	assert_eq(LightMap.normalize({"ambient": "bright", "sources": [{"pos": [1, 1], "sun": true}]})["sources"][0]["sun"], true)
+
+
+func test_daylight_is_sunlight_and_kills_darkness() -> void:
+	var c := F.pc("cleric", "p", [8, 2], 5)
+	c["spells"].append("daylight")
+	var w := F.pc("warlock", "w", [14, 5], 5)
+	w["spells"].append("darkness")
+	w["side"] = "enemy"
+	var s := _sunny("bright", [w, c], ["w", "p", "a", "k"])
+	var r := F.act(s[0], s[1], "w", {"type": "cast", "spell_id": "darkness", "slot_level": 3, "point": [12, 5]})
+	assert_true(r["ok"], str(r["reason"]))
+	F.settle(s[0], s[1], r)
+	assert_eq(Zones.all(s[1]).size(), 1)
+	F.act(s[0], s[1], "w", {"type": "end_turn"})
+	assert_eq(_mode(s), "none")
+	r = F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "daylight", "slot_level": 3, "targets": ["p"]})
+	assert_true(r["ok"], str(r["reason"]))
+	F.settle(s[0], s[1], r)
+	assert_eq(Zones.all(s[1]).size(), 0, "tma se rozptýlila")
+	assert_true(s[1].creature("w").get("concentration", {}).is_empty())
+	assert_eq(_mode(s), "dis", "Daylight je slunce i pro kobolda")

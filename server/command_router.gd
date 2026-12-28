@@ -618,7 +618,16 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			if to.size() != 2 or not cs.grid().in_bounds(cell):
 				_err(conn_id, "bad_cell", "Neplatné pole.", rid)
 				return
-			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "pos", "target_id": cid, "before": cs.creature(cid).get("pos", [0, 0]), "after": [cell.x, cell.y]}, "all", g))
+			# Nikdo neskončí na někom jiném ani napůl ve zdi: když se tvor na pole nevejde, postaví se vedle.
+			var mv := cs.creature(cid).duplicate()
+			mv.erase("ride_n")
+			var taken := {}
+			for o in cs.creatures():
+				if o["id"] != cid and Creature.blocks_space(o):
+					for f in Creature.footprint(o):
+						taken[f] = true
+			var dest: Array = _free_area(cs.grid(), [cell.x, cell.y], taken, mv) if not Creature.is_dead(mv) else [cell.x, cell.y]
+			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "pos", "target_id": cid, "before": cs.creature(cid).get("pos", [0, 0]), "after": dest}, "all", g))
 		"end_turn":
 			var cur := cs.current_id()
 			var r := camp.engine.resolve(cs, cur, {"type": "end_turn", "_group": g}, camp.dice)

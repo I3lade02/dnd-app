@@ -346,6 +346,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	if not state.can_see(a, t):
 		dis = true
 		reasons.append("-nevidí cíl")
+	if state.sun_hurts(a):
+		dis = true
+		reasons.append("-slunce")
 	if Conditions.has(a, "poisoned"):
 		dis = true
 		reasons.append("-Poisoned")

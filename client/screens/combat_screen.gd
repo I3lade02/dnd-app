@@ -155,6 +155,10 @@ func _build() -> void:
 		_set_mode("attack", {"action": a, "targets": targets, "attack_id": ""})
 		_hint("Vyber cíl"))
 	actions.do_action.connect(_do_action)
+	actions.act_as.connect(func(cid):
+		actor_id = cid
+		grid.selected_cid = cid
+		_set_mode("", {}))
 	side.add_child(actions)
 	grid = GridView.new()
 	grid.cs = cs
@@ -241,7 +245,9 @@ func _on_changed() -> void:
 	grid.sync_from_state()
 	init_bar.rebuild()
 	if cs.can_control(cur):
-		actor_id = cur
+		# Kdo hraje za svého oře, zůstane u něj, dokud trvá jezdcův tah
+		if not (cs.creature(actor_id).has("rider") and str(cs.creature(actor_id)["rider"]) == cur):
+			actor_id = cur
 	elif actor_id == "" or not cs.can_control(actor_id):
 		var mine := cs.my_creature_ids()
 		actor_id = mine[0] if mine.size() > 0 else ""
@@ -419,8 +425,8 @@ func _refresh_overlays() -> void:
 	grid.range_ft = 0
 	grid.dm_mode_text = ""
 	var st := cs.combat_state()
-	var actor := st.creature(actor_id)
-	var my_turn := actor_id != "" and st.current_id() == actor_id and cs.prompt.is_empty()
+	var actor := st.creature(_mover(st) if mode == "" else actor_id)
+	var my_turn := actor_id != "" and st.acts_now(actor_id) and cs.prompt.is_empty()
 	match mode:
 		"":
 			if my_turn and int(actor.get("turn", {}).get("move_left", 0)) > 0 and Creature.is_active(actor):
@@ -457,6 +463,12 @@ func _refresh_overlays() -> void:
 	grid.queue_redraw()
 
 
+func _mover(st: CombatState) -> String:
+	# Kým hýbe klik na mapu: jezdec v sedle vede svého oře.
+	var m := str(st.creature(actor_id).get("mount", ""))
+	return m if m != "" and Riding.acts_with_rider(st, st.creature(m)) else actor_id
+
+
 func _refresh_touch_bar() -> void:
 	# Pruh dole na mapě: co se právě vybírá, potvrzení a zrušení (jen dotyk a úzká obrazovka).
 	if _touch_bar == null:
@@ -473,7 +485,7 @@ func _refresh_touch_bar() -> void:
 					text += " – " + grid.path_warn
 				ok_text = "Jít"
 				var to := pending_move
-				ok = func(): _act({"type": "move", "to": [to.x, to.y]})
+				ok = func(): _move_to(to)
 		"attack", "help":
 			text = "Klepni na cíl"
 		"spell":
@@ -543,13 +555,19 @@ func _on_door_clicked(did: String, _button: int) -> void:
 	_act({"type": "door", "door_id": did})
 
 
-func _act(action: Dictionary) -> void:
-	send.emit(Protocol.ACTION_REQUEST, {"actor_id": actor_id, "action": action})
+func _act(action: Dictionary, who: String = "") -> void:
+	send.emit(Protocol.ACTION_REQUEST, {"actor_id": who if who != "" else actor_id, "action": action})
 	_set_mode("", {})
 
 
+func _move_to(cell: Vector2i) -> void:
+	_act({"type": "move", "to": [cell.x, cell.y]}, _mover(cs.combat_state()))
+
+
 func _do_action(action: Dictionary) -> void:
-	if action.get("type", "") == "end_turn" and not cs.can_control(cs.current_id()):
+	if action.get("type", "") == "end_turn":
+		if cs.can_control(cs.current_id()):
+			_act(action, cs.current_id())      # tah končí jezdec, i když je zrovna vybraný oř
 		return
 	_act(action)
 
@@ -675,7 +693,7 @@ func _on_cell_hovered(cell: Vector2i) -> void:
 
 func _preview_path(cell: Vector2i) -> void:
 	var st := cs.combat_state()
-	var actor := st.creature(actor_id)
+	var actor := st.creature(_mover(st))
 	grid.path = []
 	grid.path_warn = ""
 	if actor.is_empty() or not grid.move_cells.has(cell):
@@ -706,13 +724,34 @@ func _preview_path(cell: Vector2i) -> void:
 	grid.queue_redraw()
 
 
-func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+func _pick_pair(ids: Array, cb: Callable) -> void:
+	var m := PopupMenu.new()
+	for i in ids.size():
+		m.add_item(str(cs.creature(ids[i]).get("name", "")), i)
+	m.id_pressed.connect(func(i): cb.call(str(ids[i])))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	add_child(m)
+	m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10)))
+
+
+func _on_cell_clicked(cell: Vector2i, button: int, pick: String = "") -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		if mode != "" or pending_move.x >= 0:
 			_set_mode("", {})
 		return
 	var st := cs.combat_state()
 	var clicked := st.creature_at(cell)
+	# Jezdec sdílí prostor s ořem: když jde vybrat oba, zeptá se appka, koho myslíš.
+	var top := str(st.creature(clicked).get("rider", ""))
+	if top != "" and not st.creature(top).is_empty():
+		if mode in ["attack", "spell", "help"] and not bool(mode_data.get("area", false)):
+			var can: Array = [top, clicked].filter(func(x): return mode == "help" or mode_data.get("targets", []).has(x))
+			if can.size() > 1 and pick == "":
+				_pick_pair(can, func(id): _on_cell_clicked(cell, button, id))
+				return
+			clicked = pick if pick != "" else (str(can[0]) if can.size() == 1 else clicked)
+		elif mode == "" and grid.selected_cid == clicked:
+			clicked = top      # druhý klik na totéž místo vybere jezdce
 	match mode:
 		"attack":
 			if clicked != "" and mode_data.get("targets", []).has(clicked):
@@ -768,7 +807,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	# Výchozí režim: pohyb nebo výběr tvora
 	if grid.move_cells.has(cell) and clicked == "":
 		if pending_move == cell:
-			_act({"type": "move", "to": [cell.x, cell.y]})
+			_move_to(cell)
 			return
 		pending_move = cell
 		_preview_path(cell)

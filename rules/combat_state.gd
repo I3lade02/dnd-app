@@ -79,6 +79,11 @@ func current() -> Dictionary:
 	return creature(current_id())
 
 
+func acts_now(cid: String) -> bool:
+	# Je na tahu tenhle tvor, nebo oř, kterého vede jezdec na tahu?
+	return current_id() == cid or Riding.acts_with_rider(self, creature(cid))
+
+
 func is_active() -> bool:
 	return bool(data.get("active", false))
 
@@ -197,6 +202,22 @@ func light_levels() -> PackedByteArray:
 	return LightMap.levels(data["grid"], grid(), LightMap.carriers(creatures()))
 
 
+func in_sunlight(c: Dictionary) -> bool:
+	# Stojí tvor na slunci (mapa pod sluncem, kouzlo Daylight)? Magická tma a hustá mlha ho zastíní.
+	if c.is_empty():
+		return false
+	var cells := Creature.footprint(c)
+	if not data.get("zones", {}).is_empty():
+		var obs := Zones.obscured_cells(Zones.all(self), false)
+		cells = cells.filter(func(x): return not obs.has(x))
+	return LightMap.in_sun(data.get("grid", {}), grid(), LightMap.sun_carriers(creatures()), cells)
+
+
+func sun_hurts(c: Dictionary, save: bool = false) -> bool:
+	# Nevýhoda na slunci: Sunlight Sensitivity (útoky a ověření), Sunlight Weakness (i záchrany).
+	return (Creature.has_feature(c, "sunlight_weakness") or (not save and Creature.has_feature(c, "sunlight_sensitivity"))) and in_sunlight(c)
+
+
 func can_see(viewer: Dictionary, target: Dictionary) -> bool:
 	# Vidí, když je výhled, tvor není oslepený, cíl není neviditelný a není ve tmě mimo dosah darkvision.
 	# Blindsight a truesight platí ve svém dosahu i bez světla a proti neviditelným (blindsight i pro oslepené).
@@ -259,7 +280,8 @@ func someone_in_doorway(door_id: String) -> bool:
 
 func cover_between(attacker: Dictionary, target: Dictionary) -> int:
 	var cells := nearest_cells(attacker, target)
-	var others := creature_cells([attacker["id"], target["id"]])
+	# Jezdec a jeho oř si navzájem nekryjí výhled
+	var others := creature_cells([attacker["id"], target["id"], attacker.get("mount", ""), target.get("mount", ""), attacker.get("rider", ""), target.get("rider", "")])
 	var blockers := {}
 	for k in others:
 		blockers[k] = true

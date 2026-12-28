@@ -77,6 +77,13 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return _b("» Na tahu: %s" % name_of(cs, str(d.get("creature_id", ""))), UISkin.ACCENT2)
 		"moved":
 			return "%s se přesouvá (%d ft)" % [name_of(cs, str(d.get("creature_id", ""))), int(d.get("cost_ft", 0))]
+		"ride_started":
+			return "%s nasedá na %s" % [name_of(cs, str(d.get("creature_id", ""))), name_of(cs, str(d.get("mount_id", "")))]
+		"ride_ended":
+			var rw := name_of(cs, str(d.get("creature_id", "")))
+			return _b("%s padá ze sedla!" % rw, UISkin.DANGER) if bool(d.get("fell", false)) else "%s sesedá" % rw
+		"mount_ready":
+			return ""
 		"forced_movement":
 			var fw := name_of(cs, str(d.get("creature_id", "")))
 			return "%s ustupuje na volné místo" % fw if str(d.get("reason", "")) == "space" else "%s je odhozen/a" % fw

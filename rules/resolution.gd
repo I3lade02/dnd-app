@@ -16,6 +16,7 @@ var vars: Dictionary = {}
 var prompt: Dictionary = {}
 var answer: Dictionary = {}
 var has_answer: bool = false
+var manual := false          # ruční zásah DM: přidané kroky už nikdo neprovede, účinky musí nastat hned
 
 
 func push_front(new_steps: Array) -> void:
