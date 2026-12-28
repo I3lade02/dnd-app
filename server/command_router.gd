@@ -1000,7 +1000,13 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs.append(camp.emit(Exploration.TOKEN_REMOVED, {"token_id": str(p["token_id"])}, "all", g))
 		"send_handout":
 			var htext := str(p.get("text", "")).strip_edges().left(4000)
-			if htext == "":
+			var himg := {}
+			if str(p.get("asset_id", "")) != "":
+				himg = core.map_background(uid, camp.id, str(p["asset_id"]))
+				if himg.is_empty():
+					_err(conn_id, "no_asset", "Obrázek handoutu na serveru není – nahraj ho znovu.", rid)
+					return
+			if htext == "" and himg.is_empty():
 				_err(conn_id, "empty", "Handout je prázdný.", rid)
 				return
 			var hto := str(p.get("to", ""))
@@ -1010,6 +1016,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			var ho := {"id": "ho_%d" % (camp.seq + 1), "title": str(p.get("title", "")).strip_edges().left(80), "text": htext,
 				"to": hto, "kind": "read_aloud" if str(p.get("kind", "")) == "read_aloud" else "handout",
 				"ts": int(Time.get_unix_time_from_system())}
+			if not himg.is_empty():
+				ho["image"] = himg
 			evs.append(camp.emit(Exploration.HANDOUT_SENT, {"handout": ho}, "all" if hto == "" else "dm+player:" + hto, g))
 		"save_wiki":
 			var wo: Dictionary = p.get("obj", {}).duplicate(true)

@@ -534,3 +534,6 @@ Pro změny map vznikla větev `maps-v2`.
   a Wizard celý seznam kouzel (Wizard i jeden cantrip), Paladin a Ranger jedno kouzlo, Fighter a Barbarian jednu zbraň
   Weapon Mastery, Paladin, Ranger a Rogue všechny, Druid i krajinu kruhu. Odpočinek nastaví postavě `rest_open`, první uložená změna
   ho zruší; DM může přípravu měnit kdykoli. V souboji to nejde. Bard, Sorcerer a Warlock mění kouzla jen při postupu.
+- **HAN-1 – handout s obrázkem.** DM ho vybere ze souboru, klient ho zmenší na 1600 px (WebP) a nahraje stejnou cestou jako
+  mapy. Stáhnout ho smí DM a hráči, kterým byl handout poslaný. Text může chybět. Na TV (režim stolu) se ukáže, jen když
+  je pro všechny.

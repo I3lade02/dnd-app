@@ -316,3 +316,28 @@ func test_unrelated_campaign_cannot_link_background_by_id() -> void:
 	assert_false(core.asset_allowed(core.user_of(1)["id"], aid))
 	assert_eq(_upload(core, 1, bytes)["t"], Protocol.OK)
 	assert_true(core.asset_allowed(core.user_of(1)["id"], aid))
+
+
+func test_handout_image_access() -> void:
+	var core := _setup()
+	core.connect_client(3)
+	_msg(core, 3, Protocol.AUTH_DEV, {"username": "hrac2"})
+	_msg(core, 3, Protocol.CAMPAIGN_OPEN, {"campaign_id": "demo", "last_seq": 0})
+	var id := str(_upload(core, 1, _png(40, 30, 21))["p"]["asset_id"])
+	var p1 := str(core.user_of(2)["id"])
+	assert_eq(_msg(core, 2, Protocol.ASSET_GET, {"asset_id": id})["p"].get("code", ""), "no_asset", "před odesláním nic")
+	assert_eq(_msg(core, 1, "dm.send_handout", {"title": "x", "text": ""})["p"].get("code", ""), "empty")
+	assert_eq(_msg(core, 1, "dm.send_handout", {"title": "x", "asset_id": "0".repeat(64)})["p"].get("code", ""), "no_asset")
+	assert_eq(_msg(core, 1, "dm.send_handout", {"title": "Mapa k pokladu", "asset_id": id, "to": p1})["t"], Protocol.OK, "stačí obrázek bez textu")
+	var h: Dictionary = core.get_campaign("demo").state["handouts"].values().back()
+	assert_eq([int(h["image"]["width_px"]), int(h["image"]["height_px"])], [40, 30])
+	assert_true(core.asset_allowed(p1, id), "adresát obrázek stáhne")
+	assert_false(core.asset_allowed(str(core.user_of(3)["id"]), id), "jiný hráč ne")
+	_msg(core, 1, "dm.send_handout", {"title": "Všem", "asset_id": id})
+	assert_true(core.asset_allowed(str(core.user_of(3)["id"]), id))
+
+
+func test_handout_shrink() -> void:
+	var img := Image.create(3200, 800, false, Image.FORMAT_RGB8)
+	var out := AssetStore.load_image(HandoutView.shrink(img), "image/webp")
+	assert_eq([out.get_width(), out.get_height()], [1600, 400])

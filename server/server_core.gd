@@ -273,7 +273,8 @@ func _handle_asset(conn_id: int, user: Dictionary, t: String, p: Dictionary, rid
 
 
 func asset_allowed(uid: String, asset_id: String) -> bool:
-	# DM kampaně, ke které asset patří, vždycky; hráč jen u map, které jsou aktivní nebo je družina už viděla.
+	# DM kampaně, ke které asset patří, vždycky; hráč jen u map, které jsou aktivní nebo je družina už viděla,
+	# a u obrázků z handoutů, které dostal.
 	for cid in assets.info(asset_id).get("campaign_ids", []):
 		var camp := get_campaign(str(cid))
 		if camp == null or not camp.is_member(uid):
@@ -283,6 +284,9 @@ func asset_allowed(uid: String, asset_id: String) -> bool:
 		var world: Dictionary = camp.state.get("world", {})
 		if WestMarches.player_background(world).get("asset_id") == asset_id:
 			return true
+		for ho in camp.state.get("handouts", {}).values():
+			if ho.get("image") is Dictionary and str(ho["image"].get("asset_id", "")) == asset_id and str(ho.get("to", "")) in ["", uid]:
+				return true
 		var cmid := str(camp.combat.data.get("map_id", "")) if camp.combat.is_active() else ""
 		for mid in AssetStore.map_ids_using(camp.state, asset_id):
 			if AssetStore.player_may_see_map(camp.state, mid, cmid):

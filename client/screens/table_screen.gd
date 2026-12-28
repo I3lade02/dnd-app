@@ -15,6 +15,8 @@ var title_l: Label
 var wait_l: Label
 var read_panel: PanelContainer
 var read_text: Label
+var read_box: VBoxContainer
+var _read_img: TextureRect = null
 var _read_t := 0.0
 var _mode := ""
 
@@ -84,7 +86,10 @@ func _build() -> void:
 	read_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	read_text.add_theme_font_size_override("font_size", 30)
 	read_text.add_theme_color_override("font_color", Color(0.96, 0.92, 0.8))
-	read_panel.add_child(read_text)
+	read_box = VBoxContainer.new()
+	read_box.add_theme_constant_override("separation", 16)
+	read_box.add_child(read_text)
+	read_panel.add_child(read_box)
 	read_panel.visible = false
 	read_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(read_panel)
@@ -137,8 +142,15 @@ func _show_read(h: Dictionary) -> void:
 	var t := str(h.get("text", ""))
 	if str(h.get("title", "")) != "":
 		t = str(h["title"]) + "\n\n" + t
-	read_text.text = t
+	if _read_img != null and is_instance_valid(_read_img):
+		_read_img.queue_free()
+	_read_img = null
+	if h.get("image") is Dictionary:
+		_read_img = HandoutView.image_view(h["image"], Vector2(size.x * 0.7, size.y * 0.6))
+		read_box.add_child(_read_img)
+		read_box.move_child(_read_img, 0)
+	read_text.text = t.strip_edges()
 	read_text.custom_minimum_size = Vector2(minf(size.x * 0.7, 1100), 0)
 	read_panel.visible = true
 	read_panel.modulate.a = 1.0
-	_read_t = 12.0 + t.length() / 15.0
+	_read_t = (30.0 if _read_img != null else 12.0) + t.length() / 15.0

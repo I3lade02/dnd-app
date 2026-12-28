@@ -189,6 +189,7 @@ Poslední aktualizace: 2026-12-21
   Moonbeam, Silence.
 - [x] Hody z chatu (`/r 2d6+3`, `/rs` jen pro DM, `/s` šepot) a tlačítko „Kostky“.
 - [x] Změna přípravy po dlouhém odpočinku (kouzla, Weapon Mastery, krajina druida) – tlačítko na kartě postavy.
+- [x] Handouty s obrázkem (mapa k pokladu, dopis, podoba NPC), i v režimu stolu.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

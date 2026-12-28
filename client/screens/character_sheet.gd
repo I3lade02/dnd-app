@@ -91,8 +91,8 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 			v.add_child(UITheme.label("Další úroveň při %d XP (chybí %d)." % [nxt, nxt - int(ch.get("xp", 0))], 13, UISkin.TEXT_DIM))
 	if editable and (dm or bool(ch.get("rest_open", false))) and not CharacterBuilder.rest_changes(ch, db).is_empty():
 		var rp := UITheme.button("Změnit přípravu", func(): rest_prep.emit(str(ch.get("id", ""))), "Připravená kouzla, Weapon Mastery a podobné volby")
-		v.add_child(UITheme.hbox([rp, UITheme.label("Po dlouhém odpočinku můžeš vyměnit přípravu." if bool(ch.get("rest_open", false))
-			else "Hráč to může jednou po každém dlouhém odpočinku.", 13, UISkin.TEXT_DIM)]))
+		v.add_child(UITheme.hbox([rp, UITheme.expand(UITheme.label("Po dlouhém odpočinku můžeš vyměnit přípravu." if bool(ch.get("rest_open", false))
+			else "Hráč to může jednou po každém dlouhém odpočinku.", 13, UISkin.TEXT_DIM))]))
 	# Vlastnosti a záchrany
 	var g := GridContainer.new()
 	g.columns = 6
