@@ -530,3 +530,7 @@ Pro změny map vznikla větev `maps-v2`.
   a autor, `/s text` šepot DM (DM: `/s jméno text`). Hází server. Neznámý příkaz se neodešle, vrátí nápovědu.
   Hod z chatu nic nemění ve hře – útoky a záchrany dál jdou přes akce a „Žádost o hod“.
 - **CHT-2 – text od lidí v logu** se zbaví hranatých závorek, aby nešlo psát BBCode (obrázky, barvy, odkazy).
+- **ODP-1 – příprava po dlouhém odpočinku.** Co a kolik jde vyměnit, je v `classes.json` (`rest_change`): Cleric, Druid
+  a Wizard celý seznam kouzel (Wizard i jeden cantrip), Paladin a Ranger jedno kouzlo, Fighter a Barbarian jednu zbraň
+  Weapon Mastery, Paladin, Ranger a Rogue všechny, Druid i krajinu kruhu. Odpočinek nastaví postavě `rest_open`, první uložená změna
+  ho zruší; DM může přípravu měnit kdykoli. V souboji to nejde. Bard, Sorcerer a Warlock mění kouzla jen při postupu.

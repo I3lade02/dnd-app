@@ -53,6 +53,20 @@ func _initialize() -> void:
 			if not before.has(k):
 				ids[spec[0]] = k
 	print("postavy: ", ids)
+	cm.send("dm.long_rest", {})
+	await _wait(0.4)
+	cm._show_sheet(ids["druid"])
+	await _wait(0.4)
+	await _shot("r_sheet")
+	cm._close_overlay()
+	for c in ["druid", "paladin"]:
+		RestPrepDialog.open(cm.ui, cm.db, cs.campaign["characters"][ids[c]], func(t, p): cm.send(t, p))
+		await _wait(0.4)
+		await _shot("r_%s" % c)
+		for n in cm.ui.get_children():
+			if n is ConfirmationDialog:
+				n.queue_free()
+		await _wait(0.2)
 	for c in ["fighter", "warlock"]:
 		LevelUpDialog.open(cm.ui, cm.db, cs.campaign["characters"][ids[c]], func(t, p): cm.send(t, p))
 		await _wait(0.4)

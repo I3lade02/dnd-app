@@ -286,7 +286,9 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		Campaign.CHARACTER_LEVELED:
 			return _b("» %s postupuje na úroveň %d! (HP max +%d)" % [str(d.get("name", "")), int(d.get("level", 0)), int(d.get("hp_gain", 0))], UISkin.OK)
 		Campaign.REST_TAKEN:
-			return _b("Družina si dává %s odpočinek" % ("dlouhý" if str(d.get("kind", "")) == "long_rest" else "krátký"), UISkin.ACCENT)
+			var hint: bool = not cs.is_dm() and d.get("characters", {}).values().any(func(x): return x is Dictionary and bool(x.get("rest_open", false)) and str(x.get("owner_user_id", "")) == cs.user_id())
+			return _b("Družina si dává %s odpočinek" % ("dlouhý" if str(d.get("kind", "")) == "long_rest" else "krátký"), UISkin.ACCENT) \
+				+ (" – na kartě postavy si můžeš změnit přípravu" if hint else "")
 		Campaign.MEMBER_JOINED:
 			return _b("%s se přidává ke kampani" % str(d.get("username", "")), UISkin.ACCENT2)
 		Exploration.STARTED:

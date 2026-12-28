@@ -49,6 +49,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_update(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LEVEL_UP:
 			_char_level_up(conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_PREPARE:
+			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_LIGHT:
 			_char_light(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_RESOURCE:
@@ -227,6 +229,30 @@ func _char_resource(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: D
 			sl[k]["current"] = mini(int(sl[k]["max"]), int(sl[k]["current"]) + int(ceil(int(sl[k]["max"]) / 2.0)))
 		c2["slots"] = sl
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": c2}, "all")])
+	_ok(conn_id, rid)
+
+
+func _char_prepare(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
+	# Nová příprava po dlouhém odpočinku (kouzla, Weapon Mastery, krajina druida). Hráč jednou za odpočinek, DM kdykoli.
+	var old: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
+	if old.is_empty() or (str(old.get("owner_user_id", "")) != uid and not is_dm):
+		_err(conn_id, "not_owner", "To není tvoje postava.", rid)
+		return
+	if not is_dm and not bool(old.get("rest_open", false)):
+		_err(conn_id, "no_rest", "Přípravu jde změnit po dlouhém odpočinku.", rid)
+		return
+	if camp.combat.is_active() and camp.combat.has_creature("pc_" + str(old["id"])):
+		_err(conn_id, "in_combat", "Přípravu jde změnit až po souboji.", rid)
+		return
+	var db: ContentDB = camp.engine.content
+	var changes: Dictionary = p["changes"] if p.get("changes") is Dictionary else {}
+	var ch := CharacterBuilder.with_rest_changes(old, changes, db)
+	var errs := CharacterBuilder.rest_change_errors(old, ch, db)
+	if errs.size() > 0:
+		_err(conn_id, "invalid_character", "\n".join(errs), rid)
+		return
+	ch.erase("rest_open")
+	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch}, "all")])
 	_ok(conn_id, rid)
 
 
@@ -1235,6 +1261,8 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 			c["conditions"] = conds
 			c["death_saves"] = {"s": 0, "f": 0}
 			c["mage_armor"] = false
+			if not CharacterBuilder.rest_changes(c, db).is_empty():
+				c["rest_open"] = true      # hráč si může změnit přípravu
 		else:
 			# Krátký: utratí kostky životů, dokud chybí HP (výchozí chování, DM může HP upravit).
 			var die := int(str(hd.get("die", "d8")).substr(1))

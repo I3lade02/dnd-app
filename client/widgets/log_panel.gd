@@ -30,7 +30,7 @@ func _init() -> void:
 	text.add_theme_font_size_override("bold_font_size", UITheme.SIZE_SMALL)
 	add_child(text)
 	_chat = LineEdit.new()
-	_chat.placeholder_text = "Zpráva, nebo hod: /r 2d6+3"
+	_chat.placeholder_text = "Zpráva nebo /r 2d6+3"
 	_chat.tooltip_text = "Enter = poslat. /r 2d6+3 popis = hod pro všechny, /r 1d20+5 výhoda, /rs 1d20 = vidí jen DM, /s text = šepot"
 	_chat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_chat.text_submitted.connect(func(t):

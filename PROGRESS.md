@@ -188,6 +188,7 @@ Poslední aktualizace: 2026-12-21
 - [x] Oblasti kouzel na mapě: Darkness, Fog Cloud, Web, Entangle, Grease, Sleet Storm, Stinking Cloud, Spike Growth,
   Moonbeam, Silence.
 - [x] Hody z chatu (`/r 2d6+3`, `/rs` jen pro DM, `/s` šepot) a tlačítko „Kostky“.
+- [x] Změna přípravy po dlouhém odpočinku (kouzla, Weapon Mastery, krajina druida) – tlačítko na kartě postavy.
 - [x] Noční zálohy na jiný uzel: skripty a manifesty (nenasazené), obnova; bezpečnější zápis souborů.
 
 ## Známé chyby a omezení

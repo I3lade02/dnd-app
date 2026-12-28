@@ -9,6 +9,7 @@
 class_name CharacterBuilder
 extends RefCounted
 
+const REST_NAMES := {"prepared": "Připravená kouzla", "cantrips": "Cantripy", "weapon_masteries": "Weapon Mastery", "pick:land": "Krajina kruhu"}
 const STANDARD_ARRAY := [15, 14, 13, 12, 10, 8]
 const MAX_LEVEL := 5   # úrovně 1–5 (data povolání a podtříd)
 const ASI_LEVEL := 4
@@ -194,6 +195,64 @@ static func with_level_changes(old: Dictionary, changes: Dictionary, db: Content
 	return ch
 
 
+# --- Změny po dlouhém odpočinku ---------------------------------------------------------------
+
+static func rest_changes(ch: Dictionary, db: ContentDB) -> Dictionary:
+	# Co smí postava po dlouhém odpočinku změnit a kolik položek: {prepared, cantrips, weapon_masteries, "pick:klíč"}.
+	var cls := db.klass(str(ch.get("class", "")))
+	var rc: Dictionary = cls.get("rest_change", {})
+	var out := {}
+	for k in rc:
+		var key := str(k)
+		var has := false
+		if key.begins_with("pick:"):
+			has = pick_defs(ch, db).any(func(p): return "pick:" + str(p["key"]) == key)
+		elif key == "weapon_masteries":
+			has = mastery_need(cls, level_of(ch)) > 0
+		else:
+			has = ch.get(key, []) is Array and ch.get(key, []).size() > 0
+		if has:
+			out[key] = int(rc[k])
+	return out
+
+
+static func rest_value(ch: Dictionary, key: String) -> Array:
+	if key.begins_with("pick:"):
+		return picked(ch, key.substr(5)).duplicate()
+	var v = ch.get(key, [])
+	return v.duplicate() if v is Array else []
+
+
+static func with_rest_changes(old: Dictionary, changes: Dictionary, db: ContentDB) -> Dictionary:
+	# Postava s novou přípravou; bere jen to, co se po odpočinku měnit smí.
+	var ch: Dictionary = old.duplicate(true)
+	for key in rest_changes(old, db):
+		if not (changes.get(key) is Array):
+			continue
+		var v: Array = changes[key].map(func(x): return str(x))
+		if key.begins_with("pick:"):
+			if not (ch.get("picks") is Dictionary):
+				ch["picks"] = {}
+			ch["picks"][key.substr(5)] = v
+		else:
+			ch[key] = v
+	return ch
+
+
+static func rest_change_errors(old: Dictionary, new: Dictionary, db: ContentDB) -> Array:
+	# Pravidla počtu změn + běžná kontrola postavy (chyby, které měla už předtím, změnu neblokují).
+	var errs: Array = []
+	var lim := rest_changes(old, db)
+	for key in lim:
+		var before := rest_value(old, key)
+		var fresh := rest_value(new, key).filter(func(x): return not before.has(x)).size()
+		if fresh > int(lim[key]):
+			errs.append("%s: po odpočinku jde vyměnit jen %d." % [str(REST_NAMES.get(key, key)), int(lim[key])])
+	var known := validate(old, db)
+	errs.append_array(validate(new, db).filter(func(e): return not known.has(e)))
+	return errs
+
+
 static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	# Vrátí seznam chyb (česky); prázdný = v pořádku.
 	var errs: Array = []
@@ -265,7 +324,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	var picks: Array = ch.get("skills", [])
 	var sc: Dictionary = cls.get("skill_choices", {})
 	if picks.size() != int(sc.get("count", 0)):
-		errs.append("Vyber %d dovednosti povolání." % int(sc.get("count", 0)))
+		errs.append("Vyber dovednosti povolání (%d)." % int(sc.get("count", 0)))
 	for s in picks:
 		if not skill_list(cls).has(s):
 			errs.append("Dovednost %s není na seznamu povolání." % s)
@@ -292,7 +351,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 	var expv: Array = ch.get("expertise", [])
 	if expv.size() != exp_n:
 		if exp_n > 0:
-			errs.append("Vyber %d dovednosti pro Expertise." % exp_n)
+			errs.append("Vyber dovednosti pro Expertise (%d)." % exp_n)
 	for s in expv:
 		if not prof.has(s):
 			errs.append("Expertise jen pro dovednosti, které ovládáš.")
@@ -312,7 +371,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 			errs.append("Skilled: vyber 3 dovednosti.")
 	var wm_n := mastery_need(cls, level_of(ch))
 	if wm_n > 0 and ch.get("weapon_masteries", []).size() != wm_n:
-		errs.append("Vyber %d zbraní pro Weapon Mastery." % wm_n)
+		errs.append("Vyber zbraně pro Weapon Mastery (%d)." % wm_n)
 	for w in ch.get("weapon_masteries", []):
 		var wd := db.weapon(str(w))
 		if wd.is_empty():
@@ -329,7 +388,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 		var avail_c := db.spells_for_class(list, 0).size()
 		var cantrips: Array = ch.get("cantrips", [])
 		if cantrips.size() != mini(need_c, avail_c):
-			errs.append("Vyber %d cantripy." % mini(need_c, avail_c))
+			errs.append("Vyber cantripy (%d)." % mini(need_c, avail_c))
 		for s in cantrips:
 			var sd := db.spell(str(s))
 			if sd.is_empty() or int(sd.get("level", 0)) != 0 or not sd.get("classes", []).has(list):
@@ -344,13 +403,13 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 			var book: Array = ch.get("spellbook", [])
 			var need_book := mini(spellbook_size(cls, level_of(ch), subclass_of(ch, db)), pool.size())
 			if book.size() != need_book:
-				errs.append("Kniha kouzel: vyber %d kouzel." % need_book)
+				errs.append("Vyber kouzla do knihy (%d)." % need_book)
 			for s in book:
 				if not pool.has(s):
 					errs.append("Kouzlo %s do knihy nepatří (kruh / seznam)." % s)
 			pool = book
 		if prepared.size() != mini(need_p, pool.size()):
-			errs.append("Připrav %d kouzla." % mini(need_p, pool.size()))
+			errs.append("Vyber připravená kouzla (%d)." % mini(need_p, pool.size()))
 		for s in prepared:
 			if not pool.has(s):
 				errs.append("Kouzlo %s nelze připravit." % s)
