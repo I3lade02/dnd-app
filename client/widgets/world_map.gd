@@ -26,6 +26,10 @@ var world: Dictionary = {}:
 var dm := false
 var selected_pin := ""
 var hover := Vector2i(-1, -1)
+var party := Vector2i(-1, -1)      # kde je družina (cestování)
+var goal := Vector2i(-1, -1)
+var trail: Array = []              # kudy už šla
+var plan: Array = []               # naplánovaná trasa (jen DM)
 var brush := 0                 # poloměr štětce terénu (0 = 1 buňka), -1 = žádný náhled
 var cam := Vector2(20, 20)
 var zoom := 1.0
@@ -33,6 +37,7 @@ var touch := TouchNav.new()     # hráč na telefonu: posun a přiblížení prs
 var _pan := false
 var _painting := false
 var _centered := false
+var _moved := false            # uživatel si ji posunul nebo přiblížil
 var _fog_rows: Array = []
 var _fog_tex: ImageTexture
 
@@ -61,8 +66,8 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(func():
-		if not _centered and size.x > 10:
-			center())
+		if (not _centered or not _moved) and size.x > 10:
+			center())      # dokud mapu nikdo neposunul, drží se celá ve výřezu
 
 
 func center() -> void:
@@ -99,6 +104,7 @@ func _touch_tap(at: Vector2) -> void:
 
 
 func _touch_pan(d: Vector2) -> void:
+	_moved = true
 	cam += d
 	queue_redraw()
 
@@ -126,6 +132,7 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
 		if _pan:
+			_moved = true
 			cam += mm.relative
 			queue_redraw()
 		var c2 := to_cell(mm.position)
@@ -137,11 +144,13 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMagnifyGesture:
 		_zoom_at(get_local_mouse_position(), (ev as InputEventMagnifyGesture).factor)
 	elif ev is InputEventPanGesture:
+		_moved = true
 		cam -= (ev as InputEventPanGesture).delta * 12.0
 		queue_redraw()
 
 
 func _zoom_at(p: Vector2, f: float) -> void:
+	_moved = true
 	var nz := clampf(zoom * f, 0.05, 3.0)
 	cam = p - (p - cam) * (nz / zoom)
 	zoom = nz
@@ -191,6 +200,7 @@ func _draw() -> void:
 		var tp := ctr + Vector2(-tw / 2.0, rad + fs + 2)
 		draw_rect(Rect2(tp - Vector2(3, fs), Vector2(tw + 6, fs + 5)), Color(0, 0, 0, 0.55))
 		draw_string(font, tp, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.97, 0.9))
+	_draw_travel(s)
 	# Náhled štětce
 	if brush >= 0 and in_bounds(hover):
 		for dy in range(-brush, brush + 1):
@@ -198,6 +208,28 @@ func _draw() -> void:
 				var hc := hover + Vector2i(dx, dy)
 				if in_bounds(hc):
 					draw_rect(cell_rect(hc), Color(1, 1, 1, 0.5), false, 1.5)
+
+
+func _draw_travel(s: float) -> void:
+	for c in trail:
+		draw_circle(cell_rect(TacticalGrid.v2i(c)).get_center(), maxf(1.5, s * 0.07), Color(0.95, 0.9, 0.75, 0.75))
+	if party.x < 0:
+		return
+	var from := cell_rect(party).get_center()
+	for c in plan:
+		var to := cell_rect(c).get_center()
+		draw_dashed_line(from, to, Color(1, 0.85, 0.45, 0.95), maxf(1.5, s * 0.08), maxf(3.0, s * 0.2))
+		from = to
+	if goal.x >= 0:
+		draw_arc(cell_rect(goal).get_center(), maxf(7.0, s * 0.42), 0, TAU, 24, Color(1, 0.85, 0.45), 2.5)
+	var at := cell_rect(party).get_center()
+	var r := maxf(6.0, s * 0.3)
+	draw_circle(at + Vector2(1.5, 2), r, Color(0, 0, 0, 0.5))
+	draw_circle(at, r, UISkin.ACCENT2)
+	draw_arc(at, r, 0, TAU, 20, Color.WHITE, 2.0)
+	# Praporek, ať je družina k poznání mezi špendlíky
+	draw_line(at + Vector2(-r * 0.3, r * 0.45), at + Vector2(-r * 0.3, -r * 0.55), Color.WHITE, maxf(1.5, r * 0.16))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.3, -r * 0.55), at + Vector2(r * 0.5, -r * 0.25), at + Vector2(-r * 0.3, r * 0.05)]), Color.WHITE)
 
 
 func _draw_image(bounds: Rect2, rows: Array) -> void:

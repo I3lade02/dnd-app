@@ -7,6 +7,8 @@ extends BoxContainer
 
 signal send(t: String, p: Dictionary)
 signal open_wiki(wiki_id: String)
+signal ambush(event: Dictionary)
+signal dialog(title: String, content: Control, ok_text: String, cb: Callable)
 
 var cs: ClientState
 var map: WorldMap
@@ -20,6 +22,8 @@ var _src_ver := ""
 var _uploading := false
 var _image_error := ""
 var _progress: Label
+var db: ContentDB
+var trip: TravelPanel           # cestování (nahoře v postranním panelu)
 
 
 func _init() -> void:
@@ -68,12 +72,40 @@ func refresh() -> void:
 	map.brush = brush_r if cs.is_dm() and tool == "paint" else -1
 	if not map._centered:
 		map.center()
-	map.queue_redraw()
+	_mark_travel()
 	_refresh_side()
 
 
+func _mark_travel() -> void:
+	if trip == null:
+		trip = TravelPanel.new()
+		trip.cs = cs
+		trip.db = db
+		trip.send.connect(func(t, p): send.emit(t, p))
+		trip.ambush.connect(func(e): ambush.emit(e))
+		trip.dialog.connect(func(a, b, c, d): dialog.emit(a, b, c, d))
+		trip.pick.connect(func(t):
+			if t != "":
+				tool = "select"
+				map.brush = -1
+			_mark_travel())
+	var t := trip.travel()
+	map.party = TacticalGrid.v2i(t["pos"]) if (t["pos"] as Array).size() == 2 else Vector2i(-1, -1)
+	map.trail = t["trail"]
+	map.goal = trip.goal
+	var r := trip.route() if cs.is_dm() else {}
+	map.plan = r.get("path", [])
+	map.queue_redraw()
+
+
 func _refresh_side() -> void:
+	if trip != null and trip.get_parent() != null:
+		trip.get_parent().remove_child(trip)
 	UITheme.clear(side)
+	if not w.is_empty() and trip != null and not _uploading and (cs.is_dm() or not (trip.travel()["pos"] as Array).is_empty()) and not dirty:
+		trip.refresh()
+		side.add_child(trip)
+		side.add_child(HSeparator.new())
 	side.add_child(UITheme.subhead("Mapa světa"))
 	if _uploading:
 		_progress = UITheme.para("Připravuji obrázek…")
@@ -110,6 +142,7 @@ func _refresh_side() -> void:
 		b.pressed.connect(func():
 			map.selected_pin = str(p["id"])
 			var c: Array = p.get("cell", [0, 0])
+			map._moved = true
 			map.cam += map.size / 2.0 - map.cell_rect(TacticalGrid.v2i(c)).get_center()
 			map.queue_redraw()
 			_refresh_side())
@@ -362,6 +395,11 @@ func _mark() -> void:
 
 func _on_press(cell: Vector2i, _button: int) -> void:
 	if _uploading or not map.in_bounds(cell):
+		return
+	if trip != null and trip.tool != "":
+		trip.picked(cell)
+		_mark_travel()
+		_refresh_side()
 		return
 	if not cs.is_dm() or tool == "select":
 		map.selected_pin = _pin_at(cell)

@@ -475,6 +475,7 @@ func _show_campaign() -> void:
 	s.edit_map.connect(_show_editor)
 	s.edit_encounter.connect(_show_encounter_editor)
 	s.new_adventure.connect(_show_adventure)
+	s.make_ambush.connect(_make_ambush)
 	_set_screen(s, "campaign")
 
 
@@ -489,6 +490,44 @@ func _show_editor(map_id: String) -> void:
 				show_toast(str(p.get("message", "Chyba")), true)))
 	s.close.connect(_show_campaign)
 	_set_screen(s, "editor")
+
+
+func _make_ambush(event: Dictionary) -> void:
+	# Setkání na cestě: vygenerovat a namalovat mapu, uložit ji i se soubojem a nabídnout začátek.
+	show_toast("Maluju mapu okolí…")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ids: Array = TradeCommands.party(cs.campaign)
+	var a := AmbushGen.make(event, ids.size(), randi() % 1000000, db)
+	var img: Image = await MapPainter.paint(self, a["gen"])
+	var fail := func(m): show_toast("Nepovedlo se: " + str(m), true)
+	var save := func():
+		conn.request("dm.save_map", {"map": a["map"]}, func(t, p):
+			if t != Protocol.OK:
+				fail.call(p.get("message", ""))
+				return
+			conn.request("dm.save_encounter", {"encounter": a["encounter"]}, func(t2, p2):
+				if t2 != Protocol.OK:
+					fail.call(p2.get("message", ""))
+					return
+				send("dm.set_travel", {"travel": {"clear": "event"}})
+				if screen is CampaignScreen:
+					(screen as CampaignScreen)._dialog("Souboj je připravený", UITheme.para("Najdeš ho v sekci Souboje. Začít hned?", UITheme.SIZE_BODY, UISkin.TEXT, 320), "Začít", func():
+						send("dm.start_combat", {"encounter_id": a["encounter"]["id"], "character_ids": ids}))))
+	if img == null:
+		save.call()
+		return
+	var grid: Dictionary = a["map"]["grid"]
+	grid["cell_px"] = float(img.get_width()) / float(a["gen"]["cols"])
+	var res := MapImport.finalize(img, grid)
+	AssetCache.get_shared().upload(str(cs.campaign.get("id", "")), res["bytes"], func(ok: bool, id_or_msg: String, _info: Dictionary):
+		if not ok:
+			fail.call(id_or_msg)
+			return
+		a["map"]["background"] = {"asset_id": id_or_msg, "mime": str(res["mime"]), "width_px": int(res["width"]), "height_px": int(res["height"])}
+		a["map"]["grid"]["cell_px"] = res["grid"]["cell_px"]
+		a["map"]["grid"]["offset_px"] = res["grid"]["offset_px"]
+		save.call())
 
 
 func _show_adventure() -> void:
@@ -553,6 +592,7 @@ func _show_sheet(char_id: String) -> void:
 	ui.add_child(sh)
 	ui.move_child(sh, ui.get_child_count() - 2)
 	sh.dm = cs.is_dm()
+	sh.clock = int(cs.campaign.get("clock", Lasting.START))
 	sh.in_combat = cs.in_combat() and cs.combat.get("creatures", {}).has("pc_" + char_id)
 	for oid in cs.campaign.get("characters", {}):
 		var oc: Dictionary = cs.campaign["characters"][oid]
@@ -581,6 +621,7 @@ func _show_sheet(char_id: String) -> void:
 		show_toast("Portrét změněn."))
 	sh.item_op.connect(func(p): send(Protocol.CHAR_ITEM, p))
 	sh.companion_op.connect(func(p): send(Protocol.CHAR_COMPANION, p))
+	sh.lasting_op.connect(func(t, p): send(t, p))
 	sh.companion_add.connect(func(cid):
 		CompanionDialog.open(ui, db, cs.campaign.get("characters", {}).get(cid, {}), cs.is_dm(), func(t, p): send(t, p)))
 	sh.camp_cast.connect(func(cid):

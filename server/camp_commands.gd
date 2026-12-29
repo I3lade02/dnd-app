@@ -23,7 +23,8 @@ static func handle(r, conn_id: int, camp: Campaign, uid: String, is_dm: bool, p:
 	if str(p.get("spell_id", "")) == CampMagic.LAY:
 		res = CampMagic.lay_on_hands(all, str(ch["id"]), str(targets[0]) if targets.size() > 0 else str(ch["id"]), int(p.get("amount", 1)), db)
 	else:
-		res = CampMagic.cast(all, str(ch["id"]), str(p.get("spell_id", "")), str(p.get("way", "")), targets, db, camp.dice, is_dm)
+		res = CampMagic.cast(all, str(ch["id"]), str(p.get("spell_id", "")), str(p.get("way", "")), targets, db, camp.dice, is_dm,
+			TravelCommands.clock_of(camp.state), str(p.get("option", "")))
 	if not bool(res["ok"]):
 		r._err(conn_id, "cannot", str(res["reason"]), rid)
 		return
@@ -32,5 +33,7 @@ static func handle(r, conn_id: int, camp: Campaign, uid: String, is_dm: bool, p:
 	for id2 in res["changed"]:
 		if str(id2) != str(ch["id"]):
 			evs.append(ItemCommands.save(camp, db, res["changed"][id2], "", g))
+	if str(p.get("way", "")) == "ritual":
+		evs.append_array(TravelCommands.pass_time(camp, CampMagic.RITUAL_MINUTES, "", g))
 	r._commit(camp, evs)
 	r._ok(conn_id, rid)

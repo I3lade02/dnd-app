@@ -12,6 +12,7 @@ signal set_prefs(prefs: Dictionary)
 signal edit_map(map_id: String)
 signal edit_encounter(encounter_id: String)
 signal new_adventure
+signal make_ambush(event: Dictionary)
 
 var cs: ClientState
 var db: ContentDB
@@ -160,6 +161,9 @@ func _build() -> void:
 	_world.cs = cs
 	_world.send.connect(func(t, p): send.emit(t, p))
 	_world.open_wiki.connect(_open_wiki)
+	_world.db = db
+	_world.ambush.connect(func(e): make_ambush.emit(e))
+	_world.dialog.connect(_dialog)
 	var wm := UITheme.margin(_world, 28, 20)
 	wm.name = "Svět"
 	tabs.add_child(wm)
@@ -293,7 +297,7 @@ func _refresh_header() -> void:
 	# Postranní lišta (a kompaktní horní lišta) – přestaví se jen při změně toho, co ukazuje.
 	var prefs: Dictionary = cs.you.get("prefs", {})
 	var key := str([cs.campaign.get("name", ""), cs.is_dm(), cs.in_combat(), cs.combat.get("round", 0), cs.exploring(),
-		cs.explore.get("map_id", ""), prefs.get("physical", false), prefs.get("oa_pref", "ask"), log_open, _compact_log])
+		int(cs.campaign.get("clock", 0)), cs.campaign.get("travel", {}).get("weather", {}).hash(), cs.explore.get("map_id", ""), prefs.get("physical", false), prefs.get("oa_pref", "ask"), log_open, _compact_log])
 	if key == _side_key:
 		return
 	_side_key = key
@@ -305,6 +309,11 @@ func _refresh_header() -> void:
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_side_top.add_child(UITheme.margin(nm, 10, 0))
 	_side_top.add_child(UITheme.margin(UITheme.badge("Vedeš jako DM" if cs.is_dm() else "Hraješ", UISkin.ACCENT if cs.is_dm() else UISkin.ACCENT2), 10, 0))
+	var ck := Lasting.clock_text(int(cs.campaign.get("clock", Lasting.START)))
+	var wt := Travel.weather_text(cs.campaign.get("travel", {}).get("weather", {}))
+	var ckl := UITheme.para(ck + (", " + wt if wt != "" else ""), UITheme.SIZE_CAPTION)
+	ckl.tooltip_text = "Herní čas"
+	_side_top.add_child(UITheme.margin(ckl, 10, 0))
 	var live := _live_box()
 	if live != null:
 		_side_top.add_child(UITheme.spacer(4))
@@ -460,6 +469,7 @@ func _refresh_chars() -> void:
 				"XP za poražená monstra rovným dílem mezi účastníky souboje (můžeš upravit)"))
 		r.add_child(UITheme.button("Krátký odpočinek", func(): send.emit("dm.short_rest", {"char_ids": ids}), "Postavy utratí kostky životů dle potřeby a obnoví zdroje"))
 		r.add_child(UITheme.button("Dlouhý odpočinek", func(): send.emit("dm.long_rest", {"char_ids": ids})))
+		r.add_child(UITheme.button("Posunout čas…", func(): _world.trip._time_dialog(), "Herní čas: kouzla a kletby s časem samy skončí"))
 		r.add_child(UITheme.button("Žádost o hod…", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p)),
 			"Hráč hodí na dovednost / záchranu proti skrytému DC"))
 		r.add_child(UITheme.button("Udělit XP…", func(): _dlg_xp(others + mine, 0, [])))

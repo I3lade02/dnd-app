@@ -212,6 +212,8 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 					s[k].erase(str(d.get("map_id", "")))
 		AdventureCommands.SAVED, AdventureCommands.DELETED:
 			AdventureCommands.apply(s, str(ev.get("type", "")), d)
+		TravelCommands.TIME, TravelCommands.SET:
+			TravelCommands.apply(s, str(ev.get("type", "")), d)
 		TradeCommands.LOOT_SAVED, TradeCommands.LOOT_TAKEN, TradeCommands.LOOT_DELETED, TradeCommands.SHOP_SAVED, TradeCommands.SHOP_STOCK, TradeCommands.SHOP_DELETED:
 			TradeCommands.apply(s, str(ev.get("type", "")), d)
 		DOOR_TOGGLED:

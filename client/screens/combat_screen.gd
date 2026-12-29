@@ -1107,6 +1107,8 @@ func _menu_settings() -> void:
 	m.set_item_checked(0, bool(st.get("monster_rolls_public", false)))
 	m.add_check_item("Monstra na 0 HP jen omráčit", 1)
 	m.set_item_checked(1, bool(st.get("knockout_monsters", false)))
+	m.add_check_item("Silný vítr (střelba s nevýhodou)", 2)
+	m.set_item_checked(m.get_item_index(2), bool(st.get("strong_wind", false)))
 	m.add_separator()
 	for i in [15, 30, 60]:
 		m.add_radio_check_item("Timeout reakcí %d s" % i, 10 + i)
@@ -1123,6 +1125,8 @@ func _menu_settings() -> void:
 			send.emit("dm.set_setting", {"key": "monster_rolls_public", "value": not bool(st.get("monster_rolls_public", false))})
 		elif id == 1:
 			send.emit("dm.set_setting", {"key": "knockout_monsters", "value": not bool(st.get("knockout_monsters", false))})
+		elif id == 2:
+			send.emit("dm.set_setting", {"key": "strong_wind", "value": not bool(st.get("strong_wind", false))})
 		elif id >= 200:
 			send.emit("dm.force_digital", {"user_id": users[id - 200]})
 		elif id > 10:

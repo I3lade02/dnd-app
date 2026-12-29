@@ -317,6 +317,7 @@ static func filter_campaign(s: Dictionary, user_id: String, is_dm: bool) -> Dict
 			hos[hid] = ho.duplicate(true)
 	out["handouts"] = hos
 	out.merge(TradeCommands.view(s), true)
+	out.merge(TravelCommands.view(s), true)
 	out["sessions"] = sessions_view(s, false)
 	out["active_session"] = str(s.get("active_session", ""))
 	out.merge(WestMarches.view(s, user_id, false), true)

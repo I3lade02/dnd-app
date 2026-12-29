@@ -53,6 +53,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_ITEM:
 			ItemCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
+		Protocol.CHAR_LASTING:
+			TravelCommands.end_own(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.LOOT_TAKE, Protocol.LOOT_SPLIT, Protocol.SHOP_BUY, Protocol.SHOP_SELL:
 			TradeCommands.handle(self, conn_id, camp, uid, is_dm, t, p, rid)
 		Protocol.CHAR_CAST:
@@ -712,6 +714,10 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				evs.append(camp.emit(EventTypes.SETTING_CHANGED, {"key": "reaction_timeout", "value": secs}, "all", g))
 		"set_setting":
 			var key := str(p.get("key", ""))
+			if key == "strong_wind" and in_combat:      # počasí jen pro tenhle souboj
+				_commit(camp, [camp.emit(EventTypes.SETTING_CHANGED, {"key": key, "value": bool(p.get("value", false))}, "all", g)])
+				_ok(conn_id, rid)
+				return
 			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results", "vision_own_only", "autopilot"].has(key):
 				_err(conn_id, "bad_setting", "Neznámé nastavení.", rid)
 				return
@@ -778,6 +784,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				_err(conn_id, "in_combat", "Odpočinek nejde během souboje.", rid)
 				return
 			evs.append(camp.emit(Campaign.REST_TAKEN, {"kind": cmd, "characters": rest_result(camp, cmd == "long_rest", p.get("char_ids", []))}, "all", g))
+			evs.append_array(TravelCommands.after_rest(camp, cmd == "long_rest", p.get("char_ids", []), g))
 		"approve_character":
 			var ch4: Dictionary = camp.state["characters"].get(str(p.get("char_id", "")), {})
 			if ch4.is_empty():
@@ -883,6 +890,10 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 		"autoplay", "set_autopilot":
 			AutoDriver.handle(self, conn_id, camp, cmd, p, rid, g)
 			return
+		"pass_time", "set_travel", "travel_go", "travel_camp", "roll_weather", "add_lasting", "remove_lasting":
+			evs = TravelCommands.handle_dm(self, conn_id, camp, cmd, p, rid, g)
+			if evs.is_empty():
+				return
 		"save_loot", "delete_loot", "save_shop", "delete_shop":
 			evs = TradeCommands.handle_dm(self, conn_id, camp, cmd, p, rid, g)
 			if evs.is_empty():
@@ -1206,6 +1217,7 @@ func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
 			for cell2 in Creature.footprint(co):
 				taken[cell2] = true
 			creatures[co["id"]] = co
+	Lasting.settle_combat(creatures)
 	var physical := {}
 	var oa := {}
 	for uid in camp.state.get("members", {}):
@@ -1213,6 +1225,8 @@ func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
 		physical[uid] = bool(pr.get("physical", false))
 		oa[uid] = str(pr.get("oa_pref", "ask"))
 	var settings: Dictionary = camp.state.get("settings", {}).duplicate()
+	# Setkání na cestě: silný vítr, který fouká na mapě světa, fouká i tady
+	settings["strong_wind"] = map_id.begins_with("map_t") and int(TravelCommands.travel_of(camp.state)["weather"].get("wind", 0)) >= 2
 	var g := camp.next_group()
 	var setup := {"combat_id": "combat_%d" % (camp.seq + 1), "creatures": creatures, "grid": grid, "map_id": map_id,
 		"encounter_id": enc.get("id", ""), "settings": settings, "physical": physical, "oa_pref": oa,
@@ -1321,6 +1335,7 @@ func end_combat(camp: Campaign, g: String) -> Array:
 		var chid := str(c.get("char_id", ""))
 		if c.get("kind", "") == "pc" and chid != "" and camp.state["characters"].has(chid):
 			synced[chid] = CharacterBuilder.sync_from_creature(camp.state["characters"][chid], c)
+			Lasting.after_combat(synced[chid], c, cs.data["creatures"], TravelCommands.clock_of(camp.state), camp.engine.content)
 		elif c.get("side", "") == "enemy" and (Creature.is_dead(c) or int(c.get("hp", 1)) <= 0):
 			var m := (camp.engine.content as ContentDB).monster(str(c.get("monster_id", "")))
 			xp += int(m.get("xp", 0))
@@ -1332,10 +1347,19 @@ func end_combat(camp: Campaign, g: String) -> Array:
 			var after := Companions.after_combat(owner, cs.creatures())
 			if after != owner:
 				synced[chid] = after
+	# Kdo v souboji nebyl, ale žil z cizího soustředění, které v něm padlo, o účinek přijde taky.
+	for chid in camp.state["characters"]:
+		var away: Dictionary = camp.state["characters"][chid]
+		var gone: Array = Lasting.list(away).filter(func(x): return x["conc"] != "" and cs.has_creature(x["conc"]) and str(cs.creature(x["conc"]).get("concentration", {}).get("spell_id", "")) != str(x["spell_id"]))
+		if not synced.has(chid) and not gone.is_empty():
+			var c3 := away.duplicate(true)
+			Lasting.set_list(c3, Lasting.list(c3).filter(func(x): return not gone.has(x)))
+			synced[chid] = c3
 	var evs: Array = []
 	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "monster_ids": mids, "rounds": cs.data.get("round", 0),
 		"participants": synced.keys()}, "all", g))
 	evs.append(camp.emit(Campaign.CHARACTERS_SYNCED, {"characters": synced}, "all", g))
+	evs.append_array(TravelCommands.expire(camp, TravelCommands.clock_of(camp.state), g))
 	# Průzkum na téže mapě pokračuje: postavy zůstanou tam, kde souboj skončil.
 	var ex: Dictionary = camp.state.get("explore", {})
 	if str(ex.get("map_id", "")) != "" and str(ex.get("map_id", "")) == str(cs.data.get("map_id", "")):
@@ -1374,7 +1398,8 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 				res[r0] = d["resources"][r0].duplicate()
 		var rinfo: Dictionary = d.get("resource_info", {})
 		if long_rest:
-			hp["current"] = hpmax
+			if not Lasting.blocks_healing(c):
+				hp["current"] = hpmax
 			hp["temp"] = 0
 			hd["spent"] = 0   # pravidla 2024: dlouhý odpočinek vrací všechny kostky životů
 			for r in res:
@@ -1400,7 +1425,7 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 			# Krátký: utratí kostky životů, dokud chybí HP (výchozí chování, DM může HP upravit).
 			var die := int(str(hd.get("die", "d8")).substr(1))
 			var con := Ability.mod(int(d["abilities"].get("con", 10)))
-			while int(hp.get("current", 0)) < hpmax and int(hd.get("spent", 0)) < int(hd.get("total", 1)):
+			while not Lasting.blocks_healing(c) and int(hp.get("current", 0)) < hpmax and int(hd.get("spent", 0)) < int(hd.get("total", 1)):
 				var roll := camp.dice.roll_die(die)
 				hp["current"] = mini(hpmax, int(hp["current"]) + maxi(1, roll + con))
 				hd["spent"] = int(hd.get("spent", 0)) + 1

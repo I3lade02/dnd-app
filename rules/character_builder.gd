@@ -937,7 +937,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	for x in lin.get("resistances", []) + fx["resist"]:
 		if not resist.has(x):
 			resist.append(x)
-	var out := {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": hp_max_for(c, db), "ac": ac,
+	var out := {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": maxi(1, hp_max_for(c, db) - int(c.get("hp_max_loss", 0))), "ac": ac,
 		"ac_mage_armor": ac_mage, "speed": speed, "initiative": init, "saves": saves, "skills": skills,
 		"attacks_per_action": 2 if features.has("extra_attack") or features.has("thirsting_blade") else 1,
 		"skill_prof": prof, "passive_perception": 10 + int(skills["perception"]), "attacks": attacks,
@@ -1101,6 +1101,7 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["size"] = d["size"]
 	var hp: Dictionary = c.get("hp", {})
 	cr["hp_max"] = int(d["hp_max"])
+	cr["hp_max_full"] = int(d["hp_max"]) + int(c.get("hp_max_loss", 0))
 	cr["hp"] = clampi(int(hp.get("current", d["hp_max"])), 0, int(d["hp_max"]))
 	cr["temp_hp"] = int(hp.get("temp", 0))
 	if int(c.get("aid", 0)) > 0:
@@ -1152,6 +1153,7 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	cr["death"] = {"s": int(ds.get("s", 0)), "f": int(ds.get("f", 0)), "stable": bool(ds.get("stable", false)), "dead": bool(c.get("dead", false))}
 	if bool(c.get("mage_armor", false)):
 		cr["effects"] = [{"eid": 0, "kind": "mage_armor", "name": "Mage Armor", "ends": {"type": "long"}}]
+	Lasting.enter_combat(cr, c)
 	return cr
 
 
@@ -1160,6 +1162,11 @@ static func sync_from_creature(c: Dictionary, cr: Dictionary) -> Dictionary:
 	var out := c.duplicate(true)
 	# Dočasné zvýšení maxima (Aid) platí jen v souboji – na kartu se vrací základní maximum.
 	var base_max := int(cr.get("hp_max", 1)) - int(cr.get("hp_max_bonus", 0))
+	var loss := int(cr.get("hp_max_full", base_max)) - base_max      # Life Drain a kletby: do dlouhého odpočinku
+	if loss > 0:
+		out["hp_max_loss"] = loss
+	else:
+		out.erase("hp_max_loss")
 	out["hp"] = {"max": base_max, "current": mini(base_max, int(cr.get("hp", 0))), "temp": int(cr.get("temp_hp", 0))}
 	out["resources"] = {}
 	for k in cr.get("resources", {}):
@@ -1171,7 +1178,7 @@ static func sync_from_creature(c: Dictionary, cr: Dictionary) -> Dictionary:
 	out["heroic_inspiration"] = bool(cr.get("inspiration", false))
 	var conds: Array = []
 	for x in cr.get("conditions", []):
-		if ["exhaustion", "poisoned", "prone", "unconscious", "blinded", "deafened", "charmed", "frightened"].has(str(x.get("id", ""))):
+		if not bool(x.get("lasting", false)) and ["exhaustion", "poisoned", "prone", "unconscious", "blinded", "deafened", "charmed", "frightened"].has(str(x.get("id", ""))):
 			conds.append({"id": x["id"], "source": "", "ends": {}, "level": int(x.get("level", 1)), "tag": str(x.get("tag", ""))})
 	out["conditions"] = conds
 	var dth: Dictionary = cr.get("death", {})

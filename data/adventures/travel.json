@@ -1,0 +1,305 @@
+{
+ "terrains": {
+  "p": {
+   "name": "pláně",
+   "max": "fast",
+   "nav": 5,
+   "forage": 15,
+   "dist": "6d6",
+   "chance": 10,
+   "monsters": [
+    "bandit",
+    "goblin_warrior",
+    "wolf",
+    "hobgoblin_warrior",
+    "gnoll_warrior",
+    "hyena",
+    "lion",
+    "ogre",
+    "worg",
+    "bandit_captain",
+    "griffon",
+    "allosaurus",
+    "hobgoblin_captain"
+   ]
+  },
+  "f": {
+   "name": "les",
+   "max": "normal",
+   "nav": 15,
+   "forage": 10,
+   "dist": "2d8",
+   "chance": 15,
+   "monsters": [
+    "wolf",
+    "goblin_warrior",
+    "giant_spider",
+    "black_bear",
+    "brown_bear",
+    "dire_wolf",
+    "owlbear",
+    "ettercap",
+    "boar",
+    "bugbear_warrior",
+    "panther",
+    "giant_wolf_spider",
+    "worg",
+    "scout"
+   ]
+  },
+  "h": {
+   "name": "kopce",
+   "max": "normal",
+   "nav": 10,
+   "forage": 15,
+   "dist": "2d10",
+   "chance": 15,
+   "monsters": [
+    "goblin_warrior",
+    "goblin_boss",
+    "ogre",
+    "worg",
+    "gnoll_warrior",
+    "hobgoblin_warrior",
+    "hobgoblin_captain",
+    "ettin",
+    "griffon",
+    "giant_goat",
+    "manticore",
+    "hill_giant"
+   ]
+  },
+  "m": {
+   "name": "hory",
+   "max": "slow",
+   "nav": 15,
+   "forage": 20,
+   "dist": "4d10",
+   "chance": 15,
+   "monsters": [
+    "kobold_warrior",
+    "griffon",
+    "manticore",
+    "giant_goat",
+    "ettin",
+    "ogre",
+    "saber_toothed_tiger",
+    "gargoyle",
+    "hill_giant",
+    "troll",
+    "brown_bear"
+   ]
+  },
+  "s": {
+   "name": "bažina",
+   "max": "slow",
+   "nav": 15,
+   "forage": 10,
+   "dist": "2d8",
+   "chance": 20,
+   "monsters": [
+    "giant_frog",
+    "giant_toad",
+    "crocodile",
+    "swarm_of_insects",
+    "ghoul",
+    "zombie",
+    "venomous_snake",
+    "giant_constrictor_snake",
+    "troll",
+    "shadow",
+    "swarm_of_venomous_snakes"
+   ]
+  },
+  "r": {
+   "name": "cesta",
+   "max": "fast",
+   "nav": 0,
+   "forage": 15,
+   "dist": "6d6",
+   "chance": 6,
+   "monsters": [
+    "bandit",
+    "goblin_warrior",
+    "bandit_captain",
+    "wolf",
+    "tough",
+    "tough_boss",
+    "hobgoblin_warrior",
+    "ogre"
+   ]
+  },
+  "w": {
+   "name": "voda",
+   "max": "normal",
+   "nav": 10,
+   "forage": 15,
+   "dist": "6d6",
+   "chance": 6,
+   "monsters": [
+    "pirate",
+    "giant_crab",
+    "crocodile"
+   ]
+  }
+ },
+ "climates": {
+  "temperate": {
+   "name": "mírné",
+   "monsters": []
+  },
+  "arid": {
+   "name": "poušť a sucho",
+   "monsters": [
+    "giant_scorpion",
+    "scorpion",
+    "hyena",
+    "lion",
+    "mummy",
+    "swarm_of_insects",
+    "giant_hyena"
+   ]
+  },
+  "arctic": {
+   "name": "sever a led",
+   "monsters": [
+    "winter_wolf",
+    "polar_bear",
+    "saber_toothed_tiger",
+    "wolf",
+    "dire_wolf",
+    "white_dragon_wyrmling"
+   ]
+  }
+ },
+ "night": [
+  "skeleton",
+  "zombie",
+  "ghoul",
+  "shadow",
+  "specter",
+  "swarm_of_bats",
+  "wight"
+ ],
+ "weather": [
+  {
+   "id": "clear",
+   "name": "jasno",
+   "wet": "",
+   "w": [
+    8,
+    5,
+    14,
+    4
+   ]
+  },
+  {
+   "id": "clouds",
+   "name": "zataženo",
+   "wet": "",
+   "w": [
+    7,
+    8,
+    3,
+    7
+   ]
+  },
+  {
+   "id": "fog",
+   "name": "mlha",
+   "wet": "fog",
+   "w": [
+    2,
+    4,
+    0,
+    3
+   ]
+  },
+  {
+   "id": "rain",
+   "name": "déšť",
+   "wet": "rain",
+   "w": [
+    5,
+    6,
+    1,
+    0
+   ]
+  },
+  {
+   "id": "storm",
+   "name": "liják",
+   "wet": "heavy",
+   "w": [
+    2,
+    2,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "snow",
+   "name": "sněží",
+   "wet": "snow",
+   "w": [
+    0,
+    0,
+    0,
+    5
+   ]
+  },
+  {
+   "id": "blizzard",
+   "name": "vánice",
+   "wet": "heavy",
+   "w": [
+    0,
+    0,
+    0,
+    2
+   ]
+  }
+ ],
+ "events": {
+  "any": [
+   "Na zemi leží rozbitý vůz. Náklad je pryč, kůň taky, ale na kozlíku je pořád teplý plášť.",
+   "Proti družině jde kupec, který by rád prodal cokoli, jen aby nemusel dál sám.",
+   "Poutníci u ohně nabízejí polévku. Chtějí za ni jen příběh.",
+   "Někdo označil cestu bílými kameny. Poslední je položený špatně.",
+   "Z dálky je slyšet zvon, i když tu široko daleko žádná věž není.",
+   "Osamělý jezdec se ptá na cestu. Ukazuje přitom špatnou mapu.",
+   "Na větvi visí klec s ptákem, který umí jedinou větu.",
+   "V trávě leží meč. Je zbrusu nový a kolem není ani stopa.",
+   "Potkáte děti, které hledají kozu. Koza stojí za nimi.",
+   "Starý milník má vyškrábané jméno města, ke kterému vede."
+  ],
+  "p": [
+   "Stádo divokých koní na chvíli běží souběžně s vámi.",
+   "Uprostřed pole stojí jediné dveře i s rámem. Nikam nevedou, ale někdo je nedávno promazal."
+  ],
+  "f": [
+   "Stezka se dvakrát vrátí ke stejnému pařezu. Potřetí na něm sedí liška.",
+   "Mezi stromy visí ztracená houpačka. Kývá se."
+  ],
+  "h": [
+   "Na hřebeni stojí kruh kamenů. Uprostřed je tráva ulehaná, jako by tam něco velkého spalo.",
+   "Pastýř pohostí každého, kdo mu pomůže spočítat ovce. Vyjde vám jiné číslo než jemu."
+  ],
+  "m": [
+   "Kus stezky vzala lavina. Obejít ji stojí hodinu, přelézt odvahu.",
+   "V jeskyni u cesty je suché dříví a na zdi čárky, někdo tu počítal dny."
+  ],
+  "s": [
+   "Nad blaty tančí světýlka a drží se přesně sto kroků před vámi.",
+   "Z bahna trčí špička věže. Zvonice pořád drží."
+  ],
+  "r": [
+   "Mýtný, který nemá žádnou závoru, ale ceník má.",
+   "Pošta: někdo prosí o doručení dopisu do nejbližšího města a platí předem."
+  ],
+  "w": [
+   "Plave tu láhev. Dopis uvnitř je napsaný dnes.",
+   "Kolem lodi chvíli krouží hejno ryb a pak najednou zmizí."
+  ]
+ }
+}

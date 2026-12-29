@@ -7,7 +7,7 @@ const LAY := "lay_on_hands"
 const RITUAL_MINUTES := 10
 const COMBAT_ONLY := ["reaction"]
 const BERRY := "goodberry"
-const HANDLED := ["heal", "temp_hp", "hp_max_bonus", "remove_one_of", "remove_condition", "revive"]
+const HANDLED := ["heal", "temp_hp", "hp_max_bonus", "remove_one_of", "remove_condition", "revive", "remove_curses"]
 
 
 # --- Nabídka ----------------------------------------------------------------------------------
@@ -50,7 +50,7 @@ static func castable(sp: Dictionary) -> bool:
 
 
 static func is_auto(sp: Dictionary) -> bool:
-	return str(sp.get("id", "")) == BERRY or sp.get("effects", []).any(func(e): return HANDLED.has(str(e.get("type", ""))) or str(e.get("stat", "")) == "mage_armor")
+	return str(sp.get("id", "")) == BERRY or sp.get("effects", []).any(func(e): return HANDLED.has(str(e.get("type", ""))) or str(e.get("stat", "")) == "mage_armor") or Lasting.is_buff(sp)
 
 
 static func on_self(sp: Dictionary) -> bool:
@@ -93,8 +93,9 @@ static func slot_of(sp: Dictionary, way: String) -> int:
 
 # --- Seslání ------------------------------------------------------------------------------------
 
-static func cast(chars: Dictionary, caster_id: String, sid: String, way: String, targets: Array, db: ContentDB, dice: Dice, is_dm: bool = false) -> Dictionary:
-	# chars: {id: postava}. Vrací {ok, reason, changed: {id: postava}, text}.
+static func cast(chars: Dictionary, caster_id: String, sid: String, way: String, targets: Array, db: ContentDB, dice: Dice, is_dm: bool = false,
+		clock: int = Lasting.START, option: String = "") -> Dictionary:
+	# chars: {id: postava}. Vrací {ok, reason, changed: {id: postava}, text}. Kouzla od 10 minut si appka pamatuje (viz Lasting).
 	var ch: Dictionary = chars.get(caster_id, {})
 	var sp := db.spell(sid)
 	if ch.is_empty() or not options(ch, db).any(func(o): return o["id"] == sid) or sid == LAY:
@@ -105,7 +106,7 @@ static func cast(chars: Dictionary, caster_id: String, sid: String, way: String,
 		return _no("Na tohle seslání už nemáš slot ani volné použití.")
 	var tids: Array = [caster_id] if on_self(sp) else _unique(targets)
 	if tids.is_empty():
-		return _no("Vyber cíl.") if is_auto(sp) else _finish(chars, caster_id, sp, way, db, {}, [])
+		return _no("Vyber cíl.") if is_auto(sp) else _finish(chars, caster_id, sp, way, db, {}, [], clock)
 	if tids.size() > max_targets(sp, way):
 		return _no("Nejvýš %d cílů." % max_targets(sp, way))
 	for t in tids:
@@ -116,6 +117,27 @@ static func cast(chars: Dictionary, caster_id: String, sid: String, way: String,
 	me["by_slot"] = way.begins_with("slot:")
 	var changed := {}
 	var notes: Array = []
+	if Lasting.is_buff(sp):
+		if tids.any(func(t): return bool(chars[t].get("dead", false))):
+			return _no("Mrtvému už to nepomůže.")
+		var sc := Lasting.scene(chars, caster_id, tids, sp, slot, option, db, dice, clock)
+		if sc["reason"] != "":
+			return _no(sc["reason"])
+		if bool(sp.get("concentration", false)):
+			changed = Lasting.drop_concentration(chars, caster_id)
+		for id in sc["got"]:
+			var c0: Dictionary = changed.get(id, chars[id].duplicate(true))
+			for x in sc["got"][id]:
+				Lasting.add(c0, x)
+				if id != caster_id or tids.has(id):
+					notes.append("%s (%s)" % [str(c0.get("name", "")), Lasting.left_text(x, clock)])
+			changed[id] = c0
+		for t in tids:      # Protection from Poison zároveň léčí otravu
+			if sp.get("effects", []).any(func(e): return HANDLED.has(str(e.get("type", "")))):
+				var c1: Dictionary = changed.get(t, chars[t].duplicate(true))
+				_apply(c1, sp, me, slot, db, dice, is_dm)
+				changed[t] = c1
+		return _finish(chars, caster_id, sp, way, db, changed, notes, clock)
 	for t in tids:
 		var c: Dictionary = chars[t].duplicate(true)
 		var r := _apply(c, sp, me, slot, db, dice, is_dm)
@@ -126,10 +148,20 @@ static func cast(chars: Dictionary, caster_id: String, sid: String, way: String,
 			notes.append("%s %s" % [str(c.get("name", "")), r["note"]])
 	if is_auto(sp) and changed.is_empty():
 		return _no("Nikdo z vybraných to teď nepotřebuje.")
-	return _finish(chars, caster_id, sp, way, db, changed, notes)
+	return _finish(chars, caster_id, sp, way, db, changed, notes, clock)
 
 
-static func _finish(chars: Dictionary, caster_id: String, sp: Dictionary, way: String, db: ContentDB, changed: Dictionary, notes: Array) -> Dictionary:
+static func _finish(chars: Dictionary, caster_id: String, sp: Dictionary, way: String, db: ContentDB, changed: Dictionary, notes: Array, clock: int) -> Dictionary:
+	if not is_auto(sp) and Lasting.minutes(sp) != 0:
+		# Účinek popíše DM, ale jak dlouho trvá, to si appka pamatuje.
+		if bool(sp.get("concentration", false)):
+			changed.merge(Lasting.drop_concentration(chars, caster_id))
+		var c0: Dictionary = changed.get(caster_id, chars[caster_id].duplicate(true))
+		var m := Lasting.minutes(sp)
+		var conc: String = "pc_" + caster_id if bool(sp.get("concentration", false)) else ""
+		Lasting.add(c0, {"id": "", "name": str(sp.get("name", "")), "kind": "spell", "spell_id": str(sp["id"]), "until": m if m < 0 else clock + m, "conc": conc, "mine": conc != "",
+			"effects": [], "conditions": [], "text": ""})
+		changed[caster_id] = c0
 	var c: Dictionary = changed.get(caster_id, chars[caster_id].duplicate(true))
 	_pay(c, sp, way, db)
 	changed[caster_id] = c
@@ -174,6 +206,9 @@ static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db:
 			continue
 		match t:
 			"heal":
+				if Lasting.blocks_healing(c):
+					reason = "%s nese kletbu a neléčí se." % nm
+					continue
 				if int(hp.get("current", 0)) >= mx:
 					reason = "%s má plné HP." % nm
 					continue
@@ -221,6 +256,12 @@ static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db:
 					hp["current"] = 0
 					_heal(c, 1, mx)
 					notes.append("ožívá s 1 HP")
+			"remove_curses":
+				var gone := Lasting.remove_curses(c)
+				if gone.is_empty():
+					reason = "%s žádnou kletbu nemá." % nm
+					continue
+				notes.append("už netrápí %s" % ", ".join(gone))
 			"modifier":
 				if str(e.get("stat", "")) == "mage_armor":
 					if int(CharacterBuilder.derive(c, db).get("ac_mage_armor", 0)) <= 0:
@@ -262,6 +303,8 @@ static func lay_on_hands(chars: Dictionary, caster_id: String, target_id: String
 	var n := mini(clampi(amount, 1, pool), mx - int(t.get("hp", {}).get("current", mx)))
 	if n <= 0:
 		return _no("%s má plné HP." % str(t.get("name", "")))
+	if Lasting.blocks_healing(t):
+		return _no("%s nese kletbu a neléčí se." % str(t.get("name", "")))
 	_heal(t, n, mx)
 	var changed := {target_id: t}
 	var c: Dictionary = changed.get(caster_id, ch.duplicate(true))
@@ -275,6 +318,7 @@ static func lay_on_hands(chars: Dictionary, caster_id: String, target_id: String
 static func after_long_rest(c: Dictionary) -> void:
 	# Kouzla na 8–24 hodin vyprchají: Aid, Mage Armor, bobule.
 	c.erase("aid")
+	Lasting.after_long_rest(c)
 	c["mage_armor"] = false
 	for it in c.get("inventory", []).duplicate():
 		if str(it.get("item", "")) == BERRY:

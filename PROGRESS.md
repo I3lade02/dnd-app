@@ -269,6 +269,17 @@ Poslední aktualizace: 2026-12-29
   `server/auto_driver.gd` drží tempo (další krok až po přehrání animace) a odpovídá za monstra na příležitostné útoky a Parry.
 - Ověřeno: `tests/test_autopilot.gd`, 600 náhodných soubojů (přes 9 000 rozhodnutí, nejdelší 0,1 s), zátěžový test serveru, obrazovky.
 
+## Etapa 4 – cestování a herní čas (29. 12. 2026) – větev `etapa-4-cestovani`
+
+- **Herní čas** (den a hodina v postranní liště): posouvá ho odpočinek, cesta, rituály a DM tlačítkem „Posunout čas…“.
+- **Účinky delší než souboj** (`rules/lasting.gd`): kouzla od 10 minut (Longstrider, Invisibility, Darkvision, Enhance Ability, Barkskin…) seslaná
+  v souboji i mimo něj platí dál, v dalším souboji se vrátí na tvora a s časem samy skončí. Drží se i soustředění. Kletba mumie neléčí
+  a denně bere z maxima HP, oslabení od Shadow a Life Drain trvá do dlouhého odpočinku. DM může přidat vlastní kletbu nebo nemoc i se stavem.
+- **Cestování** (sekce Svět, `rules/travel.gd`): družina na mapě světa, trasa podle terénu, tempo, etapy po hodinách, bloudění, shánění jídla,
+  zásoby, dlouhý pochod, počasí podle podnebí a období, setkání (texty i nepřátelé) ve dne i v noci u tábora.
+- Setkání s nepřáteli jde jedním tlačítkem proměnit v namalovanou mapu a připravený souboj (`client/ambush_gen.gd`).
+- Ověřeno: `tests/test_travel.gd`, zátěžové testy soubojů i serveru, obrazovky na počítači i v rozměru telefonu.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

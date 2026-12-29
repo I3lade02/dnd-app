@@ -647,3 +647,13 @@ Pro změny map vznikla větev `maps-v2`.
 - **AUT-3 – převzetí.** Vlastní akce DM nebo Vrátit akci autopilota zastaví do konce tahu, jinak by vrácenou akci hned zopakoval.
 - **AUT-4 – bez DM se nehraje.** Když je DM odpojený nebo není na koho útočit (všichni leží), autopilot čeká.
 - **AUT-5 – nastavení.** Zapnutí jednotlivých monster žije v paměti jen po dobu souboje, trvalé je `settings.autopilot`. Hráči o autopilotovi nevědí.
+- **ČAS-1 – herní čas** je počet minut (`state.clock`), kampaň začíná dne 1 v 8:00. Souboj čas neposouvá. Staré kampaně začnou na dni 1.
+- **ČAS-2 – co přetrvá souboj.** Účinky kouzel s trváním od 10 minut, jen na postavách a jen když soustředění drží někdo z družiny. Oblasti na mapě
+  (Web, Fog Cloud…) souboj nepřežijí. Trvající účinky mají v souboji `eid` od −100 dolů, ať se nepletou s novými.
+- **ČAS-3 – kouzlo mimo souboj se odehraje na zkušební scéně** (`Lasting.scene`): stejný engine jako v boji, uloží se jen to, co po něm na postavě zbyde.
+- **ČAS-4 – snížené maximum HP** (Life Drain, kletba mumie) je na kartě jako `hp_max_loss` a mizí dlouhým odpočinkem, pokud ho nedrží kletba.
+- **CES-1 – čísla cestování.** Tempo, míle za den, DC orientace a sběru a záchrany při dlouhém pochodu jsou z SRD. Vlastní jsou: šance na setkání
+  (6–20 % každé 4 hodiny), bloudění (1d4 hodiny), výnos sběru (2 porce + 1 za každých 5 nad DC) a tabulka počasí.
+- **CES-2 – zjednodušení.** Záchrana proti krutému mrazu a horku se hází jednou za etapu, ne každou hodinu. Voda se hlídá jen v suchém podnebí (měch = den).
+- **CES-3 – jídlo se jí při dlouhém odpočinku na cestě**, v bezpečném místě (pin „bezpečné místo“) ne. Hlad začne vyčerpávat pátým dnem.
+- **CES-4 – hráči vidí** čas, počasí, tempo a okolí cesty, kterou prošli. Hody, bloudění a chystaná setkání vidí jen DM.

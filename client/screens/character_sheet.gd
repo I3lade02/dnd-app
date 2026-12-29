@@ -9,6 +9,7 @@ signal level_up(char_id: String)
 signal rest_prep(char_id: String)
 signal item_op(p: Dictionary)
 signal companion_op(p: Dictionary)
+signal lasting_op(t: String, p: Dictionary)
 signal companion_add(char_id: String)
 signal camp_cast(char_id: String)
 signal resource_change(char_id: String, resource: String, delta: int)
@@ -18,6 +19,7 @@ var db: ContentDB
 var dm := false            # DM smí měnit přípravu kdykoli
 var party: Array = []      # ostatní postavy [{id, name}] – komu jde předat předmět
 var in_combat := false     # v souboji se výbava nemění
+var clock := Lasting.START   # herní čas (kolik zbývá do konce účinků)
 
 
 var _scroll: ScrollContainer = null
@@ -188,6 +190,7 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		var fl := UITheme.label("%s%s" % [FeatureInfo.name_of(str(f)), (" – " + FeatureInfo.desc_of(str(f))) if FeatureInfo.desc_of(str(f)) != "" else ""], 13, UISkin.TEXT_DIM)
 		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(fl)
+	_lasting(v, ch, editable, in_combat)
 	_companions(v, ch, editable)
 	# Inventář
 	v.add_child(UITheme.subhead("Inventář"))
@@ -215,6 +218,70 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		for l in v.get_children():
 			if l is Label:
 				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _lasting(v: VBoxContainer, ch: Dictionary, editable: bool, in_fight: bool) -> void:
+	# Kouzla, kletby a poznámky, které trvají déle než souboj.
+	var arr := Lasting.list(ch)
+	if arr.is_empty() and not dm:
+		return
+	v.add_child(UITheme.subhead("Trvající účinky"))
+	if arr.is_empty():
+		v.add_child(UITheme.label("Žádné.", 13, UISkin.TEXT_DIM))
+	for x in arr:
+		var bits: Array = [Lasting.left_text(x, clock)]
+		if bool(x.get("mine", false)):
+			bits.append("soustředí se")
+		for c in x.get("conditions", []):
+			bits.append(Conditions.label(str(c["id"])))
+		var t := UITheme.vbox([UITheme.label(str(x["name"]) + ("  (kletba)" if x["kind"] == "curse" else ""), 15, UISkin.DANGER if x["kind"] == "curse" else UISkin.TEXT), UITheme.para(", ".join(bits), 13)], 0)
+		if str(x.get("text", "")) != "":
+			t.add_child(UITheme.para(str(x["text"]), 13))
+		var row := UITheme.hbox([UITheme.expand(t)])
+		if editable and not in_fight and (dm or x["kind"] == "spell"):
+			var b := UITheme.button("Ukončit", func(): lasting_op.emit("dm.remove_lasting" if dm else Protocol.CHAR_LASTING, {"char_id": str(ch["id"]), "id": str(x["id"])}))
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(b)
+		v.add_child(row)
+	if dm and not in_fight:
+		var add := UITheme.button("Přidat účinek…", func(): _add_lasting(str(ch["id"])), "Kletba, nemoc, cizí kouzlo: appka pohlídá čas a v souboji přidá stav")
+		add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		v.add_child(add)
+
+
+func _add_lasting(cid: String) -> void:
+	var nm := UITheme.line_edit("co postavu postihlo")
+	var tx := UITheme.line_edit("co to dělá (uvidí hráč)")
+	var n := SpinBox.new()
+	n.min_value = 1
+	n.max_value = 999
+	n.value = 1
+	var unit := OptionButton.new()
+	for u in [["dní", 1440], ["hodin", 60], ["minut", 1], ["do dlouhého odpočinku", 0], ["dokud to někdo nezruší", -1]]:
+		unit.add_item(str(u[0]))
+		unit.set_item_metadata(unit.item_count - 1, u[1])
+	unit.item_selected.connect(func(_i): n.visible = int(unit.get_selected_metadata()) > 0)
+	var cond := OptionButton.new()
+	cond.add_item("– bez stavu –")
+	cond.set_item_metadata(0, "")
+	for c in Conditions.ALL:
+		cond.add_item(Conditions.label(c))
+		cond.set_item_metadata(cond.item_count - 1, c)
+	var curse := CheckBox.new()
+	curse.text = "Je to kletba (zruší ji Remove Curse)"
+	var d := ConfirmationDialog.new()
+	d.title = "Přidat účinek"
+	d.ok_button_text = "Přidat"
+	d.cancel_button_text = "Zrušit"
+	d.add_child(UITheme.vbox([nm, tx, UITheme.hbox([UITheme.label("Trvá"), n, unit]), UITheme.hbox([UITheme.label("V souboji"), cond]), curse]))
+	d.confirmed.connect(func():
+		var u := int(unit.get_selected_metadata())
+		lasting_op.emit("dm.add_lasting", {"char_id": cid, "name": nm.text.strip_edges(), "text": tx.text.strip_edges(), "condition": str(cond.get_selected_metadata()), "kind": "curse" if curse.button_pressed else "note",
+			"amount": Lasting.FOREVER if u < 0 else (Lasting.REST if u == 0 else int(n.value) * u)})
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(int(UITheme.fit(440).x), 0))
 
 
 func _companions(v: VBoxContainer, ch: Dictionary, editable: bool) -> void:

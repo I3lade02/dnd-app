@@ -259,6 +259,14 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			if int(d.get("gold", 0)) != 0:
 				got.append("%+d zl" % int(d["gold"]))
 			return _b("%s dostává: %s" % [plain(who_i), ", ".join(got)], UISkin.ACCENT2) if got.size() > 0 else ""
+		TravelCommands.TIME:
+			var tx := str(d.get("text", ""))
+			return _b("%s%s" % [tx + " – " if tx != "" else "", Lasting.clock_text(int(d.get("clock", 0)))], UISkin.TEXT_DIM) if int(d.get("minutes", 0)) >= 60 or tx != "" else ""
+		TravelCommands.SET:
+			return ""
+		TravelCommands.STAGE:
+			return _b("Na cestě: %d mil, %s, %s%s" % [int(d.get("miles", 0)), str(d.get("terrain", "")), str(d.get("weather", "")),
+				". V cíli: %s" % str(d["arrived"]) if str(d.get("arrived", "")) != "" else ""], UISkin.ACCENT2)
 		TradeCommands.LOOT_OPENED:
 			return _b("Kořist k rozebrání: %s" % str(d.get("title", "")), UISkin.ACCENT)
 		TradeCommands.SHOP_OPENED:

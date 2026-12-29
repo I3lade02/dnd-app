@@ -9,6 +9,7 @@ var party: Array = []         # [{id, name, hp}] – i sesilatel, ten první
 var opts: Array = []
 var list: ItemList
 var way: OptionButton
+var pick: OptionButton        # volba kouzla (Enhance Ability: která vlastnost…)
 var who: HFlowContainer
 var who_label: Label
 var amount: SpinBox
@@ -37,6 +38,7 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, people
 	me.list.item_selected.connect(func(_i): me.refresh(true))
 	me.way = OptionButton.new()
 	me.way.item_selected.connect(func(_i): me.refresh(false))
+	me.pick = OptionButton.new()
 	me.who_label = UITheme.label("", 14)
 	me.who = HFlowContainer.new()
 	me.who.custom_minimum_size = Vector2(UITheme.fit(480).x, 0)
@@ -46,7 +48,7 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, people
 	me.info = UITheme.label("", 13, UISkin.TEXT_DIM)
 	me.info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	me.info.custom_minimum_size = Vector2(UITheme.fit(480).x, 54)
-	d.add_child(UITheme.vbox([me.list, me.info, me.way, me.who_label, me.who, me.amount]))
+	d.add_child(UITheme.vbox([me.list, me.info, me.way, me.pick, me.who_label, me.who, me.amount]))
 	d.set_meta("model", me)
 	d.confirmed.connect(func():
 		send.call(Protocol.CHAR_CAST, me.message())
@@ -66,7 +68,7 @@ func spell_id() -> String:
 
 func message() -> Dictionary:
 	return {"char_id": str(ch.get("id", "")), "spell_id": spell_id(), "way": str(way.get_selected_metadata()) if way.item_count > 0 else "",
-		"char_ids": picked, "amount": int(amount.value)}
+		"char_ids": picked, "amount": int(amount.value), "option": str(pick.get_selected_metadata()) if pick.item_count > 0 else ""}
 
 
 func max_targets() -> int:
@@ -85,6 +87,11 @@ func refresh(new_spell: bool) -> void:
 			way.add_item(str(w["name"]))
 			way.set_item_metadata(way.item_count - 1, str(w["id"]))
 		picked = []
+		pick.clear()
+		for o in ([] if lay or not Lasting.is_buff(sp) else MagicAction.options(sp)):
+			pick.add_item(str(o["name"]))
+			pick.set_item_metadata(pick.item_count - 1, str(o["id"]))
+	pick.visible = pick.item_count > 0
 	way.visible = not lay
 	amount.visible = lay
 	var pool := int(CharacterBuilder.derive(ch, db)["resources"].get(CampMagic.LAY, {}).get("current", 0)) if lay else 0
@@ -107,8 +114,11 @@ func refresh(new_spell: bool) -> void:
 		b.pressed.connect(func(): _toggle(str(m["id"])))
 		who.add_child(b)
 	info.text = "Dotekem vyléčíš tolik HP, kolik ze zásoby uvolníš." if lay else str(sp.get("desc_cs", sp.get("desc", "")))
+	var mins := 0 if lay else Lasting.minutes(sp)
 	if not auto:
 		info.text += "\nAppka odečte slot, účinek popíše DM."
+	if mins > 0:
+		info.text += "\nVydrží %s, čas hlídá appka.%s" % [Lasting.span_text(mins), " Soustředění: ukončí tvoje předchozí." if bool(sp.get("concentration", false)) else ""]
 	var payable := pool > 0 if lay else way.item_count > 0
 	if not payable:
 		info.text += "\nNa tohle teď nemáš slot ani volné použití."

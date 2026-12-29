@@ -282,7 +282,7 @@ func asset_allowed(uid: String, asset_id: String) -> bool:
 		if camp.is_dm(uid):
 			return true
 		var world: Dictionary = camp.state.get("world", {})
-		if WestMarches.player_background(world).get("asset_id") == asset_id:
+		if WestMarches.player_background(world, camp.state.get("travel", {}).get("trail", [])).get("asset_id") == asset_id:
 			return true
 		for ho in camp.state.get("handouts", {}).values():
 			if ho.get("image") is Dictionary and str(ho["image"].get("asset_id", "")) == asset_id and str(ho.get("to", "")) in ["", uid]:

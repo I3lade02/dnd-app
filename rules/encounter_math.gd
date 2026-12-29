@@ -55,3 +55,36 @@ static func xp_share(total_xp: int, n_characters: int) -> int:
 	if n_characters <= 0:
 		return 0
 	return int(floor(total_xp / float(n_characters)))
+
+
+static func group(t: Dictionary, budget: int, max_n: int, level: int, boss: bool, db: ContentDB, rnd: RandomNumberGenerator) -> Array:
+	# Skupina nepřátel do rozpočtu XP: případně velitel, pak 1–3 druhy pěšáků. → [monster_id]
+	var xp := func(m) -> int: return int(db.monster(m).get("xp", 0))
+	var out: Array = []
+	var left := budget
+	if boss:
+		var can: Array = t["bosses"].filter(func(m): return xp.call(m) <= budget * 0.9 and Ability.cr_value(db.monster(m).get("cr", 0)) <= level + 2)
+		if can.is_empty():
+			can = t["grunts"].filter(func(m): return xp.call(m) <= budget)
+		can.sort_custom(func(x, y): return xp.call(x) > xp.call(y))
+		if can.size() > 0:
+			out.append(can[0] if can.size() == 1 or rnd.randf() < 0.65 else can[1])
+			left -= xp.call(out[0])
+	var pool: Array = t["grunts"].filter(func(m): return xp.call(m) > 0 and Ability.cr_value(db.monster(m).get("cr", 0)) <= maxi(1, level))
+	var kinds: Array = []
+	while out.size() < max_n:
+		var can: Array = pool.filter(func(m): return xp.call(m) <= left and (kinds.size() < 3 or kinds.has(m)))
+		if can.is_empty():
+			break
+		# Ne roj slabochů: zbylý rozpočet se má vejít do zbylých míst
+		var need := left / float(max_n - out.size()) * 0.55
+		var strong: Array = can.filter(func(m): return xp.call(m) >= need)
+		if strong.is_empty():
+			can.sort_custom(func(x, y): return xp.call(x) > xp.call(y))
+			strong = [can[0]]
+		var pick: String = kinds[0] if kinds.size() > 0 and strong.has(kinds[0]) and rnd.randf() < 0.55 else str(strong[rnd.randi() % strong.size()])
+		if not kinds.has(pick):
+			kinds.append(pick)
+		out.append(pick)
+		left -= xp.call(pick)
+	return out

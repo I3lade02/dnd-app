@@ -141,6 +141,14 @@ static func inventory_after(inv: Array, resources: Dictionary) -> Array:
 	return out
 
 
+static func count(inv: Array, item: String) -> int:
+	var n := 0
+	for it in inv:
+		if str(it.get("item", "")) == item:
+			n += int(it.get("qty", 1))
+	return n
+
+
 static func remove(inv: Array, item: String, qty: int) -> Array:
 	var out := inv.duplicate(true)
 	for it in out:

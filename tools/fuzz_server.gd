@@ -8,7 +8,7 @@ const Runner = preload("res://tests/run_tests.gd")
 const PLAYER_TYPES := [Protocol.CHAR_CREATE, Protocol.CHAR_UPDATE, Protocol.CHAR_CLAIM, Protocol.CHAR_RELEASE, Protocol.CHAR_ROLL_ABILITIES,
 	Protocol.CHAR_RESOURCE, Protocol.CHAR_LIGHT, Protocol.CHAR_LEVEL_UP, Protocol.CHAR_PREPARE, Protocol.CHAR_ITEM, Protocol.CHAR_ITEM, Protocol.CHAR_COMPANION, Protocol.CHAR_COMPANION, Protocol.CHAR_CAST, Protocol.CHAR_CAST, Protocol.ACTION_REQUEST, Protocol.ACTION_REQUEST,
 	Protocol.ACTION_REQUEST, Protocol.REACTION_ANSWER, Protocol.ROLL_PHYSICAL_RESULT, Protocol.PREFS_SET, Protocol.CHAT_SEND, Protocol.ROLL_REQUEST_ANSWER,
-	Protocol.LOOT_TAKE, Protocol.LOOT_TAKE, Protocol.LOOT_SPLIT, Protocol.SHOP_BUY, Protocol.SHOP_BUY, Protocol.SHOP_SELL, Protocol.EXPLORE_MOVE, Protocol.EXPLORE_DOOR, Protocol.PING, Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END,
+	Protocol.CHAR_LASTING, Protocol.LOOT_TAKE, Protocol.LOOT_TAKE, Protocol.LOOT_SPLIT, Protocol.SHOP_BUY, Protocol.SHOP_BUY, Protocol.SHOP_SELL, Protocol.EXPLORE_MOVE, Protocol.EXPLORE_DOOR, Protocol.PING, Protocol.ASSET_UPLOAD_BEGIN, Protocol.ASSET_UPLOAD_CHUNK, Protocol.ASSET_UPLOAD_END,
 	Protocol.ASSET_GET, Protocol.CAMPAIGN_LIST, Protocol.CAMPAIGN_CREATE, Protocol.CAMPAIGN_JOIN, "neznámá.zpráva"]
 const WM := ["availability", "schedule_setting", "plan", "unplan", "board_post", "board_update", "board_interest", "board_delete",
 	"downtime_request", "downtime_resolve", "world_save", "pin_reveal", "safety"]
@@ -16,7 +16,7 @@ const DM := ["start_combat", "set_hp", "set_temp_hp", "add_condition", "remove_c
 	"add_combatant", "set_control", "remove_combatant", "reveal_token", "grant_inspiration", "trigger_ready", "set_reaction_timeout", "set_setting", "force_digital",
 	"hidden_roll", "award_xp", "give_item", "short_rest", "long_rest", "approve_character", "delete_character", "create_invite", "revoke_invite",
 	"reveal_area", "hide_area", "door", "remove_zone", "light", "save_map", "save_encounter", "session_start", "session_end", "session_recap",
-	"homebrew_save", "homebrew_delete", "delete_encounter", "save_adventure", "set_adventure", "delete_adventure", "delete_map", "save_loot", "save_loot", "delete_loot", "save_shop", "save_shop", "delete_shop", "request_roll", "explore_start", "explore_end", "explore_token", "explore_remove",
+	"homebrew_save", "homebrew_delete", "delete_encounter", "save_adventure", "set_adventure", "delete_adventure", "delete_map", "pass_time", "set_travel", "set_travel", "travel_go", "travel_go", "travel_camp", "roll_weather", "add_lasting", "remove_lasting", "save_loot", "save_loot", "delete_loot", "save_shop", "save_shop", "delete_shop", "request_roll", "explore_start", "explore_end", "explore_token", "explore_remove",
 	"send_handout", "save_wiki", "delete_wiki", "edit_roll", "end_combat"]
 const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", "token_id", "name", "cell", "cells", "value", "token", "title", "post_id",
 	"hidden", "gold", "current", "character_ids", "upload_id", "status", "state", "req_id", "qty", "open", "on", "obj", "note", "label", "key", "item",
@@ -27,7 +27,7 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
 	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
 	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way", "adventure", "adventure_id", "encounters", "wiki",
-	"loot", "loot_id", "shop", "shop_id", "creature_ids", "tactic"]
+	"loot", "loot_id", "shop", "shop_id", "creature_ids", "tactic", "travel", "option"]
 
 const TestBase = preload("res://tests/test_base.gd")      # dočasná složka, po běhu se smaže
 
@@ -210,6 +210,8 @@ func _good(k: String):
 		"zone_id": return "z1"
 		"adventure_id": return _pick(s.get("adventures", {}).keys() + ["adv_x"])
 		"adventure": return {"title": "Něco", "hook": "text", "rooms": [{"n": 1, "name": "A"}], "reward": {"gold": 5, "items": [{"item": "torch", "qty": 2}]}}
+		"travel": return _mutate({"pace": _pick(Travel.PACES.keys()), "climate": _pick(Travel.CLIMATES.keys()), "season": _pick(Travel.SEASONS.keys()), "boat": rng.randf() < 0.5, "miles": rng.randi_range(1, 20)})
+		"option": return _pick(["str", "wis", "fire", ""])
 		"creature_ids": return cr.slice(0, 3)
 		"tactic": return _pick(Autopilot.TACTICS.keys())
 		"loot_id": return _pick(s.get("loots", {}).keys() + ["loot_x"])

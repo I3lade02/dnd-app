@@ -53,6 +53,7 @@ func _initialize() -> void:
 		print("Použito: ", ", ".join(used.keys().filter(func(k): return str(k).begins_with("volby") or str(k).begins_with("mm:"))))
 		print("Kouzla, na která nedošlo: ", unused)
 	print("Autopilot: nejdelší rozmyšlení %.0f ms, použil: %s" % [auto_us / 1000.0, ", ".join(used.keys().filter(func(k): return str(k).begins_with("auto:")).map(func(k): return str(k).substr(5)))])
+	print("Přetrvalo souboj: %s" % ", ".join(used.keys().filter(func(k): return str(k).begins_with("trvá: ")).map(func(k): return str(k).substr(6))))
 	print("Druhů problémů: %d" % problems.size())
 	for p in problems:
 		print("  %d× %s\n      poprvé: %s" % [problems[p][0], p, problems[p][1]])
@@ -304,6 +305,20 @@ func _combat(seed_v: int, rounds: int) -> void:
 			stats["dohráno"] += 1
 			break
 	stats["kol"] += int(st.data.get("round", 0))
+	# Po souboji: co zůstává na postavě, musí jít zase přenést do dalšího
+	for cid2 in last_chars:
+		var c9 := st.creature(cid2)
+		if c9.is_empty():
+			continue
+		var ch9 := CharacterBuilder.sync_from_creature(last_chars[cid2], c9)
+		Lasting.after_combat(ch9, c9, st.data["creatures"], 500, db)
+		var again := CharacterBuilder.to_creature(ch9, db, cid2)
+		for x9 in Lasting.list(ch9):
+			used["trvá: " + str(x9["name"])] = true
+			if (x9["effects"] as Array).size() > again["effects"].size():
+				_problem("trvající účinek se do dalšího souboje nepřenesl", "seed %d %s" % [seed_v, x9["name"]])
+		Lasting.pass_time(ch9, 500 + 3000, dice)
+	_errors(seed_v, "po souboji")
 	# Přehrání logu (přes JSON jako ze souboru) musí dát stejný stav.
 	var back: Array = JSON.parse_string(JSON.stringify(log)).map(func(e): return JsonUtil.normalize(e))
 	var st2 := Replay.replay_combat(back)

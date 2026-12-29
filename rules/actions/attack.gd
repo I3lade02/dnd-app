@@ -375,6 +375,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	if state.sun_hurts(a):
 		dis = true
 		reasons.append("-slunce")
+	if ranged and str(atk.get("source", "")) != "spell" and bool(state.setting("strong_wind", false)):
+		dis = true
+		reasons.append("-silný vítr")
 	if Conditions.has(a, "poisoned"):
 		dis = true
 		reasons.append("-Poisoned")

@@ -79,16 +79,13 @@ static func generate_terrain(seed: int, w: int, h: int) -> Array:
 	return rows
 
 
-static func terrain_at(world: Dictionary, x: int, y: int) -> String:
-	var rows: Array = world.get("terrain", [])
-	if y < 0 or y >= rows.size() or x < 0 or x >= str(rows[y]).length():
-		return ""
-	return str(rows[y])[x]
-
-
-static func visible_cells(world: Dictionary) -> Dictionary:
-	# Buňky terénu, které hráči vidí: okolí odkrytých pinů.
+static func visible_cells(world: Dictionary, trail: Array = []) -> Dictionary:
+	# Buňky terénu, které hráči vidí: okolí odkrytých pinů a cesta, kterou už družina prošla.
 	var out := {}
+	for c0 in trail:
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				out[Vector2i(int(c0[0]) + dx, int(c0[1]) + dy)] = true
 	for pid in world.get("pins", {}):
 		var pin: Dictionary = world["pins"][pid]
 		if not bool(pin.get("revealed", false)):
@@ -101,19 +98,21 @@ static func visible_cells(world: Dictionary) -> Dictionary:
 	return out
 
 
-static func player_background(world: Dictionary) -> Dictionary:
+static func player_background(world: Dictionary, trail: Array = []) -> Dictionary:
 	# Stejná podmínka pro snapshot, událost i povolení stahování přes asset.get.
 	if world.get("background") is Dictionary:
+		if not trail.is_empty():
+			return world["background"]
 		for pin in world.get("pins", {}).values():
 			if bool(pin.get("revealed", false)):
 				return world["background"]
 	return {}
 
 
-static func world_for_player(world: Dictionary, wiki: Dictionary) -> Dictionary:
+static func world_for_player(world: Dictionary, wiki: Dictionary, trail: Array = []) -> Dictionary:
 	if world.is_empty():
 		return {}
-	var vis := visible_cells(world)
+	var vis := visible_cells(world, trail)
 	var rows: Array = []
 	var src: Array = world.get("terrain", [])
 	for y in src.size():
@@ -132,7 +131,7 @@ static func world_for_player(world: Dictionary, wiki: Dictionary) -> Dictionary:
 				p2.erase("wiki_id")
 			pins[pid] = p2
 	var out := {"width": world.get("width", 0), "height": world.get("height", 0), "terrain": rows, "pins": pins}
-	var bg := player_background(world)
+	var bg := player_background(world, trail)
 	if not bg.is_empty():
 		out["background"] = bg.duplicate()
 	return out
@@ -310,7 +309,7 @@ static func view(s: Dictionary, uid: String, is_dm: bool) -> Dictionary:
 		if str(st["downtime"][rid].get("user_id", "")) == uid:
 			dt[rid] = st["downtime"][rid].duplicate(true)
 	return {"schedule": st["schedule"].duplicate(true), "board": board, "downtime": dt,
-		"world": world_for_player(st["world"], s.get("wiki", {}))}
+		"world": world_for_player(st["world"], s.get("wiki", {}), s.get("travel", {}).get("trail", []))}
 
 
 static func filter_event(ev: Dictionary, uid: String, s: Dictionary) -> Dictionary:
@@ -331,7 +330,7 @@ static func filter_event(ev: Dictionary, uid: String, s: Dictionary) -> Dictiona
 			if out["data"].has("fields"):
 				out["data"]["fields"].erase("dm_note")
 		WORLD_SAVED:
-			out["data"] = {"world": world_for_player(d.get("world", {}), s.get("wiki", {}))}
+			out["data"] = {"world": world_for_player(d.get("world", {}), s.get("wiki", {}), s.get("travel", {}).get("trail", []))}
 		PIN_REVEALED:
 			var pin: Dictionary = s.get("world", {}).get("pins", {}).get(str(d.get("pin_id", "")), {})
 			out["data"]["name"] = str(pin.get("name", "")) if bool(d.get("revealed", true)) else ""

@@ -256,11 +256,7 @@ static func handle(r, conn_id: int, camp: Campaign, uid: String, is_dm: bool, t:
 
 
 static func count(inv: Array, item: String) -> int:
-	var n := 0
-	for it in inv:
-		if str(it.get("item", "")) == item:
-			n += int(it.get("qty", 1))
-	return n
+	return Items.count(inv, item)
 
 
 static func _open_one(r, conn_id: int, camp: Campaign, kind: String, id: String, is_dm: bool, rid: String) -> Dictionary:

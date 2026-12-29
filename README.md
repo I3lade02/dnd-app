@@ -39,6 +39,15 @@ hráči o něm nevědí. V otevřeném nakupují i prodávají za svoje postavy 
 V souboji má DM dole **Zahraj za mě**: appka dohraje tah monstra, které je na tahu. V nabídce **Autopilot** zapneš, která monstra hraje sama
 pořád, u jednotlivého tvora jde vybrat i taktika. Převzít tah můžeš kdykoli, stačí udělat vlastní akci. Bez autopilota se nic nemění.
 
+## Cestování a herní čas
+
+V sekci **Svět** postav družinu na mapu (**Postavit družinu**), vyber cíl a klikni na **Vyrazit**. Appka spočítá trasu podle terénu, posune čas,
+hodí na orientaci, sběr jídla a setkání a ohlídá zásoby (Rations v inventáři). **Utábořit se** je dlouhý odpočinek s noční hlídkou. Setkání
+s nepřáteli proměníš tlačítkem **Připravit souboj** v hotovou mapu.
+
+Kouzla a kletby delší než souboj najdeš na kartě postavy v oddílu **Trvající účinky**. S herním časem samy skončí. Vlastní kletbu nebo nemoc
+tam přidá DM.
+
 ## Jak připravit mapu
 
 Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT…**.
