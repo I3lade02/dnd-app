@@ -478,3 +478,55 @@ func test_mirror_image_and_bane() -> void:
 	F.settle(s[0], s[1], F.act(s[0], s[1], "b", {"type": "attack", "attack_id": "scimitar", "target_id": "p"}, [19, 6, 1, 1]))
 	assert_eq(int(s[1].creature("p")["hp"]), hp, "strefil obraz")
 	assert_eq(int(Creature.effects_of(s[1].creature("p"), "mirror_image")[0]["value"]), 2)
+
+
+func test_metamagic_subtle_transmuted_extended() -> void:
+	var s := _duel(_sorc(3, ["metamagic_subtle", "metamagic_transmuted"], ["fire_bolt", "scorching_ray", "chromatic_orb", "blur"]), {"pos": [9, 4]})
+	var p: Dictionary = s[1].creature("p")
+	s[1].data["zones"] = {"z": {"id": "z", "name": "Silence", "cells": [[4, 4]], "silence": true, "source_id": "b", "spell_id": "silence"}}
+	if Zones.in_silence(s[1], p):
+		assert_false(F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"]})["ok"])
+	s[1].creature("b")["resist"] = ["fire"]
+	var r := F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"], "metamagic": "subtle"}, [15, 8])
+	assert_true(r["ok"], str(r["reason"]))
+	assert_eq(_lost(s), 4, "odolnost proti ohni")
+	s[1].data["zones"] = {}
+	p["turn"]["action"] = 1
+	assert_false(F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "chromatic_orb", "slot_level": 1, "targets": ["b"], "damage_type": "acid", "metamagic": "transmuted"})["ok"], "typ si vybíráš tak jako tak")
+	assert_false(F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"], "damage_type": "force", "metamagic": "transmuted"})["ok"])
+	r = F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"], "damage_type": "cold", "metamagic": "transmuted"}, [15, 8])
+	assert_true(r["ok"], str(r["reason"]))
+	assert_eq([_lost(s), int(p["resources"]["sorcery_points"]["current"])], [12, 1], "chlad projde celý")
+	s = _duel(_sorc(3, ["metamagic_extended", "metamagic_subtle"], ["fire_bolt", "blur"]), {"pos": [9, 4]})
+	assert_false(F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"], "metamagic": "extended"})["ok"])
+	assert_true(F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "blur", "slot_level": 2, "targets": ["p"], "metamagic": "extended"})["ok"])
+	assert_eq(s[0].save_mode(s[1], s[1].creature("p"), "con", "", false, {"label": "Koncentrace"})["mode"], "adv")
+
+
+func test_metamagic_empowered_and_seeking() -> void:
+	var s := _duel(_sorc(3, ["metamagic_empowered", "metamagic_seeking"], ["fire_bolt", "shatter"]), {"pos": [9, 4]})
+	var p: Dictionary = s[1].creature("p")
+	var cha := Creature.amod(p, "cha")
+	assert_true(cha >= 2)
+	var r := F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "shatter", "slot_level": 2, "point": [9, 4], "empowered": true}, [1, 7, 4, 8, 8, 1])
+	assert_true(r["ok"], str(r["reason"]))
+	assert_eq([_lost(s), int(p["resources"]["sorcery_points"]["current"])], [23, 2], "1 a 4 se hodí znovu")
+	p["turn"]["action"] = 1
+	r = F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"], "empowered": true}, [2])
+	assert_eq(r["pending"].prompt["kind"], "seeking_spell")
+	var before := int(s[1].creature("b")["hp"])
+	r = F.answer(s[0], s[1], r["pending"], {"choice": "yes"}, [15, 9])
+	assert_eq([before - int(s[1].creature("b")["hp"]), int(p["resources"]["sorcery_points"]["current"])], [9, 1], "druhý hod trefil, devítka se nepřehazuje")
+	p["turn"]["action"] = 1
+	r = F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "fire_bolt", "targets": ["b"]}, [2])
+	r = F.answer(s[0], s[1], r["pending"], {"choice": "no"})
+	assert_eq([F.find(r["events"], EventTypes.ROLL).size(), F.find(r["events"], EventTypes.ATTACK_RESOLVED)[0]["data"]["hit"]], [0, false])
+
+
+func test_roll_record_keeps_every_die() -> void:
+	# Úprava hodu DM přehrává akci podle záznamu všech kostek, i těch mimo hody.
+	var s := _duel(_sorc(3, ["metamagic_empowered", "metamagic_seeking"], ["fire_bolt", "shatter"]), {"pos": [9, 4]})
+	var r := F.act(s[0], s[1], "p", {"type": "cast", "spell_id": "shatter", "slot_level": 2, "point": [9, 4], "empowered": true}, [1, 7, 8, 5, 12])
+	var rolls := F.find(r["events"], EventTypes.ROLL)
+	assert_eq(s[0].rolled["values"], [1, 7, 8, 5, 12])
+	assert_eq(rolls.map(func(e): return int(s[0].rolled["at"][e["data"]["roll_id"]])), [0, 4], "zranění od začátku, záchrana až za přehozem")

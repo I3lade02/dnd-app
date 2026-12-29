@@ -478,6 +478,8 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		step["_adv"] = attack_advantage(eng, state, a, t, atk)
 	var advd: Dictionary = step["_adv"]
 	var mode: String = advd["mode"]
+	if str(step.get("_seek", "")) == "asked":
+		_seek_answer(eng, state, ctx, step, a, mode)
 	var sides: Array = [20] if Dice.d20_count(mode) == 1 else [20, 20]
 	sides.append_array(eng._bless_sides(a))
 	var res = eng.roll_cached(state, ctx, step, "r", a["id"], sides, "Útok: %s" % atk.get("name", ""))
@@ -486,8 +488,10 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var d20s: Array = res.slice(0, Dice.d20_count(mode))
 	var kept := Dice.pick_d20(d20s, mode)
 	if kept == 1 and Creature.has_feature(a, "luck"):
-		kept = eng.dice.roll_die(20)
-		advd["reasons"].append("Luck přehoz")
+		if not step.has("_luck"):
+			step["_luck"] = eng.dice.roll_die(20)
+			advd["reasons"].append("Luck přehoz")
+		kept = int(step["_luck"])
 	var bless: int = eng.bless_total(a, res, d20s.size())
 	var to_hit := int(atk.get("to_hit", 0)) + Conditions.d20_penalty(a)
 	if str(atk.get("ability", "")) == "str" and str(atk.get("source", "")) != "unarmed":
@@ -511,10 +515,18 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		for cnd in Conditions.AUTO_CRIT_WITHIN_5:
 			if Conditions.has(t, cnd):
 				crit = not Creature.has_feature(t, "adamantine")
-	eng.emit_roll(state, ctx, step, "r", {"roller_id": a["id"], "kind": "attack", "dice": "%dd20" % d20s.size(),
-		"results": res, "kept": [kept], "modifier": to_hit, "bless": bless, "total": total, "adv": mode,
-		"reasons": advd["reasons"], "ac": ac, "cover": cover, "target_id": t["id"], "nat": nat,
-		"label": atk.get("name", "")})
+	if str(step.get("_seek", "")) != "no":      # odmítnutý přehoz: hod už v záznamu je
+		eng.emit_roll(state, ctx, step, "r", {"roller_id": a["id"], "kind": "attack", "dice": "%dd20" % d20s.size(),
+			"results": res, "kept": [kept], "modifier": to_hit, "bless": bless, "total": total, "adv": mode,
+			"reasons": advd["reasons"], "ac": ac, "cover": cover, "target_id": t["id"], "nat": nat,
+			"label": atk.get("name", "")})
+	if not hit and not step.has("_seek") and str(atk.get("source", "")) == "spell" and Creature.has_feature(a, "metamagic_seeking") \
+			and int(a.get("resources", {}).get("sorcery_points", {}).get("current", 0)) > 0 \
+			and (mode != "dis" or maxi(int(d20s[0]), int(d20s[1])) + to_hit + bless >= ac):
+		# Seeking Spell: minutý útok kouzlem jde za bod přehodit (s nevýhodou se neptáme, když by druhá kostka stejně nestačila).
+		step["_seek"] = "asked"
+		return eng.ask(state, ctx, "seeking_spell", a["id"], {"title": "Seeking Spell?", "text": "%s: %s míjí o %d. Přehodit d20 za 1 Sorcery Point?" % [
+			a.get("name", ""), atk.get("name", ""), maxi(1, ac - total)]})
 	ctx.vars["atk_%d" % int(step["aid"])] = {"nat": nat, "total": total, "hit": hit, "crit": crit, "ac": ac,
 		"cover": cover, "mode": mode}
 	_mirror_image(eng, state, ctx, t, ctx.vars["atk_%d" % int(step["aid"])])
@@ -528,8 +540,8 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		eng.remove_effect(state, ctx, str(pair[0]), int(pair[1]), "used")
 	var next: Array = []
 	var base := step.duplicate(true)
-	base.erase("r")
-	base.erase("_adv")
+	for k in ["r", "_adv", "_seek", "_luck"]:
+		base.erase(k)
 	base.erase("_waiting")
 	if not hit and nat != 1 and total < ac:
 		for e in Creature.effects_of(a, "bardic_inspiration").slice(0, 1):
@@ -554,6 +566,21 @@ static func _roll(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	next.append(r2)
 	ctx.push_front(next)
 	return CONT
+
+
+static func _seek_answer(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary, a: Dictionary, mode: String) -> void:
+	step["_seek"] = "no"
+	if str(eng.take_answer(ctx).get("choice", "no")) != "yes" or int(a.get("resources", {}).get("sorcery_points", {}).get("current", 0)) <= 0:
+		return
+	step["_seek"] = "yes"
+	eng.spend(state, ctx, a["id"], "res:sorcery_points", 1)
+	var r: Array = step["r"].duplicate()
+	var low := 1 if Dice.d20_count(mode) == 2 and int(r[1]) < int(r[0]) else 0      # z dvojice se přehazuje jen jedna, ta horší
+	r[low] = eng.dice.roll_die(20)
+	step["r"] = r
+	for k in ["_luck", "_at_r"]:
+		step.erase(k)
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: Seeking Spell, útok se hází znovu." % a.get("name", "")})
 
 
 static func _mirror_image(eng, state: CombatState, ctx: ResolutionContext, t: Dictionary, r: Dictionary) -> void:
@@ -795,8 +822,7 @@ static func _retaliate(eng, state: CombatState, ctx: ResolutionContext, step: Di
 	eng.emit(state, ctx, EventTypes.SPELL_CAST, {"caster_id": t["id"], "spell_id": "hellish_rebuke", "name": "Hellish Rebuke", "targets": [a["id"]],
 		"slot_level": slot, "level": 1, "reaction": true})
 	var sp := MagicAction.spell_def(eng, "hellish_rebuke")
-	ctx.vars["metamagic"] = ""
-	ctx.push_front([{"op": "magic.save_target", "cid": t["id"], "target": a["id"], "spell_id": "hellish_rebuke", "slot": slot, "effect": sp.get("effects", [{}])[0]}])
+	ctx.push_front([{"op": "magic.save_target", "mm": "", "cid": t["id"], "target": a["id"], "spell_id": "hellish_rebuke", "slot": slot, "effect": sp.get("effects", [{}])[0]}])
 	return CONT
 
 
@@ -1090,6 +1116,8 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	var res = eng.roll_cached(state, ctx, step, "dr", a["id"], all_sides, "Zranění: %s" % atk.get("name", ""))
 	if res == null:
 		return PAUSE
+	if str(atk.get("source", "")) == "spell":
+		res = MagicAction.empower(eng, state, ctx, step, a, all_sides, res)
 	var gwf: bool = bool(atk.get("gwf", false))
 	if not parts.is_empty() and bool(parts[0].get("explode", false)) and not step.has("_boom"):
 		# Sorcerous Burst: za každou hozenou osmičku další d8 (nejvýš modifikátor vlastnosti).

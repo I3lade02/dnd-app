@@ -387,6 +387,8 @@ static func _prompt_kind(k: String) -> String:
 			return "Redirect Attack"
 		"orb_leap":
 			return "přeskok Chromatic Orb"
+		"seeking_spell":
+			return "Seeking Spell"
 		"tactical_mind":
 			return "Tactical Mind"
 		"deflect_back":

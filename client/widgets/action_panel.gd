@@ -16,6 +16,7 @@ var actor_id := ""
 var slot_pref := 0       # 0 = nejnižší volný slot, jinak chtěný kruh
 var riders_on: Array = [] # zapnuté volby „při zásahu“ (Divine Smite, Stunning Strike…)
 var metamagic := ""      # metamagie pro příští kouzlo
+var empowered := false   # Empowered Spell jde i k jiné metamagii
 var _riders_for := ""
 
 
@@ -48,6 +49,7 @@ func _riders(c: Dictionary) -> void:
 	if _riders_for != actor_id:
 		riders_on = []
 		metamagic = ""
+		empowered = false
 		_riders_for = actor_id
 	var known := Riders.known(c)
 	riders_on = riders_on.filter(func(r): return known.has(r))
@@ -89,7 +91,8 @@ func _slot_row(slots: Dictionary) -> void:
 
 func _metamagic_row(c: Dictionary) -> void:
 	var opts: Array = MagicAction.METAMAGIC.keys().filter(func(m): return Creature.has_feature(c, "metamagic_" + m))
-	if opts.is_empty():
+	var emp := Creature.has_feature(c, "metamagic_empowered")
+	if opts.is_empty() and not emp:
 		return
 	var pts: Dictionary = c.get("resources", {}).get("sorcery_points", {})
 	var row := HFlowContainer.new()
@@ -101,6 +104,13 @@ func _metamagic_row(c: Dictionary) -> void:
 		chip.disabled = int(pts.get("current", 0)) < int(MagicAction.METAMAGIC[m])
 		chip.add_theme_font_size_override("font_size", 13)
 		row.add_child(chip)
+	if emp:
+		var ec := UITheme.chip("Empowered (1)", empowered, func(on):
+			empowered = on
+			rebuild(), "Nízké kostky zranění příštího kouzla se hodí znovu. Bod se utratí, jen když je co přehodit.")
+		ec.disabled = int(pts.get("current", 0)) < 1 + int(MagicAction.METAMAGIC.get(metamagic, 0))
+		ec.add_theme_font_size_override("font_size", 13)
+		row.add_child(ec)
 	add_child(row)
 
 
@@ -292,6 +302,8 @@ func rebuild() -> void:
 			var act2 := {"type": "cast", "spell_id": sid, "slot_level": slot}
 			if metamagic != "":
 				act2["metamagic"] = metamagic
+			if empowered:
+				act2["empowered"] = true
 			var mode := str(sp.get("target", {}).get("mode", "creature"))
 			var reason2 := ""
 			if mode == "creature":

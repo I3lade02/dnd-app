@@ -17,6 +17,7 @@ var problems := {}          # text -> [počet, první kontext]
 var stats := {"akcí": 0, "odmítnuto": 0, "kol": 0, "dohráno": 0}
 var used := {}              # co všechno se opravdu provedlo
 var verbose := false
+var only := ""              # --class=sorcerer: většina postav tohohle povolání
 
 
 func _initialize() -> void:
@@ -31,6 +32,8 @@ func _initialize() -> void:
 			seed0 = int(a.substr(7))
 		elif a.begins_with("--rounds="):
 			rounds = int(a.substr(9))
+		elif a.begins_with("--class="):
+			only = a.substr(8)
 		elif a == "--verbose":
 			verbose = true
 	db = F.db()
@@ -41,6 +44,7 @@ func _initialize() -> void:
 	print("Různých věcí použito: %d, reakce: %s" % [used.size(), ", ".join(used.keys().filter(func(k): return str(k).begins_with("reakce:")).map(func(k): return str(k).substr(7)))])
 	var unused: Array = db.all("spells").filter(func(s): return not used.has("cast:" + str(s["id"])) and s.get("classes", []).size() > 0 and not bool(s.get("utility", false))).map(func(s): return str(s["id"]))
 	if verbose:
+		print("Použito: ", ", ".join(used.keys().filter(func(k): return str(k).begins_with("volby") or str(k).begins_with("mm:"))))
 		print("Kouzla, na která nedošlo: ", unused)
 	print("Druhů problémů: %d" % problems.size())
 	for p in problems:
@@ -52,6 +56,16 @@ func _pick(a: Array):
 	return a[rng.randi() % a.size()] if a.size() > 0 else null
 
 
+func _some(pool: Array, n: int) -> Array:
+	var a := pool.duplicate()
+	for k in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, k)
+		var tmp = a[k]
+		a[k] = a[j]
+		a[j] = tmp
+	return a.slice(0, n)
+
+
 func _problem(text: String, ctx: String) -> void:
 	if not problems.has(text):
 		problems[text] = [0, ctx]
@@ -59,7 +73,7 @@ func _problem(text: String, ctx: String) -> void:
 
 
 func _hero(i: int) -> Dictionary:
-	var cls := str(_pick(db.all("classes"))["id"])
+	var cls := only if only != "" and rng.randf() < 0.7 else str(_pick(db.all("classes"))["id"])
 	var sp: Dictionary = _pick(db.all("species"))
 	var over := {}
 	if sp.has("lineages"):
@@ -67,8 +81,26 @@ func _hero(i: int) -> Dictionary:
 		over["lineage"] = str(_pick(l.keys())) if l is Dictionary else str(_pick(l).get("id", ""))
 	var lvl := rng.randi_range(1, 5)
 	var ch := F.auto_choices(cls, str(sp["id"]), lvl, over)
-	# Náhodná kouzla místo prvních v abecedě
 	var sc = db.klass(cls).get("spellcasting")
+	# Náhodné volby povolání a cantripy (metamagie, invokace, styl lovce…); když spolu nejdou, zůstanou ty první
+	for attempt in 12:
+		var alt: Dictionary = ch.duplicate(true)
+		for _round in 3:      # volby na sobě závisí (Pact of the Tome → cantripy, Primal Order → cantrip)
+			for p in CharacterBuilder.pick_defs(alt, db):
+				var opts: Array = CharacterBuilder.pick_options(alt, db, p).map(func(o): return o["id"])
+				var have: Array = alt["picks"].get(str(p["key"]), [])
+				if _round == 0 or have.size() != int(p["need"]) or not have.all(func(x): return opts.has(x)):
+					alt["picks"][str(p["key"])] = _some(opts, int(p["need"]))
+		if sc is Dictionary:
+			alt["cantrips"] = _some(db.spells_for_class(sc["list"], 0).map(func(s): return str(s["id"])), CharacterBuilder.cantrip_need(alt, db))
+		var made := CharacterBuilder.build(alt, db)
+		if made["ok"]:
+			ch = alt
+			used["volby: " + cls] = true
+			break
+		if attempt == 11:
+			used["volby nešly: %s – %s" % [cls, str(made["errors"]).left(150)]] = true
+	# Náhodná kouzla místo prvních v abecedě
 	if sc is Dictionary:
 		var pool: Array = []
 		for L in range(1, CharacterBuilder.max_spell_level(db.klass(cls), lvl) + 1):
@@ -214,6 +246,8 @@ func _combat(seed_v: int, rounds: int) -> void:
 			var evs := _finish(eng, st, r, dice)
 			log.append_array(evs)
 			stats["akcí"] += 1
+			if a.has("metamagic") or a.has("empowered"):
+				used["mm:%s%s" % [a.get("metamagic", ""), "+empowered" if a.has("empowered") else ""]] = true
 			used[str(a["type"]) + ":" + str(a.get("spell_id", a.get("attack_id", a.get("form", ""))))] = true
 			_check(st, seed_v, what, evs.size())
 			acted += 1
@@ -457,6 +491,10 @@ func _cast(eng: RulesEngine, st: CombatState, c: Dictionary, tgt: Dictionary, al
 		a = {"type": "cast", "spell_id": sid, "repeat": true}
 	elif rng.randf() < 0.3 and MagicAction.METAMAGIC.keys().any(func(m): return Creature.has_feature(c, "metamagic_" + str(m))):
 		a["metamagic"] = str(_pick(MagicAction.METAMAGIC.keys()))
+		if a["metamagic"] == "transmuted" and rng.randf() < 0.8:
+			a["damage_type"] = str(_pick(MagicAction.TRANSMUTE))
+	if Creature.has_feature(c, "metamagic_empowered") and rng.randf() < 0.4:
+		a["empowered"] = true
 	if sp.get("choose_type", []).size() > 0:
 		a["damage_type"] = str(_pick(sp["choose_type"]))
 	if not MagicAction.options(sp).is_empty() and rng.randf() < 0.9:

@@ -1479,6 +1479,9 @@ func edit_roll(camp: Campaign, roll_id: String, new_results: Array) -> Dictionar
 		return {"ok": false, "reason": "Tuto akci nelze přehrát znovu."}
 	var forced: Array = []
 	var answers: Array = []
+	# Záznam všech kostek akce (i těch mimo hody: Deflect Attacks, přehozy…); po restartu serveru zbývají jen hody z událostí.
+	var rec: Dictionary = camp.engine.rolled
+	var full: Array = rec["values"].duplicate() if str(rec["group"]) == group and rec["at"].has(roll_id) else []
 	for e3 in evs:
 		if str(e3.get("group", "")) != group:
 			continue
@@ -1488,14 +1491,16 @@ func edit_roll(camp: Campaign, roll_id: String, new_results: Array) -> Dictionar
 				if new_results.size() != res.size():
 					return {"ok": false, "reason": "Počet kostek nesouhlasí (%d)." % res.size()}
 				res = new_results
+				for i in new_results.size() if not full.is_empty() else 0:
+					full[int(rec["at"][roll_id]) + i] = new_results[i]
 			forced.append_array(res)
-		elif e3.get("type", "") == EventTypes.REACTION_ANSWERED:
-			answers.append({"choice": e3["data"].get("choice", "no")})
+		elif e3.get("type", "") == EventTypes.REACTION_ANSWERED and str(e3["data"].get("kind", "")) != "physical_roll":
+			answers.append({"choice": e3["data"].get("choice", "no"), "option": e3["data"].get("option", "")})
 	var out: Array = []
 	var g := camp.next_group()
 	out.append(camp.emit(EventTypes.UNDO, {"group": group, "reason": "edit_roll"}, "all", g))
 	var d := Dice.new(1)
-	d.force(forced)
+	d.force(forced if full.is_empty() else full)
 	var a2: Dictionary = action.duplicate(true)
 	a2["_group"] = g
 	out.append(camp.emit(Campaign.ACTION_REQUESTED, {"actor_id": actor, "action": action, "user_id": "dm", "edited": true}, "dm", g))

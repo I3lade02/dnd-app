@@ -6,6 +6,7 @@ extends RefCounted
 
 var rng := RandomNumberGenerator.new()
 var forced: Array = []  # fronta vynucených výsledků (testy); bere se popořadě
+var log: Array = []     # co padlo (popořadě); engine si sem podstrčí záznam právě řešené akce
 
 
 func _init(seed_value: int = -1) -> void:
@@ -22,9 +23,9 @@ func force(values: Array) -> void:
 func roll_die(sides: int) -> int:
 	if sides <= 1:
 		return maxi(sides, 0)
-	if forced.size() > 0:
-		return clampi(int(forced.pop_front()), 1, sides)
-	return rng.randi_range(1, sides)
+	var v := clampi(int(forced.pop_front()), 1, sides) if forced.size() > 0 else rng.randi_range(1, sides)
+	log.append(v)
+	return v
 
 
 func roll_many(sides_list: Array) -> Array:

@@ -615,3 +615,9 @@ Pro změny map vznikla větev `maps-v2`.
   za konec tahu v předmětu odpadá.
 - **POH-1 – změna rychlosti v tahu.** `Engine.emit` po účinku nebo proměně tvora na tahu upraví `move_left` o rozdíl rychlostí. Rychlost 0 se
   přeskakuje (tvor se nehne a zbytek pohybu mu zůstane). Na začátku a konci tahu se počítá jen jednou.
+- **HRÁ-4 – metamagie.** V akci jde nejvýš jedna v klíči `metamagic`; `empowered: true` je zvlášť, Seeking je výzva po minutém útoku.
+  Empowered přehodí kostky v dolní polovině (nejvýš Cha) a bod strhne, jen když nějaká taková padne. Transmuted bere cílový typ z `damage_type`
+  a platí i pro zónu a opakování kouzla (`transmute`). Metamagie jen pro kouzla se seznamem `classes` (ne pro dech Dragonborna ap.).
+- **SRV-1 – záznam kostek.** `RulesEngine.rolled` drží všechny kostky poslední akce i pozice hodů; `edit_roll` podle nich přehrává. Jen v paměti,
+  po restartu serveru se vrací ke kostkám z událostí `roll`.
+- **TEST-1 – zátěžový test losuje i volby povolání** (metamagie, invokace, styl lovce, cantripy), dřív bral vždycky ty první.

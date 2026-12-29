@@ -174,6 +174,8 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 					effs.remove_at(i)
 		EventTypes.CONCENTRATION_STARTED:
 			c["concentration"] = {"spell_id": d.get("spell_id", ""), "name": d.get("name", "")}
+			if bool(d.get("extended", false)):
+				c["concentration"]["extended"] = true
 		EventTypes.CONCENTRATION_ENDED:
 			c["concentration"] = {}
 		EventTypes.RESOURCE_SPENT, EventTypes.RESOURCE_RESTORED:

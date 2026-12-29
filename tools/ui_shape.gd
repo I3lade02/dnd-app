@@ -1,4 +1,4 @@
-# ui_shape.gd – UI test proměny Impa (nabídka podob, karta tvora u DM), přeskoku Chromatic Orb a výměny kouzla po krátkém odpočinku.
+# ui_shape.gd – UI test proměny Impa (nabídka podob, karta tvora u DM), výzvy k přeskoku Chromatic Orb.
 # Spuštění: "$GODOT" --path . --resolution 1600x900 --script res://tools/ui_shape.gd -- --out=/cesta
 extends SceneTree
 

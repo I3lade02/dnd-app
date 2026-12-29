@@ -244,3 +244,42 @@ func test_newcomer_does_not_steal_the_turn() -> void:
 	var left := int(cs.current()["turn"]["move_left"])
 	assert_eq(_msg(core, 1, "dm.add_combatant", {"monster_id": "imp", "cell": [6, 6]})["t"], Protocol.OK)
 	assert_eq([cs.current_id(), int(cs.current()["turn"]["move_left"]), str(cs.creature(cs.data["order"][0])["name"])], [now, left, "Imp"])
+
+
+func test_dm_edits_a_roll() -> void:
+	inbox = {}
+	var core := ServerCore.new(tmp_dir("test_er"), true, func(cid: int, text: String):
+		if not inbox.has(cid):
+			inbox[cid] = []
+		inbox[cid].append(Protocol.parse(text)))
+	core.log_enabled = false
+	core.connect_client(1)
+	_msg(core, 1, Protocol.AUTH_DEV, {"username": "dm"})
+	_msg(core, 1, Protocol.CAMPAIGN_OPEN, {"campaign_id": "demo", "last_seq": 0})
+	assert_eq(_msg(core, 1, "dm.start_combat", {"encounter_id": "enc_goblins", "character_ids": ["ch_thorin"]})["t"], Protocol.OK)
+	var camp = core.get_campaign("demo")
+	for _i in 8:
+		if camp.combat.current_id() == "pc_ch_thorin":
+			break
+		_msg(core, 1, "dm.end_turn", {})
+	var me: Dictionary = camp.combat.creature("pc_ch_thorin")
+	var foe: Dictionary = camp.combat.creatures().filter(func(c): return str(c["name"]).begins_with("Goblin"))[0]
+	assert_eq(_msg(core, 1, "dm.move_token", {"creature_id": foe["id"], "to": [me["pos"][0] + 1, me["pos"][1]]})["t"], Protocol.OK)
+	_msg(core, 1, "dm.reveal_token", {"creature_id": foe["id"], "hidden": false})
+	camp.dice.force([2])
+	var aid := str(me["attacks"][0]["id"])
+	assert_eq(_msg(core, 1, Protocol.ACTION_REQUEST, {"actor_id": "pc_ch_thorin", "action": {"type": "attack", "attack_id": aid, "target_id": foe["id"]}})["t"], Protocol.OK)
+	var rolls: Array = camp.combat_events.filter(func(e): return e["type"] == EventTypes.ROLL and str(e["data"].get("kind", "")) == "attack")
+	var res: Array = rolls.back()["data"]["results"].map(func(_x): return 20)
+	assert_eq(_msg(core, 1, "dm.edit_roll", {"roll_id": rolls.back()["data"]["roll_id"], "results": res})["t"], Protocol.OK)
+	var done: Array = camp.combat_events.filter(func(e): return e["type"] == EventTypes.ATTACK_RESOLVED)
+	assert_eq([done.back()["data"]["hit"], done.back()["data"]["crit"]], [true, true])
+
+
+func test_no_new_concentration_while_hasted_by_yourself() -> void:
+	var eng := F.engine()
+	var st := F.start(eng, [_pc("wizard", "w", [2, 4], ["haste", "blur"]), F.hero("a", [3, 4]), _foe("o", [18, 4])], F.grid(30, 12))
+	assert_true(F.act(eng, st, "w", {"type": "cast", "spell_id": "haste", "slot_level": 3, "targets": ["w"]})["ok"])
+	st.creature("w")["turn"]["action"] = 1
+	st.creature("w")["flags"] = {}
+	assert_false(F.act(eng, st, "w", {"type": "cast", "spell_id": "blur", "slot_level": 2, "targets": ["w"]})["ok"], "únava po Haste by nové soustředění hned zrušila")

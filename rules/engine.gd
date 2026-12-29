@@ -14,6 +14,7 @@ var content = null  # ContentDB (kouzla, zbraně…); může být null v jednodu
 var dice: Dice = null
 var _turn_edge := false      # začátek a konec tahu: rychlost se počítá najednou, ne po efektech
 var _out: Array = []
+var rolled := {"group": "", "values": [], "at": {}}      # všechny kostky poslední akce a kde v nich který hod leží (úprava hodu DM)
 var _group_counter := 0
 
 
@@ -113,7 +114,7 @@ func resume(state: CombatState, pending: ResolutionContext, answer: Dictionary, 
 	_out = []
 	var p := pending.prompt
 	emit(state, pending, EventTypes.REACTION_ANSWERED, {"prompt_id": p.get("prompt_id", ""), "kind": p.get("kind", ""),
-		"creature_id": p.get("creature_id", ""), "choice": answer.get("choice", ""),
+		"creature_id": p.get("creature_id", ""), "choice": answer.get("choice", ""), "option": str(answer.get("option", "")),
 		"physical": answer.has("results")}, _vis_for_prompt(p))
 	pending.answer = answer
 	pending.has_answer = true
@@ -126,6 +127,17 @@ func resume(state: CombatState, pending: ResolutionContext, answer: Dictionary, 
 func run(state: CombatState, ctx: ResolutionContext, reset_out: bool = true) -> Dictionary:
 	if reset_out:
 		_out = []
+	if str(rolled["group"]) != ctx.group:
+		rolled = {"group": ctx.group, "values": [], "at": {}}
+	if dice != null:
+		dice.log = rolled["values"]
+	var res := _run_steps(state, ctx)
+	if dice != null:
+		dice.log = []
+	return res
+
+
+func _run_steps(state: CombatState, ctx: ResolutionContext) -> Dictionary:
 	var guard := 0
 	while ctx.steps.size() > 0:
 		guard += 1
@@ -264,6 +276,7 @@ func roll_cached(state: CombatState, ctx: ResolutionContext, step: Dictionary, k
 			var res: Array = a.get("results", [])
 			if bool(a.get("digital", false)) or res.size() != sides.size():
 				step["_digital_" + key] = true
+				step["_at_" + key] = dice.log.size()
 				var r2 := dice.roll_many(sides)
 				step[key] = r2
 				return r2
@@ -271,11 +284,14 @@ func roll_cached(state: CombatState, ctx: ResolutionContext, step: Dictionary, k
 			for i in sides.size():
 				clamped.append(clampi(int(res[i]), 1, int(sides[i])))
 			step[key] = clamped
+			step["_at_" + key] = dice.log.size()
+			dice.log.append_array(clamped)
 			step["_physical_" + key] = true
 			return clamped
 		step["_waiting"] = key
 		ask(state, ctx, "physical_roll", roller_id, {"sides": sides, "label": label})
 		return null
+	step["_at_" + key] = dice.log.size()
 	var r := dice.roll_many(sides)
 	step[key] = r
 	return r
@@ -296,6 +312,8 @@ func emit_roll(state: CombatState, ctx: ResolutionContext, step: Dictionary, key
 	d["physical"] = bool(step.get("_physical_" + key, false))
 	if not d.has("hidden"):
 		d["hidden"] = is_hidden_roll(state, str(d.get("roller_id", "")))
+	if step.has("_at_" + key) and str(rolled["group"]) == ctx.group:
+		rolled["at"][rid] = int(step["_at_" + key])
 	emit(state, ctx, EventTypes.ROLL, d)
 	return rid
 
@@ -1048,6 +1066,9 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 	if ["int", "wis", "cha"].has(ability) and Creature.has_feature(c, "gnomish_cunning"):
 		adv = true
 		reasons.append("Gnomish Cunning")
+	if str(step.get("label", "")) == "Koncentrace" and bool(c.get("concentration", {}).get("extended", false)):
+		adv = true
+		reasons.append("Extended Spell")
 	if str(step.get("label", "")) == "Koncentrace" and Creature.has_feature(c, "eldritch_mind"):
 		adv = true
 		reasons.append("Eldritch Mind")

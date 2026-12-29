@@ -18,6 +18,9 @@ static func spell_def(eng, spell_id: String) -> Dictionary:
 static func spell_for(eng, ctx: ResolutionContext, spell_id: String, caster: Dictionary) -> Dictionary:
 	# Definice kouzla se zvoleným typem zranění ("chosen" → oheň…); dech Dragonborna bere typ z předků.
 	var sp := spell_def(eng, spell_id)
+	var tr: Dictionary = ctx.vars.get("transmute", {})
+	if str(tr.get("spell_id", "-")) == spell_id and str(tr.get("by", "")) == str(caster.get("id", "")):
+		sp = transmuted(sp, str(tr["type"]))
 	var dt := str(caster.get("breath_type", "")) if str(sp.get("dtype_from", "")) == "breath_type" else ""
 	var choices: Array = sp.get("choose_type", [])
 	if dt == "" and choices.is_empty():
@@ -27,6 +30,47 @@ static func spell_for(eng, ctx: ResolutionContext, spell_id: String, caster: Dic
 		if not choices.has(dt):
 			dt = str(choices[0])
 	return str_to_var(var_to_str(sp).replace("\"chosen\"", "\"%s\"" % dt))
+
+
+const TRANSMUTE := ["acid", "cold", "fire", "lightning", "poison", "thunder"]
+
+
+static func transmute_options(sp: Dictionary) -> Array:
+	# Transmuted Spell: na co jde změnit zranění kouzla (prázdné = kouzlo žádný z těch typů nemá, nebo si typ vybíráš tak jako tak).
+	if not sp.get("choose_type", []).is_empty():
+		return []
+	var txt := var_to_str(sp)
+	var has: Array = TRANSMUTE.filter(func(t): return txt.contains("\"damage_type\": \"%s\"" % t))
+	return [] if has.is_empty() else TRANSMUTE.filter(func(t): return has.size() > 1 or t != has[0])
+
+
+static func transmuted(sp: Dictionary, to: String) -> Dictionary:
+	var txt := var_to_str(sp)
+	for t in TRANSMUTE:
+		txt = txt.replace("\"damage_type\": \"%s\"" % t, "\"damage_type\": \"%s\"" % to)
+	return str_to_var(txt)
+
+
+static func empower(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary, c: Dictionary, sides: Array, res: Array) -> Array:
+	# Empowered Spell: kostky v dolní polovině (nejvýš Cha) se hodí znovu. Bod se utratí, jen když je co přehazovat, jednou za seslání.
+	if step.has("_emp"):
+		return step["_emp"]
+	step["_emp"] = res
+	if str(ctx.vars.get("empowered", "")) != str(c.get("id", "-")) or int(c.get("resources", {}).get("sorcery_points", {}).get("current", 0)) <= 0:
+		return res
+	var low: Array = range(res.size()).filter(func(i): return int(res[i]) * 2 <= int(sides[i]))
+	low.sort_custom(func(x, y): return float(res[x]) / float(sides[x]) < float(res[y]) / float(sides[y]))
+	low = low.slice(0, maxi(1, Creature.amod(c, "cha")))
+	if low.is_empty():
+		return res
+	ctx.vars["empowered"] = ""
+	eng.spend(state, ctx, c["id"], "res:sorcery_points", 1)
+	var out := res.duplicate()
+	for i in low:
+		out[i] = eng.dice.roll_die(int(sides[i]))
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "Empowered Spell: %s » %s." % [", ".join(low.map(func(i): return str(res[i]))), ", ".join(low.map(func(i): return str(out[i])))]})
+	step["_emp"] = out
+	return out
 
 
 const DAMAGE_OPTIONS := {"acid": "kyselina", "bludgeoning": "drtivé", "cold": "chlad", "fire": "oheň", "lightning": "blesk", "necrotic": "nekrotické",
@@ -87,17 +131,27 @@ static func casting_time(sp: Dictionary, action: Dictionary) -> String:
 	return str(sp.get("casting_time", "action"))
 
 
-const METAMAGIC := {"quickened": 2, "heightened": 2, "careful": 1, "distant": 1, "twinned": 1}
+# Vybírá se nejvýš jedna; Empowered (klíč empowered) a Seeking (výzva při minutí) jdou i k ní.
+const METAMAGIC := {"quickened": 2, "heightened": 2, "careful": 1, "distant": 1, "twinned": 1, "subtle": 1, "transmuted": 1, "extended": 1}
 
 
 static func _metamagic_block(actor: Dictionary, sp: Dictionary, action: Dictionary) -> String:
 	var mm := str(action.get("metamagic", ""))
-	if mm == "":
+	var emp := bool(action.get("empowered", false))
+	if mm == "" and not emp:
 		return ""
-	if not METAMAGIC.has(mm) or not Creature.has_feature(actor, "metamagic_" + mm):
+	if (mm != "" and (not METAMAGIC.has(mm) or not Creature.has_feature(actor, "metamagic_" + mm))) or (emp and not Creature.has_feature(actor, "metamagic_empowered")):
 		return "Tuhle metamagii neovládáš."
-	if int(actor.get("resources", {}).get("sorcery_points", {}).get("current", 0)) < int(METAMAGIC[mm]):
+	if int(actor.get("resources", {}).get("sorcery_points", {}).get("current", 0)) < int(METAMAGIC.get(mm, 0)) + (1 if emp else 0):
 		return "Nemáš dost Sorcery Points."
+	if sp.get("classes", []).is_empty():
+		return "Metamagie je jen pro kouzla."
+	if mm == "transmuted":
+		var to := transmute_options(sp)
+		if to.is_empty() or (str(action.get("damage_type", "")) != "" and not to.has(str(action["damage_type"]))):
+			return "Transmuted jen pro zranění kyselinou, chladem, ohněm, bleskem, jedem nebo hromem."
+	if mm == "extended" and ["", "instant", "1 round"].has(str(sp.get("duration", ""))):
+		return "Extended jen pro kouzla, která trvají aspoň minutu."
 	var saves: bool = sp.get("effects", []).any(func(e): return str(e.get("type", "")) == "save")
 	if (mm == "heightened" or mm == "careful") and not saves:
 		return "Tahle metamagie je jen pro kouzla se záchranou."
@@ -183,6 +237,9 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	var picked := str(action.get("option", ""))
 	if picked != "" and not options(sp).any(func(o): return str(o["id"]) == picked):
 		return "Neznámá volba kouzla."
+	if bool(sp.get("concentration", false)) and not repeat and str(actor.get("concentration", {}).get("spell_id", "")) == "haste" \
+			and Creature.effects_of(actor, "haste").any(func(e): return str(e.get("ends", {}).get("of", "")) == str(actor["id"])):
+		return "Konec Haste tě vyčerpá (Incapacitated), nové soustředění bys neudržel."
 	var mmb := _metamagic_block(actor, sp, action)
 	if mmb != "":
 		return mmb
@@ -409,6 +466,7 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 				return CONT
 			eng.set_flag(state, ctx, zt["id"], fl)
 			ctx.vars["metamagic"] = ""
+			ctx.vars["transmute"] = {"spell_id": str(z["spell_id"]), "by": str(z["source_id"]), "type": str(z["transmute"])} if z.has("transmute") else {}
 			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s." % [str(z["name"]), str(zt.get("name", ""))]})
 			ctx.push_front([{"op": "magic.area", "cid": str(z["source_id"]), "spell_id": str(z["spell_id"]), "slot": int(z.get("slot", 0)), "targets": [zt["id"]]}])
 			return CONT
@@ -572,6 +630,13 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	ctx.vars["option"] = str(rep.get("option", a.get("option", "")))
 	var mm := str(a.get("metamagic", ""))
 	ctx.vars["metamagic"] = mm
+	ctx.vars["empowered"] = str(c["id"]) if bool(a.get("empowered", false)) else ""
+	var tr_to := str(rep.get("transmute", ""))
+	if mm == "transmuted":
+		tr_to = str(a.get("damage_type", ""))
+		if tr_to == "":
+			tr_to = str(transmute_options(spell_def(eng, sid))[0])
+	ctx.vars["transmute"] = {"spell_id": sid, "by": str(c["id"]), "type": tr_to} if tr_to != "" else {}
 	var sp := spell_for(eng, ctx, sid, c)
 	var cid: String = c["id"]
 	var lvl := int(sp.get("level", 0))
@@ -638,7 +703,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	if effects.any(func(effect): return str(effect.get("type", "")) == "save"):
 		eng.set_flag(state, ctx, cid, "rage_keep")
 	# Verbální složka ruší skrytí.
-	if sp.get("components", []).has("V"):
+	if sp.get("components", []).has("V") and mm != "subtle":
 		var inv := Conditions.get_entry(c, "invisible")
 		if not inv.is_empty() and str(inv.get("tag", "")) == "hide":
 			eng.remove_condition(state, ctx, cid, "invisible", "cast")
@@ -646,12 +711,15 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		break_invisibility(eng, state, ctx, cid)
 	if bool(sp.get("concentration", false)) and not repeat:
 		eng.end_concentration(state, ctx, cid, "new_spell")
-		eng.emit(state, ctx, EventTypes.CONCENTRATION_STARTED, {"creature_id": cid, "spell_id": sid, "name": sp.get("name", sid)})
+		var conc := {"creature_id": cid, "spell_id": sid, "name": sp.get("name", sid)}
+		if mm == "extended":
+			conc["extended"] = true      # výhoda na záchrany koncentrace
+		eng.emit(state, ctx, EventTypes.CONCENTRATION_STARTED, conc)
 	if sp.has("repeat") and not repeat:
 		for old in Creature.effects_of(state.creature(cid), "spell_repeat"):
 			if str(old.get("spell_id", "")) == sid:
 				eng.remove_effect(state, ctx, cid, int(old["eid"]), "new_spell")
-		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "option": ctx.vars["option"], "source_id": cid,
+		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "option": ctx.vars["option"], "transmute": tr_to, "source_id": cid,
 			"ends": {"type": "concentration", "of": cid} if bool(sp.get("concentration", false)) else {"type": "long"}})
 	if sp.has("dispels_dark"):
 		_dispel_darkness(eng, state, ctx, sp, targets)
@@ -682,6 +750,8 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 			if str(z0["source_id"]) == cid and str(z0["spell_id"]) == sid:
 				eng.emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z0["id"], "name": z0["name"], "reason": "moved"})
 		var zone := Zones.make(sp, cid, slot, area, "z%d" % eng.next_eid(state, ctx), bool(sp.get("concentration", false)))
+		if tr_to != "":
+			zone["transmute"] = tr_to
 		eng.emit(state, ctx, EventTypes.ZONE_ADDED, {"zone": zone})
 		if not bool(sp["zone"].get("cast", false)):
 			ctx.push_front(steps)
@@ -904,6 +974,8 @@ static func _dice_effect(eng, state: CombatState, ctx: ResolutionContext, step: 
 	if res == null:
 		return PAUSE
 	var kind: String = step["kind"]
+	if kind == "damage" and str(step.get("spell_id", "")) != "":
+		res = empower(eng, state, ctx, step, c, Dice.sides_list(expr), res)
 	if kind == "heal" and Creature.has_effect(state.creature(step["target"]), "max_healing"):
 		res = Dice.sides_list(expr)   # Beacon of Hope: léčení vždy na maximum
 	var total := Dice.sum_with_signs(expr, res) + int(step.get("bonus", 0))
@@ -962,6 +1034,7 @@ static func _area(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var res = eng.roll_cached(state, ctx, step, "r", c["id"], sides, "Zranění: %s" % sp.get("name", ""))
 	if res == null:
 		return PAUSE
+	res = empower(eng, state, ctx, step, c, sides, res)
 	var idx := 0
 	var shared := {}
 	var total_all := 0
@@ -998,7 +1071,7 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 	if (e.get("not_species", []) as Array).has(str(t.get("species", ""))) or (e.has("not_immune") and Conditions.is_immune(t, str(e["not_immune"]))):
 		eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: na %s kouzlo nepůsobí." % [sp.get("name", ""), t.get("name", "")]})
 		return CONT
-	var mm := str(ctx.vars.get("metamagic", ""))
+	var mm := str(step.get("mm", ctx.vars.get("metamagic", "")))
 	var careful_left := int(ctx.vars.get("careful_left", maxi(1, spell_mod(c))))
 	if mm == "careful" and Creature.is_ally(c, t) and careful_left > 0:
 		ctx.vars["careful_left"] = careful_left - 1
@@ -1185,6 +1258,7 @@ static func _mm_damage(eng, state: CombatState, ctx: ResolutionContext, step: Di
 	var res = eng.roll_cached(state, ctx, step, "r", c["id"], sides, "Magic Missile")
 	if res == null:
 		return PAUSE
+	res = empower(eng, state, ctx, step, c, sides, res)
 	var per := Dice.sides_list(expr).size()
 	var by_target := {}
 	var total := 0

@@ -559,6 +559,9 @@ func _on_door_clicked(did: String, _button: int) -> void:
 
 func _act(action: Dictionary, who: String = "") -> void:
 	send.emit(Protocol.ACTION_REQUEST, {"actor_id": who if who != "" else actor_id, "action": action})
+	if str(action.get("type", "")) == "cast":
+		actions.metamagic = ""      # platí jen na jedno kouzlo
+		actions.empowered = false
 	_set_mode("", {})
 
 
@@ -596,10 +599,17 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 		base = {"type": "cast", "spell_id": spell_id, "repeat": true}
 	elif actions.metamagic != "":
 		base["metamagic"] = actions.metamagic
+	if actions.empowered and not repeat:
+		base["empowered"] = true
 	var choices: Array = sp.get("choose_type", [])
 	if choices.size() > 0 and dtype == "" and not repeat and str(actor.get("breath_type", "")) == "":
 		_choose(choices.map(func(t): return {"id": str(t), "name": "Zranění: %s" % str(EventFormat.DMG_CS.get(str(t), t))}), func(t): _begin_spell(spell_id, slot, free, repeat, t))
 		return
+	if str(base.get("metamagic", "")) == "transmuted" and dtype == "":
+		var to := MagicAction.transmute_options(sp)
+		if to.size() > 0:
+			_choose(to.map(func(t): return {"id": str(t), "name": "Změnit na: %s" % str(EventFormat.DMG_CS.get(str(t), t))}), func(t): _begin_spell(spell_id, slot, free, repeat, t))
+			return
 	var opts := MagicAction.options(sp)
 	if opts.size() > 0 and option == "" and not repeat:
 		_choose(opts, func(o): _begin_spell(spell_id, slot, free, repeat, dtype, o))

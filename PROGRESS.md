@@ -234,6 +234,9 @@ Poslední aktualizace: 2026-12-29
 - [x] Antitoxin, Memorize Spell (jedno kouzlo po krátkém odpočinku).
 - [x] Proměny Impa a Quasita (hráč vidí jen novou podobu), Specter a Wraith procházejí zdmi a tvory.
 - [x] Změna rychlosti uprostřed vlastního tahu (Haste, Fly, Wild Shape, Longstrider…) hned změní i zbývající pohyb.
+- [x] Metamagie celá: Subtle, Transmuted (volba typu zranění), Extended, Empowered (nízké kostky se přehodí samy, jde i k jiné metamagii)
+  a Seeking (nabídne se při minutí). Zapnutá metamagie platí jen na jedno kouzlo.
+- [x] „Upravit hod“ u DM přehrává akci podle záznamu všech kostek, takže sedí i po reakcích s vlastní kostkou.
 - [x] Oprava: monstrum přidané do boje s vyšší iniciativou už nesebere rozehraný tah. Výzvy se na úzkém telefonu vejdou celé.
 
 ## Známé chyby a omezení
