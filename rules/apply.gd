@@ -275,6 +275,8 @@ static func _set_resource(c: Dictionary, res: String, after) -> void:
 		var k := res.substr(4)
 		if c["resources"].has(k):
 			c["resources"][k]["current"] = int(after)
+			if bool(c["resources"][k].get("grows", false)):      # hydře může narůst víc hlav, než měla
+				c["resources"][k]["max"] = maxi(int(c["resources"][k].get("max", 0)), int(after))
 	elif res.begins_with("free:"):
 		var k2 := res.substr(5)
 		if c["free_casts"].has(k2):

@@ -311,7 +311,7 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 		c["resources"]["legendary"] = {"max": ln, "current": ln, "name": "Legendární akce"}
 		tt.append({"id": "legendary", "name": "Legendární akce (%d za kolo)" % ln, "text": "Po tahu jiného tvora: " + "; ".join(m["legendary"].get("options", []).map(func(x): return "%s – %s" % [x.get("name", ""), x.get("text", "")]))})
 	for pk in m.get("pools", {}):      # zásoby, které hlídá engine (hlavy hydry)
-		c["resources"][str(pk)] = {"max": int(m["pools"][pk]["max"]), "current": int(m["pools"][pk]["max"]), "name": str(m["pools"][pk].get("name", pk))}
+		c["resources"][str(pk)] = {"max": int(m["pools"][pk]["max"]), "current": int(m["pools"][pk]["max"]), "grows": true, "name": str(m["pools"][pk].get("name", pk))}
 	for sc0 in m.get("start_conditions", []):
 		c["conditions"].append({"id": str(sc0), "source": cid, "ends": {"type": "long"}, "tag": "innate"})
 	for t in m.get("traits", []):
