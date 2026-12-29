@@ -393,6 +393,8 @@ func _creature_card(c: Dictionary) -> Control:
 		row.add_child(UITheme.button("Světlo", func(): LightMenu.open_token(self, str(c.get("light", {}).get("kind", "")), func(k):
 			send.emit("dm.light", {"creature_id": c["id"], "kind": k})), "Co tvor nese: pochodeň, lucerna…"))
 		if c.get("kind", "") != "pc":
+			if str(c.get("controller", "dm")) == "dm":
+				row.add_child(UITheme.button("Autopilot…", func(): _menu_tactic(c), "Hraje ho appka, nebo ty? Na koho má jít?"))
 			row.add_child(UITheme.button("Ovládá…", func(): _menu_control(c), "Na čí je straně a kdo za něj hraje (spojenec, okouzlené monstrum)"))
 		if c.get("kind", "") == "pc":
 			row.add_child(UITheme.button("Inspirace", func(): send.emit("dm.grant_inspiration", {"creature_id": c["id"]})))
@@ -401,6 +403,49 @@ func _creature_card(c: Dictionary) -> Control:
 		row.add_child(UITheme.button("Odebrat", func(): send.emit("dm.remove_combatant", {"creature_id": c["id"]})))
 		v.add_child(row)
 	return v
+
+
+func _menu_tactic(c: Dictionary) -> void:
+	# Kdo tvora hraje a podle jaké taktiky.
+	var now := str(cs.combat.get("auto", {}).get("on", {}).get(c["id"], ""))
+	var keys: Array = [""] + Autopilot.TACTICS.keys()
+	var m := PopupMenu.new()
+	for i in keys.size():
+		m.add_radio_check_item("Hraje DM" if keys[i] == "" else "Appka: %s" % str(Autopilot.TACTICS[keys[i]]).to_lower(), i)
+		m.set_item_checked(i, keys[i] == now)
+	m.id_pressed.connect(func(i): send.emit("dm.set_autopilot", {"creature_ids": [c["id"]], "on": keys[i] != "", "tactic": keys[i]}))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	add_child(m)
+	m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10)))
+
+
+func _menu_autopilot() -> void:
+	# Všechna monstra najednou, nebo jen vybraná.
+	var auto: Dictionary = cs.combat.get("auto", {})
+	var on: Dictionary = auto.get("on", {})
+	var list: Array = cs.combat.get("order", []).filter(func(x): return str(cs.creature(x).get("kind", "")) != "pc" and str(cs.creature(x).get("controller", "dm")) == "dm" and not Creature.is_dead(cs.creature(x)))
+	var m := PopupMenu.new()
+	m.hide_on_checkable_item_selection = false
+	m.add_check_item("Všechna monstra hraje appka", 900)
+	m.set_item_checked(0, bool(auto.get("all", false)))
+	m.set_item_tooltip(0, "Platí i pro další souboje kampaně")
+	m.add_separator("jen tenhle souboj")
+	for i in list.size():
+		m.add_check_item(str(cs.creature(list[i]).get("name", "")), i)
+		m.set_item_checked(m.get_item_index(i), on.has(list[i]))
+	m.id_pressed.connect(func(id):
+		var k := m.get_item_index(id)
+		var v := not m.is_item_checked(k)
+		m.set_item_checked(k, v)
+		if id == 900:
+			for j in list.size():
+				m.set_item_checked(m.get_item_index(j), v)
+			send.emit("dm.set_autopilot", {"all": true, "on": v})
+		else:
+			send.emit("dm.set_autopilot", {"creature_ids": [list[id]], "on": v}))
+	m.popup_hide.connect(func(): m.queue_free.call_deferred())
+	add_child(m)
+	m.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i(10, 10)))
 
 
 func _menu_control(c: Dictionary) -> void:
@@ -879,6 +924,14 @@ func _build_dm_bar() -> void:
 		var b := UITheme.button(text, cb, tip)
 		b.add_theme_font_size_override("font_size", 14)
 		dm_bar.add_child(b)
+	var auto: Dictionary = cs.combat.get("auto", {})
+	var cur := cs.creature(cs.current_id())
+	if str(auto.get("playing", "")) != "":
+		dm_bar.add_child(UITheme.badge("Hraje appka", UISkin.OK))
+		add.call("Převzít tah", func(): send.emit("dm.autoplay", {"on": false}), "Zbytek tohohle tahu odehraješ sám")
+	elif not cur.is_empty() and str(cur.get("controller", "dm")) == "dm" and not Creature.is_down(cur):
+		dm_bar.add_child(UITheme.primary("Zahraj za mě", func(): send.emit("dm.autoplay", {"on": true}), "Appka dohraje tenhle tah: dojde k cíli a zaútočí"))
+	add.call("Autopilot", _menu_autopilot, "Která monstra hraje appka sama a jak")
 	add.call("Skrytý hod", _dlg_hidden_roll, "Hod za plentou – hráči uvidí jen, že DM hází")
 	add.call("Žádost o hod", func(): RollRequest.open_dm_dialog(self, cs, func(t, p): send.emit(t, p)),
 		"Hráč hodí na dovednost / záchranu proti skrytému DC")

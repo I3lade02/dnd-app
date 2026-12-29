@@ -55,6 +55,12 @@ var engine: RulesEngine
 var dice: Dice
 var pending: ResolutionContext = null
 var pending_deadline: int = 0
+# Autopilot (AutoDriver): {id tvora: taktika | "off"}, tah zahraný „za mě“, tah převzatý DM, kdy přijde další krok, počet kroků v tahu
+var auto: Dictionary = {}
+var auto_turn: Dictionary = {}
+var auto_hold: int = -1
+var auto_at: int = 0
+var auto_steps: Dictionary = {}
 var _since_snapshot: int = 0
 var persist: bool = true
 

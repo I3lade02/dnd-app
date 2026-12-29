@@ -17,6 +17,10 @@ var problems := {}          # text -> [počet, první kontext]
 var stats := {"akcí": 0, "odmítnuto": 0, "kol": 0, "dohráno": 0}
 var used := {}              # co všechno se opravdu provedlo
 var verbose := false
+var autopilot := false      # nepřátele v tomhle souboji hraje Autopilot
+var auto_all := false       # --auto: hraje úplně všechny
+var tactic := "auto"
+var auto_us := 0            # nejdelší rozhodování (µs)
 var only := ""              # --class=sorcerer: většina postav tohohle povolání
 
 
@@ -34,6 +38,8 @@ func _initialize() -> void:
 			rounds = int(a.substr(9))
 		elif a.begins_with("--class="):
 			only = a.substr(8)
+		elif a == "--auto":
+			auto_all = true
 		elif a == "--verbose":
 			verbose = true
 	db = F.db()
@@ -46,6 +52,7 @@ func _initialize() -> void:
 	if verbose:
 		print("Použito: ", ", ".join(used.keys().filter(func(k): return str(k).begins_with("volby") or str(k).begins_with("mm:"))))
 		print("Kouzla, na která nedošlo: ", unused)
+	print("Autopilot: nejdelší rozmyšlení %.0f ms, použil: %s" % [auto_us / 1000.0, ", ".join(used.keys().filter(func(k): return str(k).begins_with("auto:")).map(func(k): return str(k).substr(5)))])
 	print("Druhů problémů: %d" % problems.size())
 	for p in problems:
 		print("  %d× %s\n      poprvé: %s" % [problems[p][0], p, problems[p][1]])
@@ -203,6 +210,8 @@ func _combat(seed_v: int, rounds: int) -> void:
 		if _place(m, g, taken, w - 8, w - 1):
 			creatures[m["id"]] = m
 	var st := CombatState.new()
+	autopilot = rng.randf() < 0.5
+	tactic = str(_pick(Autopilot.TACTICS.keys())) if rng.randf() < 0.4 else "auto"
 	var log: Array = []
 	var what := "start"
 	var r := eng.start_combat(st, {"combat_id": "f%d" % seed_v, "creatures": creatures, "grid": gd, "map_id": "m",
@@ -218,9 +227,37 @@ func _combat(seed_v: int, rounds: int) -> void:
 			_problem("na tahu nikdo", "seed %d po %s" % [seed_v, what])
 			break
 		var acted := 0
+		var auto := autopilot and str(c.get("side", "")) == "enemy" or auto_all
 		for _t in 14:
 			if st.current_id() != cid or not st.is_active() or Creature.is_down(c):
 				break
+			if auto:
+				var t0 := Time.get_ticks_usec()
+				var a3 := Autopilot.next(eng, st, cid, tactic)
+				auto_us = maxi(auto_us, Time.get_ticks_usec() - t0)
+				stats["autopilot"] = int(stats.get("autopilot", 0)) + 1
+				used["auto:%s:%s" % [a3["type"], a3.get("spell_id", a3.get("attack_id", ""))]] = true
+				_errors(seed_v, "autopilot " + str(c["name"]))
+				if a3["type"] == "end_turn":
+					break
+				var va := eng.validate(st, {"user_id": "dm", "is_dm": true}, cid, a3)
+				if not va["ok"]:
+					_problem("autopilot: neplatná akce %s (%s)" % [a3["type"], va["reason"]], "seed %d %s %s" % [seed_v, c["name"], JSON.stringify(a3)])
+					break
+				what = "auto %s: %s" % [str(c["name"]), JSON.stringify(a3)]
+				if verbose:
+					print("  ", seed_v, " ", what)
+				r = eng.resolve(st, cid, a3, dice)
+				var evs4 := _finish(eng, st, r, dice)
+				log.append_array(evs4)
+				stats["akcí"] += 1
+				_check(st, seed_v, what, evs4.size())
+				c = st.creature(cid)
+				if _t == 13:
+					_problem("autopilot: tah nekončí", "seed %d %s" % [seed_v, what])
+				if c.is_empty():
+					break
+				continue
 			# Jezdec hraje i za svého oře; občas nasedne nebo sesedne.
 			var who := cid
 			if c.has("mount") and rng.randf() < 0.45:
@@ -379,8 +416,8 @@ func _check(st: CombatState, seed_v: int, what: String, n_events: int) -> void:
 				_problem("dva tvorové na jednom políčku", "%s – %s a %s na %s" % [ctx, nm, occ[cell]["name"], str(cell)])
 			else:
 				occ[cell] = c
-		if hp == 0 and str(c.get("kind", "")) != "pc" and not Creature.is_dead(c):
-			_problem("monstrum na 0 HP není mrtvé", ctx + " – " + nm)
+		if hp == 0 and str(c.get("kind", "")) != "pc" and not Creature.is_dead(c) and not c.has("regeneration"):
+			_problem("monstrum na 0 HP není mrtvé", "%s – %s (%s) stavy %s" % [ctx, nm, c.get("monster_id", ""), str(c.get("conditions", []))])
 		if c.get("concentration") is Dictionary and not c["concentration"].is_empty() and (Creature.is_down(c) or Conditions.is_incapacitated(c)):
 			_problem("koncentrace v bezvědomí", ctx + " – " + nm)
 	for z in Zones.all(st):

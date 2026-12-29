@@ -34,6 +34,11 @@ a zveřejni, hráči si věci rozeberou sami a peníze se rozdělí rovným díl
 **Nový obchod**: vyber druh (kovář, kupec, alchymista, magie, chrám) a velikost místa, zboží a ceny se doplní podle SRD. Dokud ho neotevřeš,
 hráči o něm nevědí. V otevřeném nakupují i prodávají za svoje postavy sami.
 
+## Monstra na autopilota
+
+V souboji má DM dole **Zahraj za mě**: appka dohraje tah monstra, které je na tahu. V nabídce **Autopilot** zapneš, která monstra hraje sama
+pořád, u jednotlivého tvora jde vybrat i taktika. Převzít tah můžeš kdykoli, stačí udělat vlastní akci. Bez autopilota se nic nemění.
+
 ## Jak připravit mapu
 
 Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT…**.

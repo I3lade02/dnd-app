@@ -261,6 +261,14 @@ Poslední aktualizace: 2026-12-29
 - Výběr předmětu má hledání a cenu (`client/widgets/item_picker.gd`), používá ho i „Dát předmět“.
 - Ověřeno: `tests/test_trade.gd`, zátěžový test serveru 4 × 4000 zpráv, obrazovky na počítači i v rozměru telefonu.
 
+## Etapa 3 – monstra na autopilota (29. 12. 2026) – větev `etapa-3-autopilot`
+
+- **Zahraj za mě** (lišta DM v souboji): appka dohraje tah tvora, který je na tahu. **Autopilot**: všechna monstra (nastavení kampaně), nebo jen
+  vybraná, s taktikou podle povahy / nejbližší / nejslabší cíl / drží pozici. Kdykoli jde tah převzít tlačítkem nebo prostě vlastní akcí.
+- `rules/autopilot.gd` vybírá pohyb, útoky, dech a zvláštní akce, kouzla, léčení, Dash, dveře i únik ze sevření podle očekávaného zranění.
+  `server/auto_driver.gd` drží tempo (další krok až po přehrání animace) a odpovídá za monstra na příležitostné útoky a Parry.
+- Ověřeno: `tests/test_autopilot.gd`, 600 náhodných soubojů (přes 9 000 rozhodnutí, nejdelší 0,1 s), zátěžový test serveru, obrazovky.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

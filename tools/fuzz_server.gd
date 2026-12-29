@@ -12,7 +12,7 @@ const PLAYER_TYPES := [Protocol.CHAR_CREATE, Protocol.CHAR_UPDATE, Protocol.CHAR
 	Protocol.ASSET_GET, Protocol.CAMPAIGN_LIST, Protocol.CAMPAIGN_CREATE, Protocol.CAMPAIGN_JOIN, "neznámá.zpráva"]
 const WM := ["availability", "schedule_setting", "plan", "unplan", "board_post", "board_update", "board_interest", "board_delete",
 	"downtime_request", "downtime_resolve", "world_save", "pin_reveal", "safety"]
-const DM := ["start_combat", "set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token", "end_turn", "end_turn", "reorder_initiative",
+const DM := ["start_combat", "set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token", "end_turn", "end_turn", "autoplay", "autoplay", "set_autopilot", "reorder_initiative",
 	"add_combatant", "set_control", "remove_combatant", "reveal_token", "grant_inspiration", "trigger_ready", "set_reaction_timeout", "set_setting", "force_digital",
 	"hidden_roll", "award_xp", "give_item", "short_rest", "long_rest", "approve_character", "delete_character", "create_invite", "revoke_invite",
 	"reveal_area", "hide_area", "door", "remove_zone", "light", "save_map", "save_encounter", "session_start", "session_end", "session_recap",
@@ -27,7 +27,7 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
 	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
 	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way", "adventure", "adventure_id", "encounters", "wiki",
-	"loot", "loot_id", "shop", "shop_id"]
+	"loot", "loot_id", "shop", "shop_id", "creature_ids", "tactic"]
 
 const TestBase = preload("res://tests/test_base.gd")      # dočasná složka, po běhu se smaže
 
@@ -151,6 +151,9 @@ func _one() -> void:
 		trace.flush()
 	var t0 := Time.get_ticks_msec()
 	core.handle_text(conn, text)
+	if rng.randf() < 0.3:
+		core.get_campaign("demo").auto_at = mini(1, core.get_campaign("demo").auto_at)
+		core.tick()      # kroky autopilota
 	var dt := Time.get_ticks_msec() - t0
 	if dt > 400:
 		_problem("pomalá zpráva %s (přes 0,4 s)" % t, "%d ms: %s" % [dt, text.left(500)])
@@ -207,6 +210,8 @@ func _good(k: String):
 		"zone_id": return "z1"
 		"adventure_id": return _pick(s.get("adventures", {}).keys() + ["adv_x"])
 		"adventure": return {"title": "Něco", "hook": "text", "rooms": [{"n": 1, "name": "A"}], "reward": {"gold": 5, "items": [{"item": "torch", "qty": 2}]}}
+		"creature_ids": return cr.slice(0, 3)
+		"tactic": return _pick(Autopilot.TACTICS.keys())
 		"loot_id": return _pick(s.get("loots", {}).keys() + ["loot_x"])
 		"shop_id": return _pick(s.get("shops", {}).keys() + ["shop_x"])
 		"loot": return _mutate({"id": _pick(s.get("loots", {}).keys() + ["", ""]), "title": "Truhla", "cp": rng.randi_range(0, 99999), "open": rng.randf() < 0.8,

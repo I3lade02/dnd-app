@@ -33,7 +33,8 @@ func rebuild() -> void:
 		var total := int(init.get("total", 0)) if init is Dictionary else int(init)
 		var nm := str(c.get("name", cid))
 		var current: bool = cid == cs.current_id()
-		b.text = "%s  %d" % [nm, total]
+		var auto: bool = cs.combat.get("auto", {}).get("on", {}).has(cid) and not Creature.is_dead(c)
+		b.text = "%s  %d%s" % [nm, total, "  auto" if auto else ""]
 		b.tooltip_text = "%s – iniciativa %d%s" % [nm, total, " (na tahu)" if current else ""]
 		b.add_theme_font_size_override("font_size", UITheme.SIZE_SMALL)
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

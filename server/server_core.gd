@@ -418,10 +418,17 @@ func view_for(camp: Campaign, uid: String) -> Dictionary:
 	var camp_view := Visibility.filter_campaign(camp.state, uid, is_dm)
 	camp_view.erase("explore")
 	return {"seq": camp.seq, "campaign": camp_view, "explore": Exploration.view(camp.state, uid, is_dm),
-		"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm),
+		"combat": combat_view(camp, fog, uid, is_dm),
 		"you": {"user_id": uid, "role": camp.role_of(uid), "is_dm": is_dm, "characters": camp.characters_of(uid),
 			"prefs": camp.prefs_of(uid)},
 		"prompt": prompt_for(camp, uid)}
+
+
+func combat_view(camp: Campaign, fog: Dictionary, uid: String, is_dm: bool) -> Dictionary:
+	var out := Visibility.filter_combat(camp.combat.data, fog, uid, is_dm)
+	if is_dm and camp.combat.is_active():
+		out["auto"] = AutoDriver.view(camp)
+	return out
 
 
 func broadcast(camp: Campaign, events: Array) -> void:
@@ -449,7 +456,7 @@ func broadcast(camp: Campaign, events: Array) -> void:
 			var map_id := str(camp.combat.data.get("map_id", ""))
 			var fog := Visibility.player_sight(camp.state, map_id, uid, camp.combat.data) if map_id != "" and not is_dm else {}
 			send(conn_id, Protocol.STATE_PATCH, {"seq": camp.seq,
-				"combat": Visibility.filter_combat(camp.combat.data, fog, uid, is_dm), "prompt": prompt_for(camp, uid)})
+				"combat": combat_view(camp, fog, uid, is_dm), "prompt": prompt_for(camp, uid)})
 		else:
 			send(conn_id, Protocol.STATE_PATCH, view_for(camp, uid))
 	if camp.pending != null and not camp.pending.prompt.is_empty():
@@ -505,3 +512,4 @@ func tick() -> void:
 			var kind := str(camp.pending.prompt.get("kind", ""))
 			log_line("timeout výzvy %s v kampani %s" % [kind, cid])
 			router.answer_pending(camp, {"choice": "no", "timeout": true})
+		AutoDriver.tick(router, camp)

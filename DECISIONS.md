@@ -641,3 +641,9 @@ Pro změny map vznikla větev `maps-v2`.
   uložením staré úpravy vrátil něco, co si už někdo vzal.
 - **OBCH-5 – kořist ze souboje** navrhne klient DM z tabulky (`rules/loot.gd`, vlastní čísla podle CR). Mince mají jen druhy, které něco vlastní
   (humanoidi, obři, víly, draci, běsi, nemrtví, nebešťané), zbraně zbydou asi z třetiny.
+- **AUT-1 – autopilot je pravidlo, ne AI.** `Autopilot.next()` jen vybere běžnou akci, engine ji ověří a vyhodnotí stejně jako od DM (log, vrácení, úprava hodu).
+- **AUT-2 – chování.** Int 8+ doráží raněné a ruší soustředění, ostatní jdou po nejbližším. Postavy na 0 HP nechávají být všichni, dorážet může jen DM ručně.
+  Schované hrdiny monstrum nehledá poslepu, zkusí Search.
+- **AUT-3 – převzetí.** Vlastní akce DM nebo Vrátit akci autopilota zastaví do konce tahu, jinak by vrácenou akci hned zopakoval.
+- **AUT-4 – bez DM se nehraje.** Když je DM odpojený nebo není na koho útočit (všichni leží), autopilot čeká.
+- **AUT-5 – nastavení.** Zapnutí jednotlivých monster žije v paměti jen po dobu souboje, trvalé je `settings.autopilot`. Hráči o autopilotovi nevědí.

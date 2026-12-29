@@ -22,7 +22,7 @@ const TOP := {"char_id": S, "to_char_id": S, "op": S, "mod": S, "actor_id": S, "
 	"index": I, "last_seq": I, "min_players": I, "result": I, "width_px": I, "height_px": I,
 	"public": B, "open": B, "hidden": B, "on": B, "enabled": B, "digital": B, "approved": B, "all": B, "safe": B, "roll_hp": B, "reveal_hidden": B,
 	"physical": B, "locked": B, "secret": B, "interested": B, "revealed": B,
-	"cells": AC, "cell": CELL, "order": AS, "char_ids": AS, "character_ids": AS, "surprised": AS, "results": AI, "monsters": AD,
+	"cells": AC, "cell": CELL, "order": AS, "char_ids": AS, "character_ids": AS, "creature_ids": AS, "tactic": S, "surprised": AS, "results": AI, "monsters": AD,
 	"map": MAP, "encounter": ENCOUNTER, "encounters": ENCOUNTERS, "adventure": D, "adventure_id": S, "loot": D, "loot_id": S, "shop": D, "shop_id": S, "wiki": AD, "world": D, "obj": D, "safety": D, "light": D,
 	"to": STR_OR_CELL, "action": ACTION, "choices": CHOICES, "changes": CHANGES}
 

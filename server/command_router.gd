@@ -133,6 +133,7 @@ func _chat(conn_id: int, camp: Campaign, uid: String, is_dm: bool, text: String,
 
 func _commit(camp: Campaign, events: Array) -> void:
 	core.broadcast(camp, events)
+	AutoDriver.touched(core, camp, events)
 
 
 # --- Postavy -----------------------------------------------------------------------------
@@ -374,6 +375,15 @@ func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 	if not v["ok"]:
 		_err(conn_id, "invalid_action", v["reason"], rid)
 		return
+	if is_dm and str(AutoDriver.wants(camp).get("cid", "")) == actor_id:
+		camp.auto_hold = camp.combat.turn_id()      # DM sáhl na tvora na autopilota: tenhle tah si dohraje sám
+		camp.auto_turn = {}
+	perform(camp, uid, actor_id, action)
+	_ok(conn_id, rid)
+
+
+func perform(camp: Campaign, uid: String, actor_id: String, action: Dictionary) -> void:
+	# Provede už ověřenou akci (hráče, DM nebo autopilota).
 	var group := camp.next_group()
 	var evs: Array = []
 	evs.append(camp.emit(Campaign.ACTION_REQUESTED, {"actor_id": actor_id, "action": action, "user_id": uid}, "dm", group))
@@ -382,11 +392,10 @@ func _action(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 		evs.append(camp.emit(EventTypes.HIDDEN_CHANGED, {"creature_id": actor_id, "hidden": false}, "all", group))
 	var a2: Dictionary = action.duplicate(true)
 	a2["_group"] = group
-	var r := camp.engine.resolve(camp.combat, actor_id, a2, camp.dice)
+	var r := AutoDriver.settle(camp, camp.engine.resolve(camp.combat, actor_id, a2, camp.dice))
 	evs.append_array(camp.record(r["events"]))
 	_set_pending(camp, r["pending"])
 	_commit(camp, evs)
-	_ok(conn_id, rid)
 
 
 func _roll_request_answer(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictionary, rid: String) -> void:
@@ -525,7 +534,7 @@ func _answer(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Dictiona
 
 
 func answer_pending(camp: Campaign, ans: Dictionary) -> void:
-	var r := camp.engine.resume(camp.combat, camp.pending, ans, camp.dice)
+	var r := AutoDriver.settle(camp, camp.engine.resume(camp.combat, camp.pending, ans, camp.dice))
 	var evs := camp.record(r["events"])
 	_set_pending(camp, r["pending"])
 	_commit(camp, evs)
@@ -552,7 +561,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 	var cid := str(p.get("creature_id", ""))
 	var needs_combat := ["set_hp", "set_temp_hp", "add_condition", "remove_condition", "undo", "move_any_token",
 		"move_token", "end_turn", "reorder_initiative", "add_combatant", "remove_combatant", "reveal_token",
-		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital", "remove_zone", "set_control"]
+		"grant_inspiration", "trigger_ready", "end_combat", "edit_roll", "force_digital", "remove_zone", "set_control", "autoplay"]
 	if needs_combat.has(cmd) and not in_combat:
 		_err(conn_id, "no_combat", "Neprobíhá souboj.", rid)
 		return
@@ -617,6 +626,8 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				_err(conn_id, "nothing_to_undo", "Není co vrátit.", rid)
 				return
 			evs.append(camp.emit(EventTypes.UNDO, {"group": grp}, "all", g))
+			camp.auto_hold = cs.turn_id()      # vrácenou akci by autopilot hned zopakoval, tah teď patří DM
+			camp.auto_turn = {}
 		"move_any_token", "move_token":
 			var to: Array = p["to"] if p.get("to") is Array else []
 			var cell := TacticalGrid.v2i(to) if to.size() == 2 else Vector2i(-1, -1)
@@ -635,7 +646,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs.append(camp.emit(EventTypes.DM_OVERRIDE, {"what": "pos", "target_id": cid, "before": cs.creature(cid).get("pos", [0, 0]), "after": dest}, "all", g))
 		"end_turn":
 			var cur := cs.current_id()
-			var r := camp.engine.resolve(cs, cur, {"type": "end_turn", "_group": g}, camp.dice)
+			var r := AutoDriver.settle(camp, camp.engine.resolve(cs, cur, {"type": "end_turn", "_group": g}, camp.dice))
 			evs = camp.record(r["events"])
 			_set_pending(camp, r["pending"])
 		"reorder_initiative":
@@ -701,7 +712,7 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				evs.append(camp.emit(EventTypes.SETTING_CHANGED, {"key": "reaction_timeout", "value": secs}, "all", g))
 		"set_setting":
 			var key := str(p.get("key", ""))
-			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results", "vision_own_only"].has(key):
+			if not ["monster_rolls_public", "knockout_monsters", "lock_player_movement", "publish_dc_results", "vision_own_only", "autopilot"].has(key):
 				_err(conn_id, "bad_setting", "Neznámé nastavení.", rid)
 				return
 			evs.append(camp.emit(Campaign.CAMPAIGN_SETTING, {"key": key, "value": bool(p.get("value", false))}, "all", g))
@@ -869,6 +880,9 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs = AdventureCommands.handle(self, conn_id, camp, uid, cmd, p, rid, g)
 			if evs.is_empty():
 				return
+		"autoplay", "set_autopilot":
+			AutoDriver.handle(self, conn_id, camp, cmd, p, rid, g)
+			return
 		"save_loot", "delete_loot", "save_shop", "delete_shop":
 			evs = TradeCommands.handle_dm(self, conn_id, camp, cmd, p, rid, g)
 			if evs.is_empty():
@@ -1120,6 +1134,7 @@ static func clean_wiki(raw: Dictionary) -> Dictionary:
 func start_combat(camp: Campaign, p: Dictionary) -> Dictionary:
 	if camp.combat.is_active():
 		return {"ok": false, "reason": "Souboj už probíhá."}
+	AutoDriver.reset(camp)
 	var db: ContentDB = camp.engine.content
 	var enc: Dictionary = camp.state["encounters"].get(str(p.get("encounter_id", "")), {})
 	var map_id := str(enc.get("map_id", p.get("map_id", "")))
