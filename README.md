@@ -20,6 +20,12 @@ Pro hru v jednom okně vyber na úvodní obrazovce **Hrát na tomto počítači*
 Podrobnosti: [PROGRESS.md](PROGRESS.md) (stav), [DECISIONS.md](DECISIONS.md) (rozhodnutí),
 [DEPLOY.md](DEPLOY.md) (nasazení), [LICENSE-SRD.md](LICENSE-SRD.md) (licence obsahu).
 
+## Výprava na jeden večer
+
+Jako DM otevři **Výpravy → Nová výprava**. Vyber, kdo přijde hrát, případně téma, místo, délku a obtížnost, a appka poskládá zápletku,
+namaluje mapu a rozmístí nepřátele. Příběh, mapu i souboje můžeš přehodit zvlášť a všechny texty přepsat. Po uložení najdeš výpravu
+v sekci **Výpravy** (scénář, „Začít průzkum“), její souboje jdou spustit rovnou z průzkumu.
+
 ## Jak připravit mapu
 
 Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT…**.

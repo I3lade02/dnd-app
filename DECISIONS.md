@@ -624,3 +624,11 @@ Pro změny map vznikla větev `maps-v2`.
 - **KOU-4 – Calm Emotions.** Strach a okouzlení rovnou zmizí (podle SRD se jen potlačí). Lhostejný tvor (`indifferent`) neútočí a končí to
   zraněním jeho samého; zranění jeho spojenců hlídá DM.
 - **KOU-5 – vlastní Haste a nové soustředění.** Appka ho nedovolí: konec Haste sesilatele zneschopní a nové soustředění by hned padlo.
+- **VÝP-1 – generátor bez AI.** Vše z tabulek a pravidel, stejné semínko = stejný výsledek. Tři semínka (story, map, fights), aby šlo přehodit jen část.
+- **VÝP-2 – mapa vzniká u DM, server ji jen ověří.** `MapGen` je čistá logika, `MapPainter` kreslí v SubViewportu (dva průchody: maska terénu, malba)
+  a výsledek se nahraje jako běžný obrázek mapy. Zdi pro pravidla i obrys v obrázku jsou ze stejných bodů.
+- **VÝP-3 – `dm.save_adventure` ukládá naráz** mapu, souboje, wiki a scénář; když něco neprojde kontrolou, neuloží se nic. Výpravy zná jen DM.
+- **VÝP-4 – mazání výpravy** nechá záznamy wiki, které už hráči znají. Mapu, na které se hraje nebo kterou používá jiný souboj, smazat nejde.
+- **VÝP-5 – rozpočet soubojů** podle SRD: běžné souboje Low/Moderate, závěr High (podle obtížnosti), velitel nejvýš CR úroveň + 2, nejvýš 2 nepřátelé
+  na postavu (strop 9).
+- **NAS-1 – kontrola image zkušebním podem.** `deploy.sh` spustí na uzlu pod se stejnými image a příkazem `true`; běžící verze se nedotkne, dokud neprojde.

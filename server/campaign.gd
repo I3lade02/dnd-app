@@ -33,6 +33,7 @@ const LIGHT_CHANGED := "light_changed"        # {map_id, light{ambient, sources}
 const CHARACTER_LIGHT := "character_light"    # {char_id, kind} – postava nese světlo ("" = nic)
 const FOG_REVEALED := "fog_revealed"          # {map_id, cells, reason: "vision"} – co družina nově uviděla
 const MAP_SAVED := "map_saved"
+const MAP_DELETED := "map_deleted"             # {map_id}
 const DOOR_TOGGLED := "door_toggled"           # {map_id, door_id, state, kind?, by} – stav dveří na mapě (staré: jen log)
 const ENCOUNTER_SAVED := "encounter_saved"
 const ENCOUNTER_DELETED := "encounter_deleted"   # {encounter_id}
@@ -199,6 +200,12 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 		MAP_SAVED:
 			var nm := MapData.normalize(d["map"])
 			s["maps"][nm["id"]] = nm
+		MAP_DELETED:
+			for k in ["maps", "fog"]:
+				if s.has(k):      # hráč mlhu ve stavu nemá
+					s[k].erase(str(d.get("map_id", "")))
+		AdventureCommands.SAVED, AdventureCommands.DELETED:
+			AdventureCommands.apply(s, str(ev.get("type", "")), d)
 		DOOR_TOGGLED:
 			var dm: Dictionary = s["maps"].get(str(d.get("map_id", "")), {})
 			var wd := MapData.find_wall(dm.get("walls", []), str(d.get("door_id", "")))

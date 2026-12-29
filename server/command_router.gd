@@ -858,18 +858,15 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				if in_combat and str(cs.data.get("map_id", "")) == lmid:
 					evs.append(camp.emit(EventTypes.MAP_LIGHT, {"light": nl}, "dm", g))
 		"save_map":
-			var mp: Dictionary = MapData.normalize(p.get("map", {}))
-			var errs := ContentValidator.validate_map(mp)
-			if errs.size() > 0:
-				_err(conn_id, "bad_map", "\n".join(errs), rid)
+			var mr := check_map(camp, uid, p.get("map", {}))
+			if mr.has("error"):
+				_err(conn_id, str(mr.get("code", "bad_map")), mr["error"], rid)
 				return
-			if mp.get("background") is Dictionary:
-				var aid := str(mp["background"].get("asset_id", ""))
-				mp["background"] = core.map_background(uid, camp.id, aid)
-				if mp["background"].is_empty():
-					_err(conn_id, "no_asset", "Obrázek mapy není k dispozici, nahraj ho znovu.", rid)
-					return
-			evs.append(camp.emit(Campaign.MAP_SAVED, {"map": mp}, "dm", g))
+			evs.append(camp.emit(Campaign.MAP_SAVED, {"map": mr["map"]}, "dm", g))
+		"save_adventure", "set_adventure", "delete_adventure", "delete_map":
+			evs = AdventureCommands.handle(self, conn_id, camp, uid, cmd, p, rid, g)
+			if evs.is_empty():
+				return
 		"save_encounter":
 			var en: Dictionary = p.get("encounter", {})
 			var eerrs := ContentValidator.check_encounter(en, camp.state["maps"].get(str(en.get("map_id", "")), {}), camp.engine.content)
@@ -1056,21 +1053,10 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 				ho["image"] = himg
 			evs.append(camp.emit(Exploration.HANDOUT_SENT, {"handout": ho}, "all" if hto == "" else "dm+player:" + hto, g))
 		"save_wiki":
-			var wo: Dictionary = p.get("obj", {}).duplicate(true)
-			if str(wo.get("id", "")) == "" or str(wo.get("title", "")).strip_edges() == "":
+			var wo := clean_wiki(p.get("obj", {}))
+			if wo.is_empty():
 				_err(conn_id, "bad_wiki", "Záznam musí mít id a název.", rid)
 				return
-			if not Campaign.WIKI_KINDS.has(str(wo.get("kind", "note"))):
-				wo["kind"] = "note"
-			var wl: Array = []
-			for l in wo.get("links", []):
-				if str(l) != str(wo["id"]) and not wl.has(str(l)):
-					wl.append(str(l))
-			wo["links"] = wl
-			wo["tags"] = (wo.get("tags", []) as Array).map(func(x): return str(x).strip_edges().left(40)).filter(func(x): return x != "")
-			wo["title"] = str(wo["title"]).strip_edges().left(200)
-			wo["body"] = str(wo.get("body", "")).left(20000)
-			wo["dm_note"] = str(wo.get("dm_note", "")).left(20000)
 			evs.append(camp.emit(Campaign.WIKI_SAVED, {"obj": wo}, "all" if bool(wo.get("players_know", false)) else "dm", g))
 		"delete_wiki":
 			if not camp.state["wiki"].has(str(p.get("wiki_id", ""))):
@@ -1089,6 +1075,38 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			return
 	_commit(camp, evs)
 	_ok(conn_id, rid)
+
+
+func check_map(camp: Campaign, uid: String, raw: Dictionary) -> Dictionary:
+	# Mapa od DM: doplněná a ověřená, podklad jen z dostupných obrázků. → {map} nebo {error}
+	var mp: Dictionary = MapData.normalize(raw)
+	var errs := ContentValidator.validate_map(mp)
+	if errs.size() > 0:
+		return {"error": "\n".join(errs)}
+	if mp.get("background") is Dictionary:
+		mp["background"] = core.map_background(uid, camp.id, str(mp["background"].get("asset_id", "")))
+		if mp["background"].is_empty():
+			return {"error": "Obrázek mapy není k dispozici, nahraj ho znovu.", "code": "no_asset"}
+	return {"map": mp}
+
+
+static func clean_wiki(raw: Dictionary) -> Dictionary:
+	# Záznam wiki v bezpečném tvaru; {} = chybí id nebo název.
+	var wo: Dictionary = raw.duplicate(true)
+	if str(wo.get("id", "")) == "" or str(wo.get("title", "")).strip_edges() == "":
+		return {}
+	if not Campaign.WIKI_KINDS.has(str(wo.get("kind", "note"))):
+		wo["kind"] = "note"
+	var wl: Array = []
+	for l in wo.get("links", []) if wo.get("links") is Array else []:
+		if str(l) != str(wo["id"]) and not wl.has(str(l)):
+			wl.append(str(l))
+	wo["links"] = wl
+	wo["tags"] = (wo.get("tags", []) as Array if wo.get("tags") is Array else []).map(func(x): return str(x).strip_edges().left(40)).filter(func(x): return x != "")
+	wo["title"] = str(wo["title"]).strip_edges().left(200)
+	wo["body"] = str(wo.get("body", "")).left(20000)
+	wo["dm_note"] = str(wo.get("dm_note", "")).left(20000)
+	return wo
 
 
 # --- Start a konec souboje ------------------------------------------------------------------------

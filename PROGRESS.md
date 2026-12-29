@@ -240,6 +240,18 @@ Poslední aktualizace: 2026-12-29
 - [x] „Upravit hod“ u DM přehrává akci podle záznamu všech kostek, takže sedí i po reakcích s vlastní kostkou.
 - [x] Oprava: monstrum přidané do boje s vyšší iniciativou už nesebere rozehraný tah. Výzvy se na úzkém telefonu vejdou celé.
 
+## Etapa 0 – nasazení (29. 12. 2026) – větev `etapa-0-nasazeni`
+
+- [x] `deploy/nahraj.sh` (image na uzel a import do k3s), `deploy.sh` pozná chybějící image dřív, než vypne běžící verzi, opravený DEPLOY.md.
+
+## Etapa 1 – výprava na jeden večer (29. 12. 2026) – větev `etapa-1-vypravy`
+
+- [x] Generátor map (`rules/map_gen.gd`): jeskyně, kobka, les, ruiny ve třech velikostech. Zdi, dveře, tajné komory, voda, suť, světla.
+- [x] Malíř map (`client/map_painter.gd`): obrázek vznikne shaderem a kreslením na grafické kartě za čtvrt sekundy, bez assetů.
+- [x] Generátor výprav (`client/adventure_gen.gd`, texty `data/adventures/themes.json`): 9 témat, zápletka, zvrat, stopy, pasti, souboje podle
+  rozpočtu XP a odměna. Příběh, mapu i souboje jde přehodit zvlášť, všechny texty přepsat před uložením.
+- [x] Sekce **Výpravy** (jen DM): seznam, scénář po místnostech s „Poslat hráčům“, začátek průzkumu, úklid i s mapou a souboji. Mapy jde mazat.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

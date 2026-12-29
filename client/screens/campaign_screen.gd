@@ -11,6 +11,7 @@ signal show_sheet(char_id: String)
 signal set_prefs(prefs: Dictionary)
 signal edit_map(map_id: String)
 signal edit_encounter(encounter_id: String)
+signal new_adventure
 
 var cs: ClientState
 var db: ContentDB
@@ -26,11 +27,12 @@ var _board: BoardView
 var _schedule: ScheduleView
 var _world: WorldView
 var _homebrew: HomebrewView
+var _advs: AdventureView
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
 # Postranní navigace: skupiny sekcí (popisek, [[text tlačítka, jméno záložky]])
 const NAV := [
-	["Hra", [["Postavy", "Postavy"], ["Souboje", "Souboje"], ["Mapy", "Mapy"]]],
+	["Hra", [["Postavy", "Postavy"], ["Výpravy", "Výpravy"], ["Souboje", "Souboje"], ["Mapy", "Mapy"]]],
 	["Příběh", [["Svět", "Svět"], ["Wiki", "Wiki"], ["Deník", "Deník"]]],
 	["Mezi sezeními", [["Nástěnka", "Nástěnka"], ["Termíny", "Termíny"]]],
 	["Kampaň", [["Homebrew", "Homebrew"], ["Členové a nastavení", "Členové"]]],
@@ -115,6 +117,15 @@ func _build() -> void:
 	tabs.tab_changed.connect(_on_tab_changed)
 	mid.add_child(tabs)
 	_chars = _tab("Postavy")
+	_advs = AdventureView.new()
+	_advs.cs = cs
+	_advs.db = db
+	_advs.send.connect(func(t, p): send.emit(t, p))
+	_advs.new_adventure.connect(func(): new_adventure.emit())
+	_advs.edit_map.connect(func(mid): edit_map.emit(mid))
+	_advs.open_fights.connect(func(): open_tab("Souboje"))
+	_advs.confirm.connect(_confirm)
+	_tab("Výpravy").add_child(_advs)
 	_fights = _tab("Souboje")
 	var wscroll := _tab("Wiki", 1180)
 	_wiki = WikiView.new()
@@ -249,10 +260,11 @@ func refresh() -> void:
 	_schedule.refresh()
 	_world.refresh()
 	for i in tabs.get_tab_count():
-		if tabs.get_tab_control(i).name == "Homebrew":
+		if ["Homebrew", "Výpravy"].has(str(tabs.get_tab_control(i).name)):
 			tabs.set_tab_hidden(i, not cs.is_dm())
 	if cs.is_dm():
 		_homebrew.refresh()
+		_advs.refresh()
 	_refresh_members()
 
 
@@ -283,7 +295,8 @@ func _refresh_header() -> void:
 	if live != null:
 		_side_top.add_child(UITheme.spacer(4))
 		_side_top.add_child(live)
-	_nav_buttons["Homebrew"].visible = cs.is_dm()
+	for k in ["Homebrew", "Výpravy"]:
+		_nav_buttons[k].visible = cs.is_dm()
 	# Osobní nastavení hráče
 	UITheme.clear(_side_bottom)
 	_side_bottom.add_child(HSeparator.new())
@@ -316,7 +329,7 @@ func _refresh_header() -> void:
 	_compact_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for g in NAV:
 		for item in g[1]:
-			if str(item[1]) == "Homebrew" and not cs.is_dm():
+			if ["Homebrew", "Výpravy"].has(str(item[1])) and not cs.is_dm():
 				continue
 			_compact_pick.add_item(str(item[0]))
 			_compact_pick.set_item_metadata(_compact_pick.item_count - 1, item[1])
@@ -829,6 +842,8 @@ func _refresh_maps() -> void:
 			DisplayServer.clipboard_set(JSON.stringify(m, "  "))
 			_status("JSON mapy zkopírován do schránky."), "Export mapy (JSON do schránky)"))
 		row.add_child(UITheme.button("Upravit", func(): edit_map.emit(mid)))
+		if mid != cur:
+			row.add_child(UITheme.ghost("Smazat", func(): _confirm("Smazat mapu „%s“?" % str(m.get("name", mid)), func(): send.emit("dm.delete_map", {"map_id": mid}))))
 		if mid == cur:
 			row.add_child(UITheme.danger("Ukončit průzkum", func(): send.emit("dm.explore_end", {})))
 		else:

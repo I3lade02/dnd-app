@@ -16,7 +16,7 @@ const DM := ["start_combat", "set_hp", "set_temp_hp", "add_condition", "remove_c
 	"add_combatant", "set_control", "remove_combatant", "reveal_token", "grant_inspiration", "trigger_ready", "set_reaction_timeout", "set_setting", "force_digital",
 	"hidden_roll", "award_xp", "give_item", "short_rest", "long_rest", "approve_character", "delete_character", "create_invite", "revoke_invite",
 	"reveal_area", "hide_area", "door", "remove_zone", "light", "save_map", "save_encounter", "session_start", "session_end", "session_recap",
-	"homebrew_save", "homebrew_delete", "delete_encounter", "request_roll", "explore_start", "explore_end", "explore_token", "explore_remove",
+	"homebrew_save", "homebrew_delete", "delete_encounter", "save_adventure", "set_adventure", "delete_adventure", "delete_map", "request_roll", "explore_start", "explore_end", "explore_token", "explore_remove",
 	"send_handout", "save_wiki", "delete_wiki", "edit_roll", "end_combat"]
 const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", "token_id", "name", "cell", "cells", "value", "token", "title", "post_id",
 	"hidden", "gold", "current", "character_ids", "upload_id", "status", "state", "req_id", "qty", "open", "on", "obj", "note", "label", "key", "item",
@@ -26,7 +26,7 @@ const KEYS := ["char_id", "kind", "to", "text", "public", "map_id", "username", 
 	"owner_user_id", "order", "monsters", "mime", "map", "light", "levels", "invite_code", "interested", "index", "goal", "encounter", "enabled",
 	"dm_note", "digital", "delta", "dc", "condition", "combat", "code", "choices", "choice", "approved", "amount", "ambient", "all", "adv",
 	"actor_id", "action", "notes", "sources", "mode", "setting", "homebrew", "op", "to_char_id", "days", "slots", "id", "seq", "data_b64", "sha256",
-	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way"]
+	"companion_id", "companion_of", "controller", "form", "monster_id", "spell_id", "way", "adventure", "adventure_id", "encounters", "wiki"]
 
 const TestBase = preload("res://tests/test_base.gd")      # dočasná složka, po běhu se smaže
 
@@ -138,6 +138,11 @@ func _one() -> void:
 			p[k] = _good(k) if good or rng.randf() < 0.55 else _junk(0)
 	if t == Protocol.ACTION_REQUEST:
 		p["actor_id"] = core.get_campaign("demo").combat.current_id() if rng.randf() < 0.8 else _junk(0)
+	if t == "dm.save_adventure" and rng.randf() < 0.8:
+		var pack := AdventureGen.package(AdventureGen.make({"levels": [rng.randi_range(1, 5), 2], "length": "short", "seeds": {"story": rng.randi() % 99, "map": rng.randi() % 99, "fights": rng.randi() % 99}},
+			core.get_campaign("demo").engine.content), "f%d" % (rng.randi() % 5), core.get_campaign("demo").engine.content)
+		for k in pack:
+			p[k] = _mutate(pack[k]) if rng.randf() < 0.3 else pack[k]
 	var text := JSON.stringify({"t": t, "id": "q" if rng.randf() < 0.95 else _junk(1), "p": p if rng.randf() < 0.98 else _junk(1)})
 	if trace != null:
 		trace.seek(0)
@@ -199,6 +204,8 @@ func _good(k: String):
 		"user_id", "owner_user_id": return _pick(s["members"].keys() + [""])
 		"door_id": return _pick(["d1", "door_1", "w1"])
 		"zone_id": return "z1"
+		"adventure_id": return _pick(s.get("adventures", {}).keys() + ["adv_x"])
+		"adventure": return {"title": "Něco", "hook": "text", "rooms": [{"n": 1, "name": "A"}], "reward": {"gold": 5, "items": [{"item": "torch", "qty": 2}]}}
 		"wiki_id": return _pick(s["wiki"].keys()) if s["wiki"].size() > 0 else "w1"
 		"obj" when rng.randf() < 0.6:
 			var db := camp.engine.content as ContentDB

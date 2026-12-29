@@ -474,6 +474,7 @@ func _show_campaign() -> void:
 	s.set_prefs.connect(func(pp): send(Protocol.PREFS_SET, pp))
 	s.edit_map.connect(_show_editor)
 	s.edit_encounter.connect(_show_encounter_editor)
+	s.new_adventure.connect(_show_adventure)
 	_set_screen(s, "campaign")
 
 
@@ -488,6 +489,21 @@ func _show_editor(map_id: String) -> void:
 				show_toast(str(p.get("message", "Chyba")), true)))
 	s.close.connect(_show_campaign)
 	_set_screen(s, "editor")
+
+
+func _show_adventure() -> void:
+	var s := AdventureScreen.new()
+	s.setup(cs, db)
+	s.save_adventure.connect(func(pack):
+		conn.request("dm.save_adventure", pack, func(t, p):
+			if t == Protocol.OK:
+				show_toast("Výprava uložena.")
+				_show_campaign()
+				(screen as CampaignScreen).open_tab("Výpravy")
+			elif is_instance_valid(s):
+				s.failed(str(p.get("message", "Chyba")))))
+	s.close.connect(_show_campaign)
+	_set_screen(s, "adventure")
 
 
 func _show_encounter_editor(encounter_id: String) -> void:

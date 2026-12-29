@@ -34,8 +34,8 @@ static func pick(key: String, rng: RandomNumberGenerator = null) -> String:
 	return str(arr[i])
 
 
-static func first_name(female: bool = randf() < 0.5) -> String:
-	return pick("first_f" if female else "first_m")
+static func first_name(female: bool = randf() < 0.5, rng: RandomNumberGenerator = null) -> String:
+	return pick("first_f" if female else "first_m", rng)
 
 
 static func npc() -> Dictionary:
@@ -68,6 +68,18 @@ static func occupation_name(key: String) -> String:
 		if slug(str(occ)) == key:
 			return str(occ)
 	return key
+
+
+static func giver(rng: RandomNumberGenerator) -> Dictionary:
+	# Zadavatel výpravy: mužské jméno i povolání, texty zápletek o něm mluví v minulém čase.
+	var n := first_name(false, rng)
+	var occ := pick("occupation", rng)
+	for _i in 20:
+		if not occ.ends_with("ka"):
+			break
+		occ = pick("occupation", rng)
+	return {"name": (n + " " + pick("surname", rng)).strip_edges(), "first": n, "occupation": occ, "trait": pick("trait", rng),
+		"want": pick("want", rng), "female": false, "portrait": portrait_for(occ, false)}
 
 
 static func describe(n: Dictionary) -> String:
