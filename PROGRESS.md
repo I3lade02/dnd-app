@@ -252,6 +252,15 @@ Poslední aktualizace: 2026-12-29
   rozpočtu XP a odměna. Příběh, mapu i souboje jde přehodit zvlášť, všechny texty přepsat před uložením.
 - [x] Sekce **Výpravy** (jen DM): seznam, scénář po místnostech s „Poslat hráčům“, začátek průzkumu, úklid i s mapou a souboji. Mapy jde mazat.
 
+## Etapa 2 – kořist a obchod (29. 12. 2026) – větev `etapa-2-obchod`
+
+- Ceny: 78 kusů běžné výbavy (41 nově), kouzelné předměty podle vzácnosti, svitky. Peníze i na stříbrňáky a měďáky (`rules/money.gd`).
+- Sekce **Obchody a kořist** (`client/widgets/trade_view.gd`): kořist ze souboje, z odměny výpravy nebo ručně; hráči si berou věci sami,
+  peníze se dělí rovným dílem. Obchody s vygenerovaným sortimentem, vlastními cenami, přirážkou a výkupem.
+- Server: `server/trade_commands.gd` (loot.take, loot.split, shop.buy, shop.sell, dm.save_loot, dm.save_shop…). Hráči vidí jen zveřejněné.
+- Výběr předmětu má hledání a cenu (`client/widgets/item_picker.gd`), používá ho i „Dát předmět“.
+- Ověřeno: `tests/test_trade.gd`, zátěžový test serveru 4 × 4000 zpráv, obrazovky na počítači i v rozměru telefonu.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

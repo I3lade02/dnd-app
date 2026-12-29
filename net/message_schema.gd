@@ -23,7 +23,7 @@ const TOP := {"char_id": S, "to_char_id": S, "op": S, "mod": S, "actor_id": S, "
 	"public": B, "open": B, "hidden": B, "on": B, "enabled": B, "digital": B, "approved": B, "all": B, "safe": B, "roll_hp": B, "reveal_hidden": B,
 	"physical": B, "locked": B, "secret": B, "interested": B, "revealed": B,
 	"cells": AC, "cell": CELL, "order": AS, "char_ids": AS, "character_ids": AS, "surprised": AS, "results": AI, "monsters": AD,
-	"map": MAP, "encounter": ENCOUNTER, "encounters": ENCOUNTERS, "adventure": D, "adventure_id": S, "wiki": AD, "world": D, "obj": D, "safety": D, "light": D,
+	"map": MAP, "encounter": ENCOUNTER, "encounters": ENCOUNTERS, "adventure": D, "adventure_id": S, "loot": D, "loot_id": S, "shop": D, "shop_id": S, "wiki": AD, "world": D, "obj": D, "safety": D, "light": D,
 	"to": STR_OR_CELL, "action": ACTION, "choices": CHOICES, "changes": CHANGES}
 
 const ACTION_KEYS := {"type": S, "attack_id": S, "target_id": S, "spell_id": S, "variant": S, "shove": S, "mode": S, "form": S, "damage_type": S, "option": S,

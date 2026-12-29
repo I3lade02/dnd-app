@@ -88,9 +88,9 @@ func show_character(ch: Dictionary, content: ContentDB, editable: bool, live_res
 		int(hp.get("current", d["hp_max"])), int(d["hp_max"]), (" +%d dočasné" % int(hp.get("temp", 0))) if int(hp.get("temp", 0)) > 0 else "",
 		int(d["ac"]), str(d["armor_name"]), ", štít" if bool(d.get("shield", false)) else "", int(d["speed"]), Ability.fmt_mod(int(d["initiative"])),
 		int(d["passive_perception"]), int(d["pb"])], 16))
-	v.add_child(UITheme.label("XP %d   Kostky životů %s: %d/%d   Zlaťáky %d%s" % [int(ch.get("xp", 0)), str(ch.get("hit_dice", {}).get("die", "")),
+	v.add_child(UITheme.label("XP %d   Kostky životů %s: %d/%d   Peníze %s%s" % [int(ch.get("xp", 0)), str(ch.get("hit_dice", {}).get("die", "")),
 		int(ch.get("hit_dice", {}).get("total", 1)) - int(ch.get("hit_dice", {}).get("spent", 0)), int(ch.get("hit_dice", {}).get("total", 1)),
-		int(ch.get("gold", 0)), "   Heroic Inspiration *" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
+		Money.text(Money.total(ch)), "   Heroic Inspiration *" if bool(ch.get("heroic_inspiration", false)) else ""], 14, UISkin.TEXT_DIM))
 	var lvl := CharacterBuilder.level_of(ch)
 	if editable and lvl < CharacterBuilder.MAX_LEVEL:
 		var nxt := Ability.xp_for_level(lvl + 1)

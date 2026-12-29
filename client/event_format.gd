@@ -259,6 +259,12 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			if int(d.get("gold", 0)) != 0:
 				got.append("%+d zl" % int(d["gold"]))
 			return _b("%s dostává: %s" % [plain(who_i), ", ".join(got)], UISkin.ACCENT2) if got.size() > 0 else ""
+		TradeCommands.LOOT_OPENED:
+			return _b("Kořist k rozebrání: %s" % str(d.get("title", "")), UISkin.ACCENT)
+		TradeCommands.SHOP_OPENED:
+			return _b("Otevřeno má obchod %s" % str(d.get("name", "")), UISkin.ACCENT)
+		TradeCommands.LOOT_SAVED, TradeCommands.LOOT_TAKEN, TradeCommands.LOOT_DELETED, TradeCommands.SHOP_SAVED, TradeCommands.SHOP_STOCK, TradeCommands.SHOP_DELETED:
+			return ""
 		Campaign.XP_AWARDED:
 			return _b("Postavy získávají %d XP" % int(d.get("amount", 0)), UISkin.ACCENT)
 		SessionLog.STARTED:

@@ -1,0 +1,158 @@
+{
+ "valuables": [
+  {
+   "tier": 1,
+   "items": [
+    [
+     "Ohmataný stříbrný náprstek",
+     1
+    ],
+    [
+     "Kostky s jednou stranou navíc",
+     1
+    ],
+    [
+     "Medailonek s cizím portrétem",
+     5
+    ],
+    [
+     "Mosazný kompas, který ukazuje na jih",
+     5
+    ],
+    [
+     "Stříbrná lžička s monogramem",
+     3
+    ],
+    [
+     "Sáček vzácného koření",
+     2
+    ],
+    [
+     "Rukavice s výšivkou",
+     2
+    ],
+    [
+     "Cínový voják z jiné války",
+     1
+    ],
+    [
+     "Zub ve zlaté obroučce",
+     8
+    ],
+    [
+     "Jantar s mouchou",
+     10
+    ],
+    [
+     "Hrací skříňka, která přeskakuje",
+     6
+    ],
+    [
+     "Dopisní pečetidlo beze jména",
+     4
+    ]
+   ]
+  },
+  {
+   "tier": 2,
+   "items": [
+    [
+     "Stříbrný pohár",
+     25
+    ],
+    [
+     "Onyx",
+     50
+    ],
+    [
+     "Vyšívaný závoj",
+     25
+    ],
+    [
+     "Kniha map bez názvu",
+     30
+    ],
+    [
+     "Zlatý prsten s cizím erbem",
+     40
+    ],
+    [
+     "Měsíční kámen",
+     50
+    ],
+    [
+     "Stříbrný hřeben",
+     25
+    ],
+    [
+     "Slonovinová šachová figurka",
+     30
+    ]
+   ]
+  },
+  {
+   "tier": 3,
+   "items": [
+    [
+     "Granát",
+     100
+    ],
+    [
+     "Perla",
+     100
+    ],
+    [
+     "Zlatý náramek",
+     150
+    ],
+    [
+     "Nůž na dopisy s rubínem",
+     200
+    ],
+    [
+     "Malý relikviář",
+     250
+    ],
+    [
+     "Ametyst",
+     100
+    ],
+    [
+     "Stříbrné zrcadlo s hadem",
+     180
+    ]
+   ]
+  },
+  {
+   "tier": 4,
+   "items": [
+    [
+     "Černá perla",
+     500
+    ],
+    [
+     "Zlatá maska",
+     750
+    ],
+    [
+     "Safír",
+     1000
+    ],
+    [
+     "Koruna malého království",
+     900
+    ],
+    [
+     "Emailovaný triptych",
+     600
+    ]
+   ]
+  }
+ ],
+ "found": [
+  "mezi věcmi poražených",
+  "v truhle, kterou nikdo nestihl odnést",
+  "v kapsách a za opasky",
+  "pod volnou dlaždicí"
+ ]
+}

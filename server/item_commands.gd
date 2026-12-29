@@ -60,14 +60,17 @@ static func handle(r, conn_id: int, camp: Campaign, uid: String, is_dm: bool, p:
 	r._ok(conn_id, rid)
 
 
-static func save(camp: Campaign, db: ContentDB, ch: Dictionary, text: String, g: String) -> Dictionary:
-	# Uloží postavu; maximum HP se může změnit (Amulet of Health). text = řádek do logu.
+static func save(camp: Campaign, db: ContentDB, ch: Dictionary, text: String, g: String, gain: Dictionary = {}) -> Dictionary:
+	# Uloží postavu; maximum HP se může změnit (Amulet of Health). text = řádek do logu, gain = {item, qty, cp} pro souhrn sezení.
 	var mx := int(CharacterBuilder.derive(ch, db)["hp_max"])
 	if ch.get("hp") is Dictionary and int(ch["hp"].get("max", mx)) != mx:
 		var diff := mx - int(ch["hp"].get("max", mx))
 		ch["hp"]["max"] = mx
 		ch["hp"]["current"] = clampi(int(ch["hp"].get("current", mx)) + maxi(0, diff), 0, mx)
-	return camp.emit(Campaign.CHARACTER_SAVED, {"character": ch, "log": text}, "all", g)
+	var d := {"character": ch, "log": text}
+	if not gain.is_empty():
+		d["gain"] = gain
+	return camp.emit(Campaign.CHARACTER_SAVED, d, "all", g)
 
 
 static func _taken(ch: Dictionary, item: String, n: int) -> Dictionary:
@@ -125,12 +128,12 @@ static func learn(ch: Dictionary, db: ContentDB, item: String) -> Dictionary:
 	if ch.get("spellbook", []).has(sid):
 		return {"ok": false, "reason": "Tohle kouzlo už v knize máš."}
 	var cost := 50 * int(sp.get("level", 1))
-	if int(ch.get("gold", 0)) < cost:
+	if Money.total(ch) < cost * 100:
 		return {"ok": false, "reason": "Opsání stojí %d zlaťáků." % cost}
 	var res := _taken(ch, item, 1)
 	var out: Dictionary = res["character"]
 	out["spellbook"] = ch.get("spellbook", []) + [sid]
 	out["copied_spells"] = CharacterBuilder.copied_spells(ch) + [sid]
-	out["gold"] = int(ch.get("gold", 0)) - cost
+	Money.put(out, Money.total(ch) - cost * 100)
 	res["text"] = "opisuje do knihy: %s (%d zl, %d h)" % [str(sp["name"]), cost, 2 * int(sp.get("level", 1))]
 	return res

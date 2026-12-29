@@ -206,6 +206,8 @@ static func apply_campaign(s: Dictionary, ev: Dictionary) -> void:
 					s[k].erase(str(d.get("map_id", "")))
 		AdventureCommands.SAVED, AdventureCommands.DELETED:
 			AdventureCommands.apply(s, str(ev.get("type", "")), d)
+		TradeCommands.LOOT_SAVED, TradeCommands.LOOT_TAKEN, TradeCommands.LOOT_DELETED, TradeCommands.SHOP_SAVED, TradeCommands.SHOP_STOCK, TradeCommands.SHOP_DELETED:
+			TradeCommands.apply(s, str(ev.get("type", "")), d)
 		DOOR_TOGGLED:
 			var dm: Dictionary = s["maps"].get(str(d.get("map_id", "")), {})
 			var wd := MapData.find_wall(dm.get("walls", []), str(d.get("door_id", "")))

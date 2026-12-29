@@ -28,11 +28,12 @@ var _schedule: ScheduleView
 var _world: WorldView
 var _homebrew: HomebrewView
 var _advs: AdventureView
+var _trade: TradeView
 var _start_sel: Dictionary = {}     # char_id -> bool (výběr postav do souboje)
 var _pending_log: Array = []
 # Postranní navigace: skupiny sekcí (popisek, [[text tlačítka, jméno záložky]])
 const NAV := [
-	["Hra", [["Postavy", "Postavy"], ["Výpravy", "Výpravy"], ["Souboje", "Souboje"], ["Mapy", "Mapy"]]],
+	["Hra", [["Postavy", "Postavy"], ["Výpravy", "Výpravy"], ["Souboje", "Souboje"], ["Mapy", "Mapy"], ["Obchody a kořist", "Obchody"]]],
 	["Příběh", [["Svět", "Svět"], ["Wiki", "Wiki"], ["Deník", "Deník"]]],
 	["Mezi sezeními", [["Nástěnka", "Nástěnka"], ["Termíny", "Termíny"]]],
 	["Kampaň", [["Homebrew", "Homebrew"], ["Členové a nastavení", "Členové"]]],
@@ -169,6 +170,16 @@ func _build() -> void:
 	var hm := UITheme.margin(_homebrew, 28, 20)
 	hm.name = "Homebrew"
 	tabs.add_child(hm)
+	_trade = TradeView.new()
+	_trade.cs = cs
+	_trade.db = db
+	_trade.send.connect(func(t, p): send.emit(t, p))
+	_trade.confirm.connect(_confirm)
+	_trade.dialog.connect(_dialog)
+	_tab("Obchody").add_child(_trade)
+	_advs.give_reward.connect(func(l):
+		_trade.go("edit_loot", l)
+		open_tab("Obchody"))
 	_members = _tab("Členové")
 	# Hody a chat (zasouvací panel vpravo)
 	log_panel = LogPanel.new()
@@ -259,6 +270,9 @@ func refresh() -> void:
 	_board.refresh()
 	_schedule.refresh()
 	_world.refresh()
+	_trade.refresh()
+	var ln: int = cs.campaign.get("loots", {}).values().filter(func(l): return bool(l.get("open", false))).size()
+	_nav_buttons["Obchody"].text = "Obchody a kořist" + (" (%d)" % ln if ln > 0 else "")
 	for i in tabs.get_tab_count():
 		if ["Homebrew", "Výpravy"].has(str(tabs.get_tab_control(i).name)):
 			tabs.set_tab_hidden(i, not cs.is_dm())
@@ -617,46 +631,7 @@ func _dlg_item(chars: Array) -> void:
 	var ob := OptionButton.new()
 	for ch in chars:
 		ob.add_item(str(ch.get("name", "")))
-	var item := UITheme.line_edit("předmět (např. potion_of_healing nebo text)")
-	var pick := OptionButton.new()
-	pick.add_item("– vybrat z obsahu –")
-	pick.set_item_metadata(0, "")
-	for kind in [["weapons", "zbraň"], ["armor", "zbroj"], ["gear", "předmět"]]:
-		for it in db.all(kind[0]):
-			var rar := str(Items.RARITY.get(str(it.get("rarity", "")), ""))
-			pick.add_item("%s (%s%s%s)" % [str(it.get("name", it["id"])), rar + " " if rar != "" else "", kind[1], ", homebrew" if bool(it.get("homebrew", false)) else ""])
-			pick.set_item_metadata(pick.item_count - 1, str(it["id"]))
-	for sp in db.all("spells"):
-		if Items.scroll_ok(sp) and int(sp["level"]) <= 3:
-			pick.add_item("Svitek: %s (%d. kruh)" % [str(sp["name"]), int(sp["level"])])
-			pick.set_item_metadata(pick.item_count - 1, "scroll:" + str(sp["id"]))
-	# Kouzelná úprava zbraně nebo zbroje („+1“, Flame Tongue, mithral…) podle vybraného základu.
-	var magic := OptionButton.new()
-	var tip := UITheme.label("", 13, UISkin.TEXT_DIM)
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.custom_minimum_size = Vector2(380, 0)
-	var fill := func():
-		var base_id := str(pick.get_item_metadata(pick.selected))
-		magic.clear()
-		magic.add_item("obyčejný")
-		magic.set_item_metadata(0, "")
-		for pair in [["weapons", Items.WEAPON_MODS], ["armor", Items.ARMOR_MODS]]:
-			var b := db.get_def(pair[0], base_id)
-			for k in pair[1]:
-				if not b.is_empty() and Items.variant_fits(b, k, pair[0]):
-					magic.add_item(str(pair[1][k]["name"]) % str(b.get("name", base_id)))
-					magic.set_item_metadata(magic.item_count - 1, "+" + str(k))
-		magic.disabled = magic.item_count <= 1
-	var apply := func():
-		var id0 := str(pick.get_item_metadata(pick.selected))
-		if id0 != "":
-			item.text = id0 + (str(magic.get_item_metadata(magic.selected)) if magic.selected >= 0 else "")
-			tip.text = Items.describe(db, item.text)
-	fill.call()
-	pick.item_selected.connect(func(_i):
-		fill.call()
-		apply.call())
-	magic.item_selected.connect(func(_i): apply.call())
+	var item := ItemPicker.make(db)
 	var qty := SpinBox.new()
 	qty.min_value = 1
 	qty.max_value = 99
@@ -665,11 +640,11 @@ func _dlg_item(chars: Array) -> void:
 	gold.min_value = -10000
 	gold.max_value = 10000
 	gold.value = 0
-	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), pick, magic, item, tip, UITheme.label("Počet:"), qty,
+	_dialog("Dát předmět", UITheme.vbox([UITheme.label("Komu:"), ob, UITheme.label("Předmět:"), item, UITheme.label("Počet:"), qty,
 		UITheme.label("Zlaťáky (GP):"), gold]), "Dát", func():
 		if chars.is_empty():
 			return
-		send.emit("dm.give_item", {"char_id": chars[ob.selected]["id"], "item": item.text.strip_edges(), "qty": int(qty.value), "gold": int(gold.value)}))
+		send.emit("dm.give_item", {"char_id": chars[ob.selected]["id"], "item": item.item(), "qty": int(qty.value), "gold": int(gold.value)}))
 
 
 func _confirm(text: String, on_ok: Callable) -> void:

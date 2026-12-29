@@ -7,6 +7,7 @@ signal new_adventure
 signal edit_map(map_id: String)
 signal open_fights
 signal confirm(text: String, cb: Callable)
+signal give_reward(loot: Dictionary)
 
 const STATUS := {"ready": "Připravená", "running": "Hraje se", "done": "Dohraná"}
 
@@ -99,6 +100,16 @@ func _detail(a: Dictionary) -> void:
 	_text("Zvrat", str(a["twist"]))
 	_text("Hlavní nepřítel", str(a["boss_text"]))
 	_text("Odměna", AdventureGen.reward_text(a, db))
+	var rw: Dictionary = a.get("reward", {})
+	if int(rw.get("gold", 0)) > 0 or (rw.get("items", []) as Array).size() > 0:
+		var gb := UITheme.button("Připravit k rozdání" if not bool(rw.get("given", false)) else "Připravit k rozdání znovu", func():
+			var nr := rw.duplicate(true)
+			nr["given"] = true
+			send.emit("dm.set_adventure", {"adventure_id": a["id"], "adventure": {"reward": nr}})
+			give_reward.emit({"title": "Odměna: %s" % str(a["title"]), "cp": int(rw.get("gold", 0)) * 100, "items": rw.get("items", []).duplicate(true)}),
+			"Udělá z odměny kořist, kterou si hráči rozeberou")
+		gb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		add_child(gb)
 	add_child(UITheme.section_title("Místnosti"))
 	for r in a.get("rooms", []):
 		var v := VBoxContainer.new()

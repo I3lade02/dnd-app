@@ -53,6 +53,8 @@ func handle(conn_id: int, camp: Campaign, user: Dictionary, t: String, p: Dictio
 			_char_prepare(conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_ITEM:
 			ItemCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
+		Protocol.LOOT_TAKE, Protocol.LOOT_SPLIT, Protocol.SHOP_BUY, Protocol.SHOP_SELL:
+			TradeCommands.handle(self, conn_id, camp, uid, is_dm, t, p, rid)
 		Protocol.CHAR_CAST:
 			CampCommands.handle(self, conn_id, camp, uid, is_dm, p, rid)
 		Protocol.CHAR_COMPANION:
@@ -867,6 +869,10 @@ func _dm(conn_id: int, camp: Campaign, uid: String, cmd: String, p: Dictionary, 
 			evs = AdventureCommands.handle(self, conn_id, camp, uid, cmd, p, rid, g)
 			if evs.is_empty():
 				return
+		"save_loot", "delete_loot", "save_shop", "delete_shop":
+			evs = TradeCommands.handle_dm(self, conn_id, camp, cmd, p, rid, g)
+			if evs.is_empty():
+				return
 		"save_encounter":
 			var en: Dictionary = p.get("encounter", {})
 			var eerrs := ContentValidator.check_encounter(en, camp.state["maps"].get(str(en.get("map_id", "")), {}), camp.engine.content)
@@ -1295,6 +1301,7 @@ func end_combat(camp: Campaign, g: String) -> Array:
 	var synced := {}
 	var xp := 0
 	var defeated: Array = []
+	var mids: Array = []
 	for c in cs.creatures():
 		var chid := str(c.get("char_id", ""))
 		if c.get("kind", "") == "pc" and chid != "" and camp.state["characters"].has(chid):
@@ -1303,6 +1310,7 @@ func end_combat(camp: Campaign, g: String) -> Array:
 			var m := (camp.engine.content as ContentDB).monster(str(c.get("monster_id", "")))
 			xp += int(m.get("xp", 0))
 			defeated.append(c.get("name", ""))
+			mids.append(str(c.get("monster_id", "")))
 	for chid in camp.state["characters"]:
 		var owner: Dictionary = synced.get(chid, camp.state["characters"][chid])
 		if not Companions.list(owner).is_empty():
@@ -1310,7 +1318,7 @@ func end_combat(camp: Campaign, g: String) -> Array:
 			if after != owner:
 				synced[chid] = after
 	var evs: Array = []
-	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "rounds": cs.data.get("round", 0),
+	evs.append(camp.emit(EventTypes.COMBAT_ENDED, {"xp_total": xp, "defeated": defeated, "monster_ids": mids, "rounds": cs.data.get("round", 0),
 		"participants": synced.keys()}, "all", g))
 	evs.append(camp.emit(Campaign.CHARACTERS_SYNCED, {"characters": synced}, "all", g))
 	# Průzkum na téže mapě pokračuje: postavy zůstanou tam, kde souboj skončil.

@@ -277,11 +277,26 @@ static func _no(reason: String) -> Dictionary:
 
 static func describe(db, item: String) -> String:
 	# Tooltip předmětu: vzácnost, naladění a popis.
+	if item.begins_with("val:"):
+		return "Cennost, v obchodě za ni dostaneš %s." % Money.text(int(item.get_slice(":", 1)))
 	if item.begins_with("scroll:"):
 		var sp: Dictionary = db.get_def("spells", item.substr(7))
 		return "Svitek, %d. kruh. %s" % [int(sp.get("level", 1)), str(sp.get("desc", ""))]
 	var d := def_of(db, item)
 	var bits: Array = []
+	if d.has("damage"):
+		bits.append("%s %s" % [str(d["damage"].get("dice", "")), str(d["damage"].get("type", ""))])
+		bits.append_array(d.get("properties", []).map(func(x): return str(x).replace("_", "-")))
+	elif d.has("ac_base"):
+		var cap = d.get("dex_cap")      # null = bez stropu
+		if str(d.get("category", "")) == "shield":
+			bits.append("+%d AC" % int(d["ac_base"]))
+		else:
+			bits.append("AC %d%s" % [int(d["ac_base"]), " + Dex" if cap == null else (" + Dex (nejvýš %d)" % int(cap) if int(cap) > 0 else "")])
+		if int(d.get("str_req", 0)) > 0:
+			bits.append("síla %d" % int(d["str_req"]))
+		if bool(d.get("stealth_disadvantage", false)):
+			bits.append("nevýhoda na Stealth")
 	if d.has("rarity"):
 		bits.append(str(RARITY.get(str(d["rarity"]), d["rarity"])))
 	if needs_attune(d):

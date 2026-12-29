@@ -12,6 +12,7 @@ extends RefCounted
 const REST_NAMES := {"prepared": "Připravená kouzla", "cantrips": "Cantripy", "weapon_masteries": "Weapon Mastery", "pick:land": "Krajina kruhu"}
 const STANDARD_ARRAY := [15, 14, 13, 12, 10, 8]
 const MAX_LEVEL := 5   # úrovně 1–5 (data povolání a podtříd)
+const MAX_SPELL_CIRCLE := 3   # nejvyšší kruh kouzel, který jde na téhle úrovni sesílat
 const ASI_LEVEL := 4
 const SCHOLAR_SKILLS := ["arcana", "history", "investigation", "medicine", "nature", "religion"]
 const CHANNEL_DIVINITY_ACTIONS := ["divine_spark_heal", "divine_spark_harm", "turn_undead"]

@@ -26,6 +26,14 @@ Jako DM otevři **Výpravy → Nová výprava**. Vyber, kdo přijde hrát, pří
 namaluje mapu a rozmístí nepřátele. Příběh, mapu i souboje můžeš přehodit zvlášť a všechny texty přepsat. Po uložení najdeš výpravu
 v sekci **Výpravy** (scénář, „Začít průzkum“), její souboje jdou spustit rovnou z průzkumu.
 
+## Kořist a obchody
+
+Sekce **Obchody a kořist**. Po souboji klikni na **Vygenerovat kořist**: appka navrhne mince, zbraně a drobnosti podle toho, kdo padl. Uprav ji
+a zveřejni, hráči si věci rozeberou sami a peníze se rozdělí rovným dílem. Odměnu výpravy pošleš stejnou cestou z jejího scénáře.
+
+**Nový obchod**: vyber druh (kovář, kupec, alchymista, magie, chrám) a velikost místa, zboží a ceny se doplní podle SRD. Dokud ho neotevřeš,
+hráči o něm nevědí. V otevřeném nakupují i prodávají za svoje postavy sami.
+
 ## Jak připravit mapu
 
 Jako DM otevři **Mapy → Nová mapa → Podklad → Nahrát obrázek nebo UVTT…**.

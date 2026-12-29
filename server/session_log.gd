@@ -111,6 +111,13 @@ static func track(s: Dictionary, ev: Dictionary, combat: CombatState) -> void:
 				add.call("item", nm2, int(d.get("qty", 1)), str(d.get("item_name", d.get("item", ""))))
 			if int(d.get("gold", 0)) != 0:
 				add.call("gold", nm2, int(d["gold"]))
+		Campaign.CHARACTER_SAVED:
+			var gn: Dictionary = d.get("gain", {})
+			var nm3 := str(d.get("character", {}).get("name", ""))
+			if str(gn.get("item", "")) != "":
+				add.call("item", nm3, int(gn.get("qty", 1)), str(gn.get("item_name", gn["item"])))
+			if absi(int(gn.get("cp", 0))) >= 100:
+				add.call("gold", nm3, int(int(gn["cp"]) / 100))
 		Campaign.CHARACTER_LEVELED:
 			add.call("level", str(d.get("name", "")), int(d.get("level", 0)))
 		Campaign.REST_TAKEN:

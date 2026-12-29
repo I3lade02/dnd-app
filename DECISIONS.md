@@ -632,3 +632,12 @@ Pro změny map vznikla větev `maps-v2`.
 - **VÝP-5 – rozpočet soubojů** podle SRD: běžné souboje Low/Moderate, závěr High (podle obtížnosti), velitel nejvýš CR úroveň + 2, nejvýš 2 nepřátelé
   na postavu (strop 9).
 - **NAS-1 – kontrola image zkušebním podem.** `deploy.sh` spustí na uzlu pod se stejnými image a příkazem `true`; běžící verze se nedotkne, dokud neprojde.
+- **OBCH-1 – peníze.** `gold` zůstává v celých zlaťácích (staré kampaně beze změny), zbytek do zlaťáku je v `cp` (měďáky). Počítá se vždy
+  v měďácích přes `Money`. Stříbrňáky a měďáky se jen vypisují, elektrum ani platina se nepoužívají.
+- **OBCH-2 – ceny.** Běžná výbava podle SRD (`cost_gp`), kouzelné předměty podle vzácnosti (Uncommon 400, Rare 4 000…), spotřební za polovinu,
+  svitky dvojnásobek ceny opsání, kouzelná zbraň = základ + vzácnost. Výkup za polovinu, cennosti za plnou cenu.
+- **OBCH-3 – cennost je předmět s id `val:<měďáky>:<název>`**, nepotřebuje záznam v datech a cenu si nese s sebou.
+- **OBCH-4 – cenu počítá server.** Klient pošle cenu, kterou hráč viděl; když se mezitím změnila, obchod neproběhne. `rev` brání tomu, aby DM
+  uložením staré úpravy vrátil něco, co si už někdo vzal.
+- **OBCH-5 – kořist ze souboje** navrhne klient DM z tabulky (`rules/loot.gd`, vlastní čísla podle CR). Mince mají jen druhy, které něco vlastní
+  (humanoidi, obři, víly, draci, běsi, nemrtví, nebešťané), zbraně zbydou asi z třetiny.

@@ -148,6 +148,8 @@ func feat(id: String) -> Dictionary:
 
 
 func item_name(id: String) -> String:
+	if id.begins_with("val:"):
+		return id.get_slice(":", 2)      # cennost z kořisti, viz Loot
 	if id.begins_with("scroll:"):
 		return "Svitek: " + str(get_def("spells", id.substr(7)).get("name", id.substr(7)))
 	if id.contains("+"):
