@@ -48,4 +48,5 @@ else
   ls -la build/images
 fi
 echo "$TAG" > build/IMAGE_TAG
-echo "Hotovo. Tag: $TAG  (deploy/deploy.sh ho převezme z build/IMAGE_TAG)"
+echo "Hotovo. Tag: $TAG"
+echo "Dál: deploy/nahraj.sh (dostane image na uzel) a pak deploy/deploy.sh"

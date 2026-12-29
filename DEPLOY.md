@@ -53,34 +53,29 @@ spuštění pravým tlačítkem → Otevřít). Adresu serveru zadáš na přihl
 | `deploy/nginx.conf` | port 8080, MIME `.wasm`, proxy `/ws` → `127.0.0.1:9080` (timeout 3600 s) |
 | `deploy/k8s/*.yaml` | namespace `dnd`, PVC `dnd-data` (local-path 1Gi), Deployment `dnd` (Recreate, 2 kontejnery), Service, Ingress (Tailscale) |
 | `deploy/build_images.sh` | export + `docker buildx --platform linux/arm64`; push do GHCR nebo `--save` do tar |
+| `deploy/nahraj.sh` | image z Dockeru na uzel a import do k3s |
 | `deploy/deploy.sh` | `kubectl apply` + `rollout status` + výpis URL |
 
-### 2.2 Postup – varianta A: přes GHCR (jako appka hub)
+### 2.2 Postup
+
+Appka běží na jednom uzlu (`node4`, tam má i data) a `deployment.yaml` má `imagePullPolicy: Never`. Uzel si tedy image
+**odnikud nestáhne**, musí na něm být naimportovaná.
 
 ```bash
-# 1) Docker Desktop musí běžet. Přihlášení do GHCR zadáš sám (token NEUKLÁDEJ do repa):
-docker login ghcr.io -u i3lade02
-# 2) Build + push (tag = git short sha, uloží se do build/IMAGE_TAG):
-deploy/build_images.sh
+# 1) Docker Desktop běží. Export + build (tag = git short sha, uloží se do build/IMAGE_TAG):
+deploy/build_images.sh --save        # bez registru; bez --save se image navíc pushnou do GHCR (docker login ghcr.io zadáš sám)
+# 2) Image na uzel – zkopíruje a naimportuje, heslo pro sudo zadáš sám. Uzel stačí uvést poprvé:
+deploy/nahraj.sh --uzel=uzivatel@node4
 # 3) Nasazení (kubectl nastavený na cluster přes Tailscale):
 deploy/deploy.sh
 ```
 
-Pokud jsou balíčky v GHCR soukromé, cluster potřebuje `imagePullSecret` – nejjednodušší je nastavit balíčky
-`dnd-web` a `dnd-server` v GitHubu jako **public** (neobsahují žádná tajemství). Jinak použij variantu B.
+`deploy.sh` nejdřív zkušebním podem ověří, že image na uzlu jsou. Když chybí, skončí hned a běžící verze zůstane.
 
-### 2.3 Postup – varianta B: bez registru (jako appka simbooking)
+### 2.3 Kdyby se image měly stahovat z GHCR
 
-```bash
-deploy/build_images.sh --save          # → build/images/dnd-web-<tag>.tar, dnd-server-<tag>.tar
-```
-Soubory zkopíruj na **všechny** uzly, kde může Pod běžet (např. Ansible playbookem z `~/pi-cluster`, stejně jako
-u simbooking) a na každém je naimportuj (heslo pro sudo zadáš sám):
-```bash
-sudo k3s ctr images import dnd-web-<tag>.tar
-sudo k3s ctr images import dnd-server-<tag>.tar
-```
-V `deploy/k8s/deployment.yaml` pak přidej ke kontejnerům `imagePullPolicy: Never` a nasaď `deploy/deploy.sh --tag=<tag>`.
+Balíčky `dnd-web` a `dnd-server` jsou teď soukromé. Cluster by k nim potřeboval `imagePullSecret`, nebo by se musely na GitHubu
+zveřejnit (nejde vzít zpátky). V `deploy/k8s/deployment.yaml` by se pak `imagePullPolicy` změnilo na `IfNotPresent`.
 
 ### 2.4 Když kubectl na Macu nemáš
 
@@ -102,9 +97,10 @@ V logu serveru **nesmí** být řádek „POZOR: režim --dev“.
 ### 2.6 Aktualizace na novou verzi
 
 ```bash
-git pull   # nebo nové změny lokálně
-deploy/build_images.sh          # nový tag z git sha
-deploy/deploy.sh                # Recreate: krátký výpadek (~10 s), klienti se sami připojí znovu
+git pull                          # nebo nové změny lokálně
+deploy/build_images.sh --save     # nový tag z git sha
+deploy/nahraj.sh                  # image na uzel (bez toho pod skončí na ErrImageNeverPull)
+deploy/deploy.sh                  # Recreate: krátký výpadek (~10 s), klienti se sami připojí znovu
 ```
 
 ### 2.7 Záloha a obnova dat
