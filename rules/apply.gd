@@ -29,9 +29,12 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			state.data["turn_index"] = -1
 		EventTypes.COMBATANT_ADDED:
 			var cr: Dictionary = d.get("creature", {}).duplicate(true)
+			var cur_now := state.current_id()
 			cs[cr["id"]] = cr
 			if d.has("order"):
 				state.data["order"] = d["order"].duplicate()
+				if cur_now != "":
+					state.data["turn_index"] = state.data["order"].find(cur_now)      # kdo přijde s vyšší iniciativou, nesebere rozehraný tah
 		EventTypes.COMBATANT_REMOVED:
 			var rid: String = d.get("creature_id", "")
 			var cur_id := state.current_id()
@@ -185,7 +188,10 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			_apply_override(state, c, d)
 		EventTypes.SHAPE_CHANGED:
 			# Wild Shape: fields = nové hodnoty polí; původní se schovají do shape_orig (form "" = návrat).
-			if str(d.get("form", "")) != "":
+			# look = co z proměny cizího monstra vidí hráč (jen jméno a portrét, viz Visibility).
+			if d.has("look"):
+				c.merge(d["look"], true)
+			elif str(d.get("form", "")) != "":
 				var orig: Dictionary = c.get("shape_orig", {})
 				for k in d.get("fields", {}):
 					if not orig.has(k):

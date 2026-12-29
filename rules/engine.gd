@@ -12,6 +12,7 @@ const PAUSE := 1
 
 var content = null  # ContentDB (kouzla, zbraně…); může být null v jednoduchých testech
 var dice: Dice = null
+var _turn_edge := false      # začátek a konec tahu: rychlost se počítá najednou, ne po efektech
 var _out: Array = []
 var _group_counter := 0
 
@@ -190,9 +191,26 @@ static func _bad(reason: String) -> Dictionary:
 
 func emit(state: CombatState, ctx: ResolutionContext, type: String, data: Dictionary, vis: String = "all") -> Dictionary:
 	var ev := {"seq": 0, "ts": 0, "group": ctx.group if ctx != null else "", "type": type, "data": data, "vis": vis}
+	var on_turn := state.current() if SPEED_EVENTS.has(type) and not _turn_edge else {}
+	var speed := Creature.current_speed(on_turn) if not on_turn.is_empty() and str(data.get("target_id", data.get("creature_id", ""))) == str(on_turn["id"]) else 0
 	EventApplier.apply(state, ev)
 	_out.append(ev)
+	if speed > 0:
+		_speed_changed(state, ctx, on_turn, speed)
 	return ev
+
+
+const SPEED_EVENTS := [EventTypes.EFFECT_ADDED, EventTypes.EFFECT_REMOVED, EventTypes.SHAPE_CHANGED]
+
+
+func _speed_changed(state: CombatState, ctx: ResolutionContext, c: Dictionary, before: int) -> void:
+	# Změna rychlosti uprostřed vlastního tahu (Haste, Fly, proměna…) hned přidá nebo ubere zbývající pohyb.
+	# Rychlost 0 se neřeší: tvor se stejně nehne, a až se uvolní, zbude mu, co neprošel.
+	var after := Creature.current_speed(c)
+	if after == before or after == 0 or not c.get("turn", {}).has("move_left"):
+		return
+	for k in ["move_left", "move_total"]:
+		restore(state, ctx, str(c["id"]), k, maxi(0, int(c["turn"].get(k, before)) + after - before))
 
 
 func controller_of(state: CombatState, cid: String) -> String:
@@ -531,6 +549,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			var cid2: String = order2[idx]
 			var c2 := state.creature(cid2)
 			var move := Creature.current_speed(c2)
+			_turn_edge = true
 			emit(state, ctx, EventTypes.TURN_STARTED, {"creature_id": cid2, "turn_index": idx,
 				"turn_id": state.turn_id() + 1, "round": int(state.data.get("round", 1)), "move": move,
 				"turns_taken": int(c2.get("turns_taken", 0)) + 1})
@@ -542,6 +561,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			if not ride.is_empty() and Riding.is_controlled(state, ride):
 				starts.append_array(Riding.ready(self, state, ctx, ride["id"], true))
 			# Rychlost se mohla změnit vypršením efektů – přepočítej.
+			_turn_edge = false
 			var c3 := state.creature(cid2)
 			var move2 := Creature.current_speed(c3)
 			if move2 != move:
@@ -571,10 +591,12 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 					saves.append(again)
 					ctx.push_front(saves)
 					return CONT
+			_turn_edge = true
 			expire(state, ctx, "end_of_turn", cid3)
 			if with_ride:
 				expire(state, ctx, "end_of_turn", ride3["id"])
 			_check_rage(state, ctx, cid3)
+			_turn_edge = false
 			emit(state, ctx, EventTypes.TURN_ENDED, {"creature_id": cid3})
 			ctx.push_front([{"op": "turn.advance"}])
 			return CONT
@@ -652,6 +674,9 @@ func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String
 				"on_success": [{"op": "effect.remove", "target": cid, "eid": int(e["eid"]), "reason": "save"}]})
 	steps.append_array(Zones.trigger_steps(state, cid, "start"))
 	steps.append_array(MonsterTraits.stench_steps(state, c))
+	for e in Creature.effects_of(c, "curse_dodge"):
+		steps.append({"op": "save.roll", "cid": cid, "ability": "wis", "dc": int(e.get("dc", 10)), "source": str(e.get("source_id", "")), "label": "Bestow Curse",
+			"magic": true, "on_fail": [{"op": "mon.force_dodge", "target": cid}]})
 	return steps
 
 
@@ -1003,6 +1028,14 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 	if state.sun_hurts(c, true):
 		dis = true
 		reasons.append("slunce")
+	for e in Creature.effects_of(c, "curse_ability"):
+		if str(e.get("check_dis", "")) == ability:
+			dis = true
+			reasons.append("Bestow Curse")
+	for e in Creature.effects_of(c, "save_adv_vs"):
+		if vs_condition != "" and str(e.get("condition", "")) == vs_condition:
+			adv = true
+			reasons.append(str(e.get("name", "výhoda")))
 	if ability == "str" and Creature.has_effect(c, "enlarge"):
 		adv = true
 		reasons.append("Enlarge")
@@ -1169,6 +1202,10 @@ func check_mode(state: CombatState, c: Dictionary, skill: String, ability: Strin
 		if str(e.get("ability", "")) == ab:
 			adv = true
 			reasons.append("Enhance Ability")
+	for e in Creature.effects_of(c, "mark") + Creature.effects_of(c, "curse_ability"):
+		if ab != "" and str(e.get("check_dis", "")) == ab:
+			dis = true
+			reasons.append(str(e.get("name", "kletba")).get_slice(" (", 0))
 	if ab == "str" and Creature.has_effect(c, "enlarge"):
 		adv = true
 		reasons.append("Enlarge")
@@ -1184,7 +1221,7 @@ func check_mode(state: CombatState, c: Dictionary, skill: String, ability: Strin
 	if skill == "stealth" and Creature.has_feature(c, "stealth_disadvantage"):
 		dis = true
 		reasons.append("zbroj")
-	if str(Ability.SKILLS.get(skill, "")) == "str" and (Creature.has_effect(c, "rage") or Creature.has_effect(c, "large_form")):
+	if ab == "str" and (Creature.has_effect(c, "rage") or Creature.has_effect(c, "large_form")):
 		adv = true
 		reasons.append("Rage" if Creature.has_effect(c, "rage") else "Large Form")
 	if skill == "athletics" and Creature.has_feature(c, "remarkable_athlete"):
@@ -1201,6 +1238,12 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 		return CONT
 	var skill: String = step.get("skill", "")
 	var ability: String = step.get("ability", Ability.SKILLS.get(skill, "str"))
+	var primal := 0
+	if PRIMAL_SKILLS.has(skill) and Creature.has_feature(c, "primal_knowledge") and Creature.has_effect(c, "rage") \
+			and Creature.amod(c, "str") - Creature.amod(c, ability) >= -3:
+		# Primal Knowledge: v Rage jde ověření Silou (ta má v Rage výhodu, vyplatí se i s o něco horší opravou).
+		primal = Creature.amod(c, "str") - Creature.amod(c, ability)
+		ability = "str"
 	var m := check_mode(state, c, skill, ability)
 	var mode: String = m["mode"]
 	var sides: Array = [20] if Dice.d20_count(mode) == 1 else [20, 20]
@@ -1221,17 +1264,26 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 	var extra := 0
 	if guidance:
 		extra = int(res[res.size() - 1])
-	var bonus := (Creature.skill_bonus(c, skill) if skill != "" else Creature.amod(c, ability)) + Conditions.d20_penalty(c)
+	var bonus := (Creature.skill_bonus(c, skill) + primal if skill != "" else Creature.amod(c, ability)) + Conditions.d20_penalty(c)
 	var total := kept + bonus + extra
+	if step.has("_rolled"):
+		total = int(step["_rolled"])      # po výzvě se krok opakuje; Help je už pryč, hod se nepočítá znovu
 	var has_dc := step.has("dc")
 	var success := (total >= int(step["dc"])) if has_dc else true
-	emit_roll(state, ctx, step, "r", {"roller_id": cid, "kind": "check", "skill": skill, "ability": ability,
-		"dice": "%dd20" % Dice.d20_count(mode), "results": res, "kept": [kept], "modifier": bonus, "bonus_dice": extra,
-		"total": total, "adv": mode, "reasons": m["reasons"], "dc": int(step.get("dc", 0)) if has_dc else null,
-		"label": step.get("label", "")})
-	# Help na ověření se spotřebuje.
-	for e in Creature.effects_of(c, "help_check"):
-		remove_effect(state, ctx, cid, int(e["eid"]), "used")
+	if not step.has("_rolled"):
+		step["_rolled"] = total
+		_emit_check(state, ctx, step, c, {"skill": skill, "ability": ability, "res": res, "kept": kept, "bonus": bonus, "extra": extra, "total": total, "m": m})
+	if has_dc and not success:
+		# Neúspěch může zachránit kostka od barda, u Fightera pak Tactical Mind.
+		var ins := inspiration_bonus(state, ctx, step, cid, int(step["dc"]) - total, "ověření")
+		if ins == PAUSED_BONUS:
+			return PAUSE
+		total += ins
+		var tm := _tactical_mind(state, ctx, step, cid, int(step["dc"]) - total)
+		if tm == PAUSED_BONUS:
+			return PAUSE
+		total += tm
+		success = total >= int(step["dc"])
 	emit(state, ctx, EventTypes.CHECK_RESOLVED, {"creature_id": cid, "skill": skill, "ability": ability, "total": total,
 		"success": success if has_dc else null, "label": step.get("label", "")})
 	if step.has("key"):
@@ -1240,6 +1292,43 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 	if follow.size() > 0:
 		ctx.push_front(follow.duplicate(true))
 	return CONT
+
+
+const PRIMAL_SKILLS := ["acrobatics", "intimidation", "perception", "stealth", "survival"]
+
+
+func _tactical_mind(state: CombatState, ctx: ResolutionContext, step: Dictionary, cid: String, missing: int) -> int:
+	# Tactical Mind (Fighter 2): neúspěšné ověření +1d10 za Second Wind; když to nepomůže, použití zůstane.
+	var c := state.creature(cid)
+	if step.has("_tm"):
+		return int(step["_tm"])
+	if missing <= 0 or missing > 10 or not Creature.has_feature(c, "tactical_mind") or int(c.get("resources", {}).get("second_wind", {}).get("current", 0)) <= 0:
+		return 0
+	if not bool(step.get("_tm_asked", false)):
+		step["_tm_asked"] = true
+		ask(state, ctx, "tactical_mind", cid, {"title": "Tactical Mind?", "text": "%s: na ověření chybí %d. Přidat 1d10 za použití Second Wind? Když to nevyjde, použití ti zůstane." % [
+			c.get("name", ""), missing]})
+		return PAUSED_BONUS
+	var v := 0
+	if str(take_answer(ctx).get("choice", "no")) == "yes":
+		v = dice.roll_die(10)
+		if v >= missing:
+			spend(state, ctx, cid, "res:second_wind")
+		emit(state, ctx, EventTypes.NOTE, {"text": "%s: Tactical Mind 1d10 [%d]%s." % [c.get("name", ""), v, "" if v >= missing else " – nestačí, Second Wind zůstává"]})
+	step["_tm"] = v
+	return v
+
+
+func _emit_check(state: CombatState, ctx: ResolutionContext, step: Dictionary, c: Dictionary, r: Dictionary) -> void:
+	var cid := str(c["id"])
+	var m: Dictionary = r["m"]
+	emit_roll(state, ctx, step, "r", {"roller_id": cid, "kind": "check", "skill": r["skill"], "ability": r["ability"],
+		"dice": "%dd20" % Dice.d20_count(m["mode"]), "results": r["res"], "kept": [r["kept"]], "modifier": r["bonus"], "bonus_dice": r["extra"],
+		"total": r["total"], "adv": m["mode"], "reasons": m["reasons"], "dc": int(step.get("dc", 0)) if step.has("dc") else null,
+		"label": step.get("label", "")})
+	# Help na ověření se spotřebuje.
+	for e in Creature.effects_of(c, "help_check"):
+		remove_effect(state, ctx, cid, int(e["eid"]), "used")
 
 
 func _step_concentration(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:

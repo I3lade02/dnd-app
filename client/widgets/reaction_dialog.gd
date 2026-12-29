@@ -33,6 +33,7 @@ func _init() -> void:
 func show_prompt(p: Dictionary, names_cb: Callable, is_dm: bool) -> void:
 	prompt = p
 	_received_ms = Time.get_ticks_msec()
+	custom_minimum_size = Vector2(minf(460.0, UITheme.screen_size().x - 16.0), 0)      # telefon: ať nepřečnívá
 	UITheme.clear(_box)
 	_spins.clear()
 	var kind := str(p.get("kind", ""))

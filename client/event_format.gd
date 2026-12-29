@@ -153,7 +153,7 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			return "" if str(d.get("reason", "")) == "moved" else _b("  Oblast %s mizí" % str(d.get("name", "")), UISkin.TEXT_DIM)
 		"shape_changed":
 			var who := name_of(cs, str(d.get("creature_id", "")))
-			return _b("  %s se mění: %s" % [who, str(d.get("name", ""))] if str(d.get("form", "")) != "" else "  %s je zpět ve své podobě" % who, Color(0.6, 0.85, 0.5))
+			return _b(("  %s se mění: %s" % [who, str(d.get("name", ""))] if who != str(d.get("name", "")) else "  Proměna: %s" % who) if str(d.get("form", "")) != "" else "  %s je zpět ve své podobě" % who, Color(0.6, 0.85, 0.5))
 		"save_resolved":
 			var ok := bool(d.get("success", false))
 			var txt := "  %s – záchrana %s" % [name_of(cs, str(d.get("creature_id", ""))), ABIL.get(str(d.get("ability", "")), "")]
@@ -385,6 +385,12 @@ static func _prompt_kind(k: String) -> String:
 			return "Counterspell"
 		"redirect":
 			return "Redirect Attack"
+		"orb_leap":
+			return "přeskok Chromatic Orb"
+		"tactical_mind":
+			return "Tactical Mind"
+		"deflect_back":
+			return "vrácení úderu"
 		"bardic_inspiration":
 			return "Bardic Inspiration"
 	return k

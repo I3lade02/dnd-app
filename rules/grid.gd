@@ -593,7 +593,20 @@ func can_step(from: Vector2i, to: Vector2i, n: int = 1) -> bool:
 	return true
 
 
-func reachable(start: Vector2i, max_ft: int, n: int, occupancy: Dictionary, crawl: bool) -> Dictionary:
+func ghost_step(to: Vector2i, n: int) -> bool:
+	# Nehmotný tvor (Specter, Wraith) projde zdí i skálou, jen nesmí ven z mapy.
+	return in_bounds(to) and in_bounds(Vector2i(to.x + n - 1, to.y + n - 1))
+
+
+func in_solid(cell: Vector2i, n: int) -> bool:
+	for dy in n:
+		for dx in n:
+			if is_blocked(Vector2i(cell.x + dx, cell.y + dy)):
+				return true
+	return false
+
+
+func reachable(start: Vector2i, max_ft: int, n: int, occupancy: Dictionary, crawl: bool, ghost: bool = false) -> Dictionary:
 	# occupancy: Vector2i -> "block" (nepřítel), "pass" (lze projít jako obtížný terén, nelze zastavit).
 	# Vrací {Vector2i: {"cost": ft, "prev": Vector2i, "stop": bool}} včetně startu.
 	var dist := {start: {"cost": 0, "prev": start, "stop": true}}
@@ -611,10 +624,11 @@ func reachable(start: Vector2i, max_ft: int, n: int, occupancy: Dictionary, craw
 			continue
 		for d in DIRS8:
 			var nxt: Vector2i = cell + d
-			if not can_step(cell, nxt, n):
+			var free := can_step(cell, nxt, n)
+			if not free and not (ghost and ghost_step(nxt, n)):
 				continue
 			var occ := ""
-			var stop := true
+			var stop := not ghost or not in_solid(nxt, n)
 			for dy in n:
 				for dx in n:
 					var o: String = occupancy.get(Vector2i(nxt.x + dx, nxt.y + dy), "")
@@ -626,7 +640,7 @@ func reachable(start: Vector2i, max_ft: int, n: int, occupancy: Dictionary, craw
 				continue
 			if occ == "pass":
 				stop = false
-			var nc: int = cost + step_cost(nxt, n, occupancy, crawl)
+			var nc: int = cost + step_cost(nxt, n, occupancy, crawl, not free)
 			if nc > max_ft:
 				continue
 			if not dist.has(nxt) or nc < int(dist[nxt]["cost"]):
@@ -652,9 +666,9 @@ static func path_to(reach: Dictionary, target: Vector2i) -> Array:
 	return path
 
 
-func step_cost(to: Vector2i, n: int, occupancy: Dictionary, crawl: bool) -> int:
+func step_cost(to: Vector2i, n: int, occupancy: Dictionary, crawl: bool, through_wall: bool = false) -> int:
 	var extra := 0
-	var diff := false
+	var diff := through_wall      # skrz zeď jen nehmotný tvor, jako obtížným terénem
 	var pass_through := false
 	var thick := false
 	for dy in n:

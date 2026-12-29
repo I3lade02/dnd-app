@@ -10,7 +10,7 @@ const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "
 	"skill_prof", "attacks", "spells", "slots", "resources", "free_casts", "features", "traits_text", "bonus_actions",
 	"stealth", "cr", "xp", "initiative_bonus", "resist", "vuln", "immune", "cond_immune", "spellcasting", "pb",
 	"masteries", "sneak_dice", "concentration", "monster_id", "level", "class_levels", "darkvision", "blindsight", "truesight",
-	"multiattack", "recharge", "parry", "regeneration", "senses"]
+	"multiattack", "recharge", "parry", "regeneration", "senses", "shape", "shape_orig"]
 const PC_PRIVATE_KEYS := ["abilities", "save_bonus", "skill_bonus", "skill_prof", "attacks", "spells", "slots", "resources",
 	"free_casts", "features", "spellcasting", "masteries", "sneak_dice", "stealth", "bonus_actions", "traits_text"]
 const CHAR_SUMMARY_KEYS := ["id", "name", "class", "species", "background", "level", "owner_user_id", "approved", "hp",
@@ -430,6 +430,12 @@ static func filter_event(ev: Dictionary, user_id: String, is_dm: bool, cd: Dicti
 			var src := str(d.get("source_id", ""))
 			if src != "" and creatures.has(src) and not creature_visible(creatures[src], fog):
 				od.erase("source_id")
+		EventTypes.SHAPE_CHANGED:
+			# Proměna monstra: jméno a portrét ano, statistiky a původní podoba ne.
+			var sc := str(d.get("creature_id", ""))
+			if creatures.has(sc) and _hp_secret(creatures[sc], user_id):
+				out["data"] = {"creature_id": sc, "form": d.get("form", ""), "name": d.get("name", ""),
+					"look": {"name": creatures[sc].get("name", ""), "portrait": creatures[sc].get("portrait", "")}}
 		EventTypes.DM_OVERRIDE:
 			if creatures.has(tid) and _hp_secret(creatures[tid], user_id):
 				out["data"] = {"what": d.get("what", ""), "target_id": tid}

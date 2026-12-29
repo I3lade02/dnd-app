@@ -1232,7 +1232,7 @@
     ]
    }
   ],
-  "desc": "Koule zvoleného živlu: útok, 3d8 zranění. Přeskok při stejných kostkách řeší DM.",
+  "desc": "Koule zvoleného živlu: útok, 3d8 zranění. Když na dvou kostkách padne totéž, přeskočí na nepřítele do 30 stop (nejvýš tolikrát, kolikátý je slot).",
   "upcast": {
    "dice_per_level": "1d8"
   },
@@ -2211,15 +2211,42 @@
     },
     "fields": {
      "dice": "1d6",
-     "damage_type": "necrotic"
+     "damage_type": "necrotic",
+     "check_dis": "$option"
     }
    }
   ],
-  "desc": "Bonusová akce: tvé zásahy cíle +1d6 nekroticky; nevýhodu na ověření řeší DM. Po smrti cíle lze přesunout.",
+  "desc": "Bonusová akce: tvé zásahy cíle +1d6 nekroticky a cíl má nevýhodu na ověření zvolené vlastnosti. Po smrti cíle lze přesunout.",
   "repeat": {
    "cast": "bonus",
    "when": "mark_down"
-  }
+  },
+  "options": [
+   {
+    "id": "str",
+    "name": "Nevýhoda na ověření: Síla"
+   },
+   {
+    "id": "dex",
+    "name": "Nevýhoda na ověření: Obratnost"
+   },
+   {
+    "id": "con",
+    "name": "Nevýhoda na ověření: Odolnost"
+   },
+   {
+    "id": "int",
+    "name": "Nevýhoda na ověření: Inteligence"
+   },
+   {
+    "id": "wis",
+    "name": "Nevýhoda na ověření: Moudrost"
+   },
+   {
+    "id": "cha",
+    "name": "Nevýhoda na ověření: Charisma"
+   }
+  ]
  },
  {
   "id": "hideous_laughter",
@@ -5151,6 +5178,7 @@
      {
       "type": "modifier",
       "stat": "mark",
+      "option": "mark",
       "ends": {
        "type": "concentration"
       },
@@ -5158,11 +5186,83 @@
        "dice": "1d8",
        "damage_type": "necrotic"
       }
+     },
+     {
+      "type": "modifier",
+      "stat": "curse_attacks",
+      "option": "attacks",
+      "ends": {
+       "type": "concentration"
+      }
+     },
+     {
+      "type": "modifier",
+      "stat": "curse_dodge",
+      "option": "dodge",
+      "ends": {
+       "type": "concentration"
+      }
+     },
+     {
+      "type": "modifier",
+      "stat": "curse_ability",
+      "option": [
+       "str",
+       "dex",
+       "con",
+       "int",
+       "wis",
+       "cha"
+      ],
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "check_dis": "$option"
+      }
      }
     ]
    }
   ],
-  "desc": "Dotek: záchrana WIS, jinak kletba – tvé zásahy +1d8 nekroticky. Jiné kletby řeší DM."
+  "desc": "Dotek: záchrana WIS, jinak kletba podle tvé volby: +1d8 nekroticky k zásahům, nevýhoda na útoky proti tobě, promarněné tahy, nebo nevýhoda na jednu vlastnost.",
+  "options": [
+   {
+    "id": "mark",
+    "name": "Tvé zásahy +1d8 nekroticky"
+   },
+   {
+    "id": "attacks",
+    "name": "Nevýhoda na útoky proti tobě"
+   },
+   {
+    "id": "dodge",
+    "name": "Každý tah záchrana WIS, jinak jen Dodge"
+   },
+   {
+    "id": "str",
+    "name": "Nevýhoda na ověření a záchrany: Síla"
+   },
+   {
+    "id": "dex",
+    "name": "Nevýhoda na ověření a záchrany: Obratnost"
+   },
+   {
+    "id": "con",
+    "name": "Nevýhoda na ověření a záchrany: Odolnost"
+   },
+   {
+    "id": "int",
+    "name": "Nevýhoda na ověření a záchrany: Inteligence"
+   },
+   {
+    "id": "wis",
+    "name": "Nevýhoda na ověření a záchrany: Moudrost"
+   },
+   {
+    "id": "cha",
+    "name": "Nevýhoda na ověření a záchrany: Charisma"
+   }
+  ]
  },
  {
   "id": "blink",

@@ -211,3 +211,48 @@ func test_haste_lethargy() -> void:
 	F.act(eng, st, "a", {"type": "end_turn"})
 	a = st.creature("a")
 	assert_eq([Conditions.has(a, "incapacitated"), Creature.current_speed(a)], [false, 30])
+
+
+func test_shape_shift_hides_the_imp() -> void:
+	var s := _duel("imp")
+	var r := F.act(s[0], s[1], "m", {"type": "cast", "spell_id": "imp:shape_shift", "option": "raven"})
+	assert_true(r["ok"], str(r["reason"]))
+	var m: Dictionary = s[1].creature("m")
+	assert_eq([m["name"], m["portrait"], int(m["speed"]), int(m["turn"]["action"])], ["Raven", "m_raven", 60, 0])
+	# Hráč: jméno a portrét havrana, nic o původní podobě
+	var seen := Visibility.filter_creature(m, "u_a")
+	assert_false(JSON.stringify(seen).to_lower().contains("imp"), JSON.stringify(seen))
+	m["turn"]["action"] = 1
+	assert_true(F.act(s[0], s[1], "m", {"type": "cast", "spell_id": "imp:shape_shift", "option": "rat"})["ok"])
+	assert_eq([s[1].creature("m")["name"], int(s[1].creature("m")["speed"])], ["Rat", 20])
+	s[0].die(s[1], ResolutionContext.new(), "m", "test")
+	assert_eq([s[1].creature("m")["portrait"], int(s[1].creature("m")["speed"])], ["m_imp", 40], "po smrti zpátky")
+
+
+func test_incorporeal_goes_through_walls() -> void:
+	var walls: Array = [[6, 0, 6, 12, "wall"]]
+	var eng := F.engine()
+	var st := F.start(eng, [F.monster("specter", "m", [4, 4]), F.monster("goblin_warrior", "g", [4, 7])], F.grid2(20, 12, walls), ["m", "g"])
+	assert_false(MoveAction.reachable_cells(st, st.creature("g")).has(Vector2i(7, 7)))
+	var before := int(st.creature("m")["turn"]["move_left"])
+	var r := F.act(eng, st, "m", {"type": "move", "to": [7, 4]})
+	assert_true(r["ok"], str(r["reason"]))
+	assert_eq(before - int(st.creature("m")["turn"]["move_left"]), 20, "3 pole a zeď jako obtížný terén")
+	assert_eq(st.creature("m")["pos"], [7, 4])
+
+
+func test_players_copy_of_a_shape_shifter() -> void:
+	# Hráčův klient si z události udělá totéž, co by dostal od serveru znovu, a nic navíc.
+	var s := _duel("quasit")
+	var before := Visibility.filter_creature(s[1].creature("m"), "u_a")
+	var copy := CombatState.new({"creatures": {"m": before.duplicate(true)}, "order": ["m"], "zones": {}})
+	var r := F.act(s[0], s[1], "m", {"type": "cast", "spell_id": "quasit:shape_shift", "option": "giant_toad"})
+	var shaped := F.find(r["events"], EventTypes.SHAPE_CHANGED)
+	assert_eq(shaped.size(), 1)
+	var seen: Dictionary = Visibility.filter_event(shaped[0], "u_a", false, s[1].data, {"dm_user_id": "dm"})
+	assert_false(JSON.stringify(seen).to_lower().contains("quasit") or seen["data"].has("fields"), JSON.stringify(seen))
+	EventApplier.apply(copy, seen)
+	var now := Visibility.filter_creature(s[1].creature("m"), "u_a")
+	for k in ["name", "portrait"]:
+		assert_eq(copy.creature("m")[k], now[k])
+	assert_false(copy.creature("m").has("shape") or copy.creature("m").has("shape_orig"))

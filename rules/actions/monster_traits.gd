@@ -22,6 +22,15 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			for e in state.creature(str(step["target"])).get("effects", []).duplicate():
 				if bool(e.get("curse", false)) or CURSES.has(str(e.get("spell_id", ""))):
 					eng.remove_effect(state, ctx, str(step["target"]), int(e["eid"]), "remove_curse")
+		"mon.force_dodge":
+			# Bestow Curse: tenhle tah tvor promarní akcí Dodge.
+			var fc := state.creature(str(step["target"]))
+			if int(fc.get("turn", {}).get("action", 0)) > 0:
+				eng.spend(state, ctx, fc["id"], "action")
+				eng.add_effect(state, ctx, fc["id"], "dodge", {"name": "Dodge", "source_id": fc["id"], "ends": eng.ends_start_next(state, fc["id"])})
+				eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: kletba ho nutí jen uhýbat (Dodge)." % fc.get("name", "")})
+		"mon.form":
+			_form(eng, state, ctx, step)
 		"mon.follow_up":
 			# Allosaurus: cíl sražený rozběhem dostane hned ještě kousnutí.
 			var t := state.creature(str(step["target"]))
@@ -29,6 +38,19 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 				ctx.push_front([{"op": "attack.declare", "attacker": step["attacker"], "target": t["id"], "attack_id": step["attack_id"],
 					"mode": "free", "variant": "damage"}])
 	return CONT
+
+
+static func _form(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> void:
+	# Shape-Shift (Imp, Quasit): mění se jen vzhled a rychlost. Nová podoba nejdřív zruší tu starou.
+	var c := state.creature(str(step["target"]))
+	var form := str(step.get("form", ""))
+	if c.is_empty() or (form == "" and str(c.get("shape", "")) == ""):
+		return
+	if str(c.get("shape", "")) != "":
+		eng.emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": c["id"], "form": "", "name": "", "fields": {}})
+	if form != "":
+		eng.emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": c["id"], "form": form, "name": str(step.get("fields", {}).get("name", form)),
+			"fields": step.get("fields", {}).duplicate(true)})
 
 
 # --- Stench -----------------------------------------------------------------------------------

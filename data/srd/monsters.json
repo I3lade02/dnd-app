@@ -6533,7 +6533,7 @@
    {
     "id": "shape_shift",
     "name": "Shape-Shift",
-    "text": "Akcí se promění v podobu: krysy, havrana nebo pavouka, nebo zpátky. Mění se jen rychlost (řeší DM)."
+    "text": "Akcí se promění v krysu, havrana nebo pavouka, nebo zpátky. Mění se jen vzhled a rychlost."
    }
   ],
   "actions": [
@@ -6562,7 +6562,73 @@
    "at_will": [
     "invisibility"
    ]
-  }
+  },
+  "specials": [
+   {
+    "id": "shape_shift",
+    "name": "Shape-Shift",
+    "casting_time": "action",
+    "target": {
+     "mode": "self"
+    },
+    "options": [
+     {
+      "id": "rat",
+      "name": "Krysa (20 stop)"
+     },
+     {
+      "id": "raven",
+      "name": "Havran (60 stop)"
+     },
+     {
+      "id": "spider",
+      "name": "Pavouk (20 stop)"
+     },
+     {
+      "id": "true",
+      "name": "Pravá podoba"
+     }
+    ],
+    "effects": [
+     {
+      "type": "form",
+      "option": "rat",
+      "form": "rat",
+      "fields": {
+       "name": "Rat",
+       "portrait": "m_rat",
+       "speed": 20
+      }
+     },
+     {
+      "type": "form",
+      "option": "raven",
+      "form": "raven",
+      "fields": {
+       "name": "Raven",
+       "portrait": "m_raven",
+       "speed": 60
+      }
+     },
+     {
+      "type": "form",
+      "option": "spider",
+      "form": "spider",
+      "fields": {
+       "name": "Spider",
+       "portrait": "m_spider",
+       "speed": 20
+      }
+     },
+     {
+      "type": "form",
+      "option": "true",
+      "form": ""
+     }
+    ],
+    "desc": "Změní se jen vzhled a rychlost; hráči uvidí jméno a portrét nové podoby."
+   }
+  ]
  },
  {
   "id": "lion",
@@ -6847,7 +6913,7 @@
    {
     "id": "shape_shift",
     "name": "Shape-Shift",
-    "text": "Akcí se promění v podobu: netopýra, stonožky nebo ropuchy, nebo zpátky. Mění se jen rychlost (řeší DM)."
+    "text": "Akcí se promění v netopýra, stonožku nebo ropuchu, nebo zpátky. Mění se jen vzhled a rychlost."
    }
   ],
   "actions": [
@@ -6912,6 +6978,70 @@
     ],
     "desc": "Tvor do 20 stop, záchrana WIS DC 10, jinak Frightened; na konci svých tahů záchranu opakuje. 1/den.",
     "uses": 1
+   },
+   {
+    "id": "shape_shift",
+    "name": "Shape-Shift",
+    "casting_time": "action",
+    "target": {
+     "mode": "self"
+    },
+    "options": [
+     {
+      "id": "bat",
+      "name": "Netopýr (40 stop)"
+     },
+     {
+      "id": "giant_centipede",
+      "name": "Stonožka (40 stop)"
+     },
+     {
+      "id": "giant_toad",
+      "name": "Ropucha (40 stop)"
+     },
+     {
+      "id": "true",
+      "name": "Pravá podoba"
+     }
+    ],
+    "effects": [
+     {
+      "type": "form",
+      "option": "bat",
+      "form": "bat",
+      "fields": {
+       "name": "Bat",
+       "portrait": "m_bat",
+       "speed": 40
+      }
+     },
+     {
+      "type": "form",
+      "option": "giant_centipede",
+      "form": "giant_centipede",
+      "fields": {
+       "name": "Centipede",
+       "portrait": "m_giant_centipede",
+       "speed": 40
+      }
+     },
+     {
+      "type": "form",
+      "option": "giant_toad",
+      "form": "giant_toad",
+      "fields": {
+       "name": "Toad",
+       "portrait": "m_giant_toad",
+       "speed": 40
+      }
+     },
+     {
+      "type": "form",
+      "option": "true",
+      "form": ""
+     }
+    ],
+    "desc": "Změní se jen vzhled a rychlost; hráči uvidí jméno a portrét nové podoby."
    }
   ]
  },
@@ -6976,13 +7106,14 @@
    "unconscious"
   ],
   "features": [
-   "sunlight_sensitivity"
+   "sunlight_sensitivity",
+   "incorporeal"
   ],
   "traits": [
    {
     "id": "incorporeal",
     "name": "Incorporeal Movement",
-    "text": "Projde tvory i předměty jako obtížným terénem; skončí-li tah v předmětu, utrží 1d10 silového zranění (řeší DM)."
+    "text": "Projde tvory, zdmi i skálou jako obtížným terénem. Uvnitř předmětu ho appka skončit nenechá."
    },
    {
     "id": "sunlight",
@@ -11318,13 +11449,14 @@
    "unconscious"
   ],
   "features": [
-   "sunlight_sensitivity"
+   "sunlight_sensitivity",
+   "incorporeal"
   ],
   "traits": [
    {
     "id": "incorporeal",
     "name": "Incorporeal Movement",
-    "text": "Projde tvory i předměty jako obtížným terénem; skončí-li tah v předmětu, utrží 1d10 silového zranění (řeší DM)."
+    "text": "Projde tvory, zdmi i skálou jako obtížným terénem. Uvnitř předmětu ho appka skončit nenechá."
    },
    {
     "id": "sunlight",

@@ -208,6 +208,10 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			return _cutting(eng, state, ctx, step)
 		"attack.dmg_react":
 			return _dmg_react(eng, state, ctx, step)
+		"attack.orb_leap":
+			return _orb_leap(eng, state, ctx, step)
+		"attack.deflect_back":
+			return _deflect_back(eng, state, ctx, step)
 		"attack.retaliate":
 			return _retaliate(eng, state, ctx, step)
 		"attack.hp_max_drain":
@@ -344,6 +348,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	if by_str and Creature.has_effect(a, "str_dis"):
 		dis = true
 		reasons.append("-Ray of Enfeeblement")
+	if Creature.effects_of(a, "curse_attacks").any(func(e): return str(e.get("source_id", "")) == str(t["id"])):
+		dis = true
+		reasons.append("-Bestow Curse")
 	if Creature.has_effect(t, "attackers_adv"):
 		adv = true
 		reasons.append("+" + str(Creature.effects_of(t, "attackers_adv")[0].get("name", "výhoda")))
@@ -626,6 +633,8 @@ static func _dmg_react(eng, state: CombatState, ctx: ResolutionContext, step: Di
 	var t := state.creature(step["target"])
 	var a := state.creature(step["source"])
 	var parts: Array = step["parts"]
+	if _cutting_damage(eng, state, ctx, step, a, t) == PAUSE:
+		return PAUSE
 	var go := {"op": "dmg.apply", "target": step["target"], "source": step["source"], "parts": parts, "crit": bool(step.get("crit", false))}
 	var opts := damage_reactions(state, a, t, parts)
 	if step.get("_asked", false):
@@ -650,6 +659,8 @@ static func _dmg_react(eng, state: CombatState, ctx: ResolutionContext, step: Di
 				var d := mini(cut, int(p["amount"]))
 				p["amount"] = int(p["amount"]) - d
 				cut -= d
+			if ch == "deflect_attacks" and parts.all(func(p): return int(p["amount"]) <= 0):
+				ctx.push_front([{"op": "attack.deflect_back", "target": t["id"], "dtype": str(parts[0]["type"]), "melee": bool(step.get("melee", true))}])
 		ctx.push_front([go])
 		return CONT
 	if opts.is_empty():
@@ -661,6 +672,69 @@ static func _dmg_react(eng, state: CombatState, ctx: ResolutionContext, step: Di
 		sum += int(p["amount"])
 	return eng.ask(state, ctx, "reduce_damage", t["id"], {"title": "Snížit zranění?", "options": opts,
 		"text": "%s zraňuje %s za %d." % [a.get("name", ""), t.get("name", ""), sum]})
+
+
+static func _cutting_damage(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary, a: Dictionary, t: Dictionary) -> int:
+	# Cutting Words na zranění: ptá se jen tehdy, když by kostka mohla udržet spoluhráče na nohou (jinak by se ptala pořád).
+	if bool(step.get("_cut_done", false)):
+		return CONT
+	var parts: Array = step["parts"]
+	var sum := 0
+	for p in parts:
+		sum += int(p["amount"])
+	if bool(step.get("_cut_asked", false)):
+		step["_cut_done"] = true
+		var bard := state.creature(str(step.get("bard", "")))
+		if str(eng.take_answer(ctx).get("choice", "no")) == "yes" and Creature.has_reaction(bard):
+			eng.spend(state, ctx, bard["id"], "reaction")
+			eng.spend(state, ctx, bard["id"], "res:bardic_inspiration")
+			var v: int = eng.dice.roll_die(int(bard.get("bardic_die", 6)))
+			eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: Cutting Words, zranění −%d." % [bard.get("name", ""), v]})
+			for p in parts:
+				var d := mini(v, int(p["amount"]))
+				p["amount"] = int(p["amount"]) - d
+				v -= d
+		return CONT
+	step["_cut_done"] = true
+	if t.is_empty() or a.is_empty() or not _is_ours(t) or Creature.is_down(t):
+		return CONT
+	var left := int(t.get("hp", 0)) + int(t.get("temp_hp", 0))
+	for b in state.enemies_of(a):
+		if sum >= left and sum - int(b.get("bardic_die", 6)) < left and Creature.has_feature(b, "cutting_words") and Creature.has_reaction(b) \
+				and int(b.get("resources", {}).get("bardic_inspiration", {}).get("current", 0)) > 0 and state.gap_ft(b, a) <= 60 and state.can_see(b, a):
+			step["_cut_done"] = false
+			step["_cut_asked"] = true
+			step["bard"] = b["id"]
+			return eng.ask(state, ctx, "cutting_words", b["id"], {"title": "Cutting Words?", "text": "%s zraňuje %s za %d a srazí ho k zemi. Odečíst reakcí d%d?" % [
+				a.get("name", ""), t.get("name", ""), sum, int(b.get("bardic_die", 6))]})
+	return CONT
+
+
+static func _is_ours(c: Dictionary) -> bool:
+	return str(c.get("kind", "")) == "pc" or c.has("companion_of")
+
+
+static func _deflect_back(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	# Deflect Attacks: zranění sražené na nulu jde za 1 Focus Point vrátit – nepříteli do 5 stop, u střely do 60 stop.
+	var t := state.creature(step["target"])
+	if not Creature.is_active(t) or int(t.get("resources", {}).get("focus", {}).get("current", 0)) <= 0:
+		return CONT
+	var reach := 5 if bool(step.get("melee", true)) else 60
+	var opts: Array = state.enemies_of(t).filter(func(o): return Creature.is_active(o) and state.gap_ft(t, o) <= reach and state.can_see(t, o))
+	if opts.is_empty():
+		return CONT
+	if not bool(step.get("_asked", false)):
+		step["_asked"] = true
+		return eng.ask(state, ctx, "deflect_back", t["id"], {"title": "Vrátit úder?", "text": "Zranění je na nule. Za 1 Focus Point ho pošli dál: záchrana DEX, jinak 2%s %+d." % [
+			str(t.get("martial_die", "1d6")).trim_prefix("1"), Creature.amod(t, "dex")], "options": opts.map(func(o): return {"id": str(o["id"]), "name": str(o.get("name", ""))})})
+	var pick := str(eng.take_answer(ctx).get("choice", "no"))
+	if not opts.any(func(o): return str(o["id"]) == pick):
+		return CONT
+	eng.spend(state, ctx, t["id"], "res:focus")
+	ctx.push_front([{"op": "save.roll", "cid": pick, "ability": "dex", "dc": 8 + int(t.get("pb", 2)) + Creature.amod(t, "wis"), "source": t["id"], "label": "Deflect Attacks",
+		"on_fail": [{"op": "magic.dice", "kind": "damage", "cid": t["id"], "target": pick, "spell_id": "", "label": "Deflect Attacks",
+			"dice": "2" + str(t.get("martial_die", "1d6")).trim_prefix("1"), "bonus": Creature.amod(t, "dex"), "damage_type": str(step.get("dtype", "bludgeoning"))}]}])
+	return CONT
 
 
 static func damage_reactions(state: CombatState, a: Dictionary, t: Dictionary, parts: Array) -> Array:
@@ -1066,8 +1140,44 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 		out_parts[0]["amount"] = maxi(mini(1, int(out_parts[0]["amount"])), int(out_parts[0]["amount"]) - eng.dice.roll_die(4))
 	if Creature.has_effect(a, "str_dis") and out_parts.size() > 0:
 		out_parts[0]["amount"] = maxi(0, int(out_parts[0]["amount"]) - eng.dice.roll_die(8))
-	ctx.push_front([{"op": "attack.dmg_react", "target": t["id"], "source": a["id"], "parts": out_parts, "crit": crit},
-		{"op": "attack.retaliate", "attacker": a["id"], "target": t["id"]}])
+	var next: Array = [{"op": "attack.dmg_react", "target": t["id"], "source": a["id"], "parts": out_parts, "crit": crit, "melee": str(atk.get("kind", "melee")) == "melee"},
+		{"op": "attack.retaliate", "attacker": a["id"], "target": t["id"]}]
+	if str(atk.get("spell_id", "")) == "chromatic_orb":
+		# Přeskok koule: na dvou osmistěnkách stejné číslo. Nejvýš tolikrát, kolikátý byl slot, a na každého jen jednou.
+		var orb: Dictionary = ctx.vars.get("orb", {"hit": [], "left": maxi(1, int(atk.get("slot", 1)))})
+		orb["hit"].append(t["id"])
+		ctx.vars["orb"] = orb
+		var d8s: Array = detail[0]["results"]
+		if int(orb["left"]) > 0 and d8s.any(func(x): return d8s.count(x) > 1):
+			next.append({"op": "attack.orb_leap", "attacker": a["id"], "from": t["id"], "atk": step["atk"].duplicate(true)})
+	ctx.push_front(next)
+	return CONT
+
+
+static func _orb_leap(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
+	var a := state.creature(step["attacker"])
+	var from := state.creature(step["from"])
+	var orb: Dictionary = ctx.vars.get("orb", {})
+	if a.is_empty() or from.is_empty() or not Creature.is_active(a):
+		return CONT
+	var opts: Array = state.creatures().filter(func(o): return not (orb.get("hit", []) as Array).has(o["id"]) and Creature.is_hostile(a, o) \
+		and not Creature.is_dead(o) and not Creature.is_down(o) and state.gap_ft(from, o) <= 30 and state.can_see(a, o))
+	if opts.is_empty():
+		return CONT
+	if not bool(step.get("_asked", false)):
+		step["_asked"] = true
+		return eng.ask(state, ctx, "orb_leap", a["id"], {"title": "Koule přeskakuje!", "text": "Chromatic Orb: padla stejná čísla. Kam přeskočí?",
+			"options": opts.map(func(o): return {"id": str(o["id"]), "name": str(o.get("name", ""))})})
+	var pick := str(eng.take_answer(ctx).get("choice", "no"))
+	if not opts.any(func(o): return str(o["id"]) == pick):
+		return CONT
+	orb["left"] = int(orb["left"]) - 1
+	ctx.vars["orb"] = orb
+	var aid := int(ctx.vars.get("_aid", 0)) + 1
+	ctx.vars["_aid"] = aid
+	eng.emit(state, ctx, EventTypes.ATTACK_DECLARED, {"attacker_id": a["id"], "target_id": pick, "attack_id": "chromatic_orb",
+		"name": "Chromatic Orb (přeskok)", "mode": "spell", "kind": "ranged"})
+	ctx.push_front([{"op": "attack.roll", "attacker": a["id"], "target": pick, "atk": step["atk"], "mode": "spell", "variant": "damage", "aid": aid}])
 	return CONT
 
 

@@ -202,6 +202,8 @@ static func rest_changes(ch: Dictionary, db: ContentDB) -> Dictionary:
 	var cls := db.klass(str(ch.get("class", "")))
 	var rc: Dictionary = cls.get("rest_change", {})
 	var out := {}
+	if bool(ch.get("rest_short", false)):
+		return {"prepared": 1}      # Memorize Spell: po krátkém odpočinku jedno kouzlo
 	for k in rc:
 		var key := str(k)
 		var has := false

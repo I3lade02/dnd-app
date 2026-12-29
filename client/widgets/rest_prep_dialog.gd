@@ -19,7 +19,7 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, send: 
 		me.changes[k] = CharacterBuilder.rest_value(character, k)
 	var d := ConfirmationDialog.new()
 	me.dlg = d
-	d.title = "Příprava po dlouhém odpočinku"
+	d.title = "Memorize Spell: vyměň jedno kouzlo" if bool(character.get("rest_short", false)) else "Příprava po dlouhém odpočinku"
 	d.ok_button_text = "Uložit"
 	d.cancel_button_text = "Zrušit"
 	me.body = VBoxContainer.new()

@@ -1,6 +1,6 @@
 # PROGRESS.md – stav projektu Tabletop
 
-Poslední aktualizace: 2026-12-21
+Poslední aktualizace: 2026-12-29
 
 ## Hotovo
 
@@ -216,7 +216,7 @@ Poslední aktualizace: 2026-12-21
   Charge (Troll), rozběh kozy, zobák Blood Hawka, Life Bond přivolaného oře.
 - [x] Kouzla s volbou při seslání: Guidance se konečně ptá na dovednost (do té doby platila jen na Perception), Resistance na typ zranění,
   Enhance Ability na vlastnost, Enlarge/Reduce na směr. K tomu Suggestion, Fly, Gust of Wind a Plant Growth; Potion of Growth.
-- [ ] Dál řeší DM: spolknutí (obří žába a ropucha), Blink, Ink Cloud, proměny Impa a Quasita, chůze skrz zdi u duchů, vysátá Síla a kletba mumie mezi boji.
+- [ ] Dál řeší DM: spolknutí (obří žába a ropucha), Blink, Ink Cloud, vysátá Síla a kletba mumie mezi boji.
 
 ## Kouzla mimo souboj (28. 12. 2026) – větev `slunce-a-jizda`
 
@@ -225,6 +225,16 @@ Poslední aktualizace: 2026-12-21
 - [x] U ostatních kouzel se odečte slot a účinek popíše DM. Revivify potvrzuje DM (sešle ho ze své obrazovky).
 
 - [x] Portréty pro všech 135 monster a všech 9 druhů postav (druhá dávka z Meshy, 154 obrázků).
+
+## Schopnosti hráčů bez dopočítávání (29. 12. 2026) – větev `mene-pro-dm`
+
+- [x] Hex a Bestow Curse s volbou při seslání (vlastnost, nebo druh kletby), přeskok Chromatic Orb při stejných číslech.
+- [x] Neúspěšné ověření zachrání Bardic Inspiration a Tactical Mind; Primal Knowledge hází v Rage Silou.
+- [x] Deflect Attacks vrátí zranění sražené na nulu, Cutting Words umí ubrat i ze zranění, které by spoluhráče srazilo.
+- [x] Antitoxin, Memorize Spell (jedno kouzlo po krátkém odpočinku).
+- [x] Proměny Impa a Quasita (hráč vidí jen novou podobu), Specter a Wraith procházejí zdmi a tvory.
+- [x] Změna rychlosti uprostřed vlastního tahu (Haste, Fly, Wild Shape, Longstrider…) hned změní i zbývající pohyb.
+- [x] Oprava: monstrum přidané do boje s vyšší iniciativou už nesebere rozehraný tah. Výzvy se na úzkém telefonu vejdou celé.
 
 ## Známé chyby a omezení
 

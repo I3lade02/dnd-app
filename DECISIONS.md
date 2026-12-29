@@ -605,3 +605,13 @@ Pro změny map vznikla větev `maps-v2`.
   družiny, které nejsou v souboji. Když by kouzlo nikomu nepomohlo, neprojde a slot zůstane. Vzdálenosti se neřeší.
 - **TÁB-2 – Aid a Mage Armor před bojem.** `aid` a `mage_armor` na postavě platí do dlouhého odpočinku a jdou s ní do souboje.
 - **DM-1 – přesun žetonu.** Když se tvor na vybrané pole nevejde, server ho postaví na nejbližší volné místo.
+- **HRÁ-1 – výzvy jen když mají smysl.** Cutting Words na zranění se ptá, jen když by úder spoluhráče srazil a kostka tomu může zabránit;
+  Tactical Mind a inspirace na ověření jen při neúspěchu, který jde dohnat; vrácení úderu jen když je zranění na nule.
+- **HRÁ-2 – Primal Knowledge.** Síla se použije sama, když je oprava nejvýš o 3 horší než původní (výhoda z Rage to vyváží).
+- **HRÁ-3 – Memorize Spell.** Krátký odpočinek nastaví `rest_open` a `rest_short`; `CharacterBuilder.rest_changes` pak dovolí jen jedno kouzlo.
+- **MON-5 – proměny monster.** `specials` s účinkem `form`, událost `SHAPE_CHANGED`. Hráč dostane jen `look` (jméno, portrét), `shape`
+  a `shape_orig` jsou tajné. DM vidí na kartě pravou podobu.
+- **MON-6 – nehmotní tvorové.** Vlastnost `incorporeal`: zeď, skála i tvor = obtížný terén. Uvnitř zdi appka zastavit nenechá, takže zranění
+  za konec tahu v předmětu odpadá.
+- **POH-1 – změna rychlosti v tahu.** `Engine.emit` po účinku nebo proměně tvora na tahu upraví `move_left` o rozdíl rychlostí. Rychlost 0 se
+  přeskakuje (tvor se nehne a zbytek pohybu mu zůstane). Na začátku a konci tahu se počítá jen jednou.

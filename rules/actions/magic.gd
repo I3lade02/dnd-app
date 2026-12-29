@@ -60,6 +60,13 @@ static func option_of(sp: Dictionary, picked: String) -> Dictionary:
 	return all[0] if not all.is_empty() else {}
 
 
+static func _for_option(e: Dictionary, opt: Dictionary) -> bool:
+	# Patří účinek ke zvolené možnosti? option = jedno id nebo seznam; bez něj platí vždycky.
+	if not e.has("option") or opt.is_empty():
+		return true
+	return (e["option"] as Array).has(str(opt["id"])) if e["option"] is Array else str(e["option"]) == str(opt["id"])
+
+
 static func sid_is_item(sp: Dictionary) -> bool:
 	return str(sp.get("id", "")).begins_with("item:")
 
@@ -562,7 +569,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var repeat := bool(a.get("repeat", false))
 	var rep := repeat_effect(c, sid) if repeat else {}
 	ctx.vars["dtype"] = str(rep.get("dtype", a.get("damage_type", "")))
-	ctx.vars["option"] = str(a.get("option", ""))
+	ctx.vars["option"] = str(rep.get("option", a.get("option", "")))
 	var mm := str(a.get("metamagic", ""))
 	ctx.vars["metamagic"] = mm
 	var sp := spell_for(eng, ctx, sid, c)
@@ -644,7 +651,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		for old in Creature.effects_of(state.creature(cid), "spell_repeat"):
 			if str(old.get("spell_id", "")) == sid:
 				eng.remove_effect(state, ctx, cid, int(old["eid"]), "new_spell")
-		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "source_id": cid,
+		eng.add_effect(state, ctx, cid, "spell_repeat", {"name": "", "spell_id": sid, "slot": slot, "dtype": ctx.vars["dtype"], "option": ctx.vars["option"], "source_id": cid,
 			"ends": {"type": "concentration", "of": cid} if bool(sp.get("concentration", false)) else {"type": "long"}})
 	if sp.has("dispels_dark"):
 		_dispel_darkness(eng, state, ctx, sp, targets)
@@ -846,7 +853,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 						fields["value"] = e.get("value", 0)
 				var opt := option_of(sp, str(ctx.vars.get("option", "")))
 				if not opt.is_empty():
-					if str(e.get("option", opt["id"])) != str(opt["id"]):
+					if not _for_option(e, opt):
 						continue      # účinek patří k jiné volbě
 					fields["name"] = "%s (%s)" % [sp.get("name", sid), opt["name"]]
 				for k in e.get("fields", {}):
@@ -857,7 +864,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					fields["value"] = maxi(1, spell_mod(caster))
 				if stat == "warding_bond":
 					out.append({"op": "ward.unbond", "target": tid})
-				if stat == "sanctuary":
+				if ["sanctuary", "curse_dodge"].has(stat):
 					fields["dc"] = save_dc(sp, caster)
 				if stat == "shillelagh":
 					fields["value"] = spell_mod(caster)
@@ -880,6 +887,9 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				out.append({"op": "effect.add", "target": tid, "kind": "no_opportunity_attacks",
 					"fields": {"name": sp.get("name", sid), "source_id": cid,
 						"ends": convert_ends(eng, state, e.get("ends", {"type": "start_of_turn", "of": "target"}), cid, tid)}})
+			"form":
+				if _for_option(e, option_of(sp, str(ctx.vars.get("option", "")))):
+					out.append({"op": "mon.form", "target": tid, "form": str(e.get("form", "")), "fields": e.get("fields", {})})
 			"remove_curses":
 				out.append({"op": "mon.lift_curse", "target": tid})
 			"stabilize":

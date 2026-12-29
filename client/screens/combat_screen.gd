@@ -338,6 +338,8 @@ func _creature_card(c: Dictionary) -> Control:
 	if c.has("speed") and c.has("hp"):
 		line += "   rychlost %d ft" % Creature.current_speed(c)
 	v.add_child(UITheme.label(line, 15))
+	if str(c.get("shape", "")) != "" and str(c.get("shape_orig", {}).get("name", "")) not in ["", str(c.get("name", ""))]:
+		v.add_child(UITheme.label("Proměna, pravá podoba: %s" % str(c["shape_orig"]["name"]), 13, UISkin.ACCENT))
 	if c.has("hp") and c.has("hp_max"):
 		var bar := ProgressBar.new()
 		bar.max_value = maxi(1, int(c["hp_max"]))
@@ -847,8 +849,13 @@ func _update_prompt() -> void:
 		return
 	_last_prompt = pid
 	reaction.show_prompt(p, func(cid): return EventFormat.name_of(cs, cid), cs.is_dm())
+	place_prompt()
+
+
+func place_prompt() -> void:
 	reaction.reset_size()
-	reaction.position = (size - reaction.size) / 2.0 + Vector2(0, 120)
+	var at := (size - reaction.size) / 2.0 + Vector2(0, 120)
+	reaction.position = Vector2(at.x, clampf(at.y, 8.0, maxf(8.0, size.y - reaction.size.y - 8.0)))
 
 
 # --- DM lišta -------------------------------------------------------------------------------

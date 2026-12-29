@@ -258,6 +258,7 @@ func _char_prepare(conn_id: int, camp: Campaign, uid: String, is_dm: bool, p: Di
 		_err(conn_id, "invalid_character", "\n".join(errs), rid)
 		return
 	ch.erase("rest_open")
+	ch.erase("rest_short")
 	_commit(camp, [camp.emit(Campaign.CHARACTER_SAVED, {"character": ch}, "all")])
 	_ok(conn_id, rid)
 
@@ -1321,6 +1322,7 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 		var c: Dictionary = ch.duplicate(true)
 		if long_rest:
 			CampMagic.after_long_rest(c)
+			c.erase("rest_short")
 		var d := CharacterBuilder.derive(c, db)
 		var hpmax := int(d["hp_max"])
 		var hp: Dictionary = c.get("hp", {"max": hpmax, "current": hpmax, "temp": 0})
@@ -1369,6 +1371,9 @@ func rest_result(camp: Campaign, long_rest: bool, ids: Array) -> Dictionary:
 					var mx := int(res[r].get("max", 0))
 					res[r]["current"] = mx if amt < 0 else mini(mx, int(res[r].get("current", 0)) + amt)
 			_short_rest_magic(c, d, res, camp.engine.content)
+			if (d["features"] as Array).has("memorize_spell") and not bool(c.get("rest_open", false)):
+				c["rest_open"] = true
+				c["rest_short"] = true
 		hp["max"] = hpmax
 		c["hp"] = hp
 		c["hit_dice"] = hd

@@ -37,6 +37,7 @@ static func plan_path(state: CombatState, actor: Dictionary, action: Dictionary)
 	var occ := state.occupancy_for(actor)
 	var crawl := Conditions.has(actor, "prone")
 	var move_left := int(actor.get("turn", {}).get("move_left", 0))
+	var ghost := Creature.has_feature(actor, "incorporeal")
 	if action.has("path") and action["path"] is Array and action["path"].size() > 0:
 		var cur := start
 		var cost := 0
@@ -45,26 +46,31 @@ static func plan_path(state: CombatState, actor: Dictionary, action: Dictionary)
 			var nxt := TacticalGrid.v2i(p)
 			if TacticalGrid.dist_cells(cur, nxt) != 1:
 				return {"error": "Neplatná cesta (není souvislá)."}
-			if not g.can_step(cur, nxt, n):
+			var free := g.can_step(cur, nxt, n)
+			if not free and not (ghost and g.ghost_step(nxt, n)):
 				return {"error": "Cesta vede přes překážku."}
 			for dy in n:
 				for dx in n:
 					if occ.get(Vector2i(nxt.x + dx, nxt.y + dy), "") == "block":
 						return {"error": "Cesta vede přes nepřítele."}
-			cost += g.step_cost(nxt, n, occ, crawl)
+			cost += g.step_cost(nxt, n, occ, crawl, not free)
 			out.append([nxt.x, nxt.y])
 			cur = nxt
 		if _ends_in_occupied(occ, cur, n):
 			return {"error": "Nemůžeš skončit v prostoru jiného tvora."}
+		if ghost and g.in_solid(cur, n):
+			return {"error": "Uvnitř skály nebo zdi skončit nejde."}
 		return {"path": out, "cost": cost}
 	if not action.has("to"):
 		return {"error": "Chybí cíl pohybu."}
 	var target := TacticalGrid.v2i(action["to"])
-	var reach := g.reachable(start, maxi(move_left, 0), n, occ, crawl)
+	var reach := g.reachable(start, maxi(move_left, 0), n, occ, crawl, ghost)
 	if not reach.has(target):
 		return {"error": "Tam se nedostaneš."}
 	if _ends_in_occupied(occ, target, n):
 		return {"error": "Nemůžeš skončit v prostoru jiného tvora."}
+	if ghost and g.in_solid(target, n):
+		return {"error": "Uvnitř skály nebo zdi skončit nejde."}
 	var path := TacticalGrid.path_to(reach, target)
 	var outp: Array = []
 	for c in path:
@@ -85,10 +91,11 @@ static func reachable_cells(state: CombatState, actor: Dictionary) -> Dictionary
 	var g := state.grid()
 	var occ := state.occupancy_for(actor)
 	var n := Creature.size_cells(actor)
-	var r := g.reachable(Creature.pos(actor), int(actor.get("turn", {}).get("move_left", 0)), n, occ, Conditions.has(actor, "prone"))
+	var r := g.reachable(Creature.pos(actor), int(actor.get("turn", {}).get("move_left", 0)), n, occ, Conditions.has(actor, "prone"),
+		Creature.has_feature(actor, "incorporeal"))
 	var out := {}
 	for c in r:
-		if not _ends_in_occupied(occ, c, n):
+		if not _ends_in_occupied(occ, c, n) and not g.in_solid(c, n):
 			out[c] = r[c]
 	return out
 
@@ -209,7 +216,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 				opts.append({"id": "unarmed", "name": "Unarmed Strike"})
 			return eng.ask(state, ctx, "opportunity_attack", reactor["id"], {"mover_id": cid, "mover": c.get("name", ""),
 				"attacks": opts, "text": "%s opouští tvůj dosah – příležitostný útok?" % c.get("name", "")})
-		var cost := g.step_cost(nxt, n, occ, crawl)
+		var cost := g.step_cost(nxt, n, occ, crawl, not g.can_step(cur, nxt, n))
 		if cost > move_left:
 			break
 		move_left -= cost
