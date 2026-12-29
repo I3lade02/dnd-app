@@ -283,3 +283,42 @@ func test_no_new_concentration_while_hasted_by_yourself() -> void:
 	st.creature("w")["turn"]["action"] = 1
 	st.creature("w")["flags"] = {}
 	assert_false(F.act(eng, st, "w", {"type": "cast", "spell_id": "blur", "slot_level": 2, "targets": ["w"]})["ok"], "únava po Haste by nové soustředění hned zrušila")
+
+
+func test_pass_without_trace() -> void:
+	var eng := F.engine()
+	var st := F.start(eng, [_pc("ranger", "r", [2, 4], ["pass_without_trace"]), F.hero("a", [4, 4]), F.hero("b", [12, 4])], F.grid(30, 12))
+	var r := F.act(eng, st, "r", {"type": "cast", "spell_id": "pass_without_trace", "slot_level": 2, "targets": ["r"]})
+	assert_true(r["ok"], str(r["reason"]))
+	var bonus := func(cid: String) -> int:
+		var ctx := ResolutionContext.new()
+		ctx.group = "t"
+		ctx.push_back([{"op": "check.roll", "cid": cid, "skill": "stealth", "label": "x"}])
+		eng.dice = Dice.new(3)
+		eng.manual("t")
+		eng.run(st, ctx, false)
+		return int(F.find(eng.take_events(), EventTypes.ROLL)[0]["data"]["modifier"]) - Creature.skill_bonus(st.creature(cid), "stealth")
+	assert_eq([bonus.call("r"), bonus.call("a"), bonus.call("b")], [10, 10, 0], "do 30 stop")
+
+
+func test_calm_emotions() -> void:
+	var eng := F.engine()
+	var foe := F.monster("bandit", "o", [8, 4])
+	foe["hp"] = 60
+	foe["hp_max"] = 60
+	var st := F.start(eng, [_pc("cleric", "c", [2, 4], ["calm_emotions"]), F.hero("a", [7, 4]), foe, _foe("g", [9, 5])], F.grid(30, 12), ["c", "o", "a", "g"])
+	eng.add_condition(st, ResolutionContext.new(), "a", "frightened", "o")
+	var r := F.act(eng, st, "c", {"type": "cast", "spell_id": "calm_emotions", "slot_level": 2, "point": [7, 4], "option": "indifferent"}, [1])
+	assert_true(r["ok"], str(r["reason"]))
+	assert_eq([Creature.has_effect(st.creature("o"), "indifferent"), Creature.has_effect(st.creature("g"), "indifferent"), Conditions.has(st.creature("a"), "frightened")], [true, false, true], "jen humanoidi, strach zůstal")
+	F.act(eng, st, "c", {"type": "end_turn"})
+	assert_false(F.act(eng, st, "o", {"type": "attack", "attack_id": st.creature("o")["attacks"][0]["id"], "target_id": "a"})["ok"])
+	var ctx := ResolutionContext.new()
+	ctx.group = "t"
+	ctx.push_back([{"op": "dmg.apply", "target": "o", "source": "a", "parts": [{"amount": 3, "type": "slashing"}], "crit": false}])
+	eng.run(st, ctx, false)
+	assert_false(Creature.has_effect(st.creature("o"), "indifferent"), "zranění lhostejnost ukončí")
+	st = F.start(eng, [_pc("cleric", "c", [2, 4], ["calm_emotions"]), F.hero("a", [7, 4])], F.grid(30, 12), ["c", "a"])
+	eng.add_condition(st, ResolutionContext.new(), "a", "frightened", "c")
+	r = F.act(eng, st, "c", {"type": "cast", "spell_id": "calm_emotions", "slot_level": 2, "point": [7, 4], "option": "calm"})
+	assert_eq([Conditions.has(st.creature("a"), "frightened"), Conditions.is_immune(st.creature("a"), "charmed")], [false, true])

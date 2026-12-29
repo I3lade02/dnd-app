@@ -236,6 +236,7 @@ Poslední aktualizace: 2026-12-29
 - [x] Změna rychlosti uprostřed vlastního tahu (Haste, Fly, Wild Shape, Longstrider…) hned změní i zbývající pohyb.
 - [x] Metamagie celá: Subtle, Transmuted (volba typu zranění), Extended, Empowered (nízké kostky se přehodí samy, jde i k jiné metamagii)
   a Seeking (nabídne se při minutí). Zapnutá metamagie platí jen na jedno kouzlo.
+- [x] Pass without Trace (+10 ke Stealth do 30 stop) a Calm Emotions (volba: zahnat strach, nebo utišit nepřátele).
 - [x] „Upravit hod“ u DM přehrává akci podle záznamu všech kostek, takže sedí i po reakcích s vlastní kostkou.
 - [x] Oprava: monstrum přidané do boje s vyšší iniciativou už nesebere rozehraný tah. Výzvy se na úzkém telefonu vejdou celé.
 

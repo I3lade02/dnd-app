@@ -3351,11 +3351,76 @@
   "concentration": true,
   "duration": "concentration, up to 1 minute",
   "target": {
-   "mode": "self"
+   "mode": "area",
+   "shape": "sphere",
+   "size_ft": 20,
+   "origin": "point",
+   "range_ft": 60,
+   "creature_type": "humanoid"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Utiší strach nebo nepřátelství v okruhu 20 stop."
+  "effects": [
+   {
+    "type": "save",
+    "ability": "cha",
+    "willing_ok": true,
+    "on_fail": [
+     {
+      "type": "remove_condition",
+      "option": "calm",
+      "condition": "frightened"
+     },
+     {
+      "type": "remove_condition",
+      "option": "calm",
+      "condition": "charmed"
+     },
+     {
+      "type": "modifier",
+      "option": "calm",
+      "stat": "cond_immune",
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "condition": "frightened"
+      }
+     },
+     {
+      "type": "modifier",
+      "option": "calm",
+      "stat": "cond_immune",
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "condition": "charmed"
+      }
+     },
+     {
+      "type": "modifier",
+      "option": "indifferent",
+      "stat": "indifferent",
+      "ends": {
+       "type": "concentration"
+      },
+      "fields": {
+       "ends_on_damage": true
+      }
+     }
+    ]
+   }
+  ],
+  "desc": "Humanoidi v okruhu 20 stop, záchrana CHA (spojenec se nebrání): buď je nejde vyděsit ani okouzlit, nebo jsou lhostejní a neútočí, dokud je někdo nezraní.",
+  "options": [
+   {
+    "id": "calm",
+    "name": "Zahnat strach a okouzlení"
+   },
+   {
+    "id": "indifferent",
+    "name": "Utišit nepřátelství"
+   }
+  ]
  },
  {
   "id": "continual_flame",
@@ -4437,9 +4502,16 @@
   "target": {
    "mode": "self"
   },
-  "effects": [],
-  "utility": true,
-  "desc": "Družina +10 ke Stealth, bez stop."
+  "effects": [
+   {
+    "type": "modifier",
+    "stat": "trace_aura",
+    "ends": {
+     "type": "concentration"
+    }
+   }
+  ],
+  "desc": "Ty a spojenci do 30 stop máte +10 ke Stealth a nenecháváte stopy."
  },
  {
   "id": "phantasmal_force",

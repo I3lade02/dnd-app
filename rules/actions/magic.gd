@@ -807,6 +807,8 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 	var sid: String = sp.get("id", "")
 	for e in effects:
 		var et: String = e.get("type", "")
+		if e.has("option") and not _for_option(e, option_of(sp, str(ctx.vars.get("option", "")))):
+			continue      # účinek patří k jiné volbě
 		match et:
 			"attack":
 				var dmg_parts: Array = []
@@ -923,8 +925,6 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 						fields["value"] = e.get("value", 0)
 				var opt := option_of(sp, str(ctx.vars.get("option", "")))
 				if not opt.is_empty():
-					if not _for_option(e, opt):
-						continue      # účinek patří k jiné volbě
 					fields["name"] = "%s (%s)" % [sp.get("name", sid), opt["name"]]
 				for k in e.get("fields", {}):
 					fields[k] = str(opt.get("id", "")) if str(e["fields"][k]) == "$option" else e["fields"][k]
@@ -958,8 +958,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					"fields": {"name": sp.get("name", sid), "source_id": cid,
 						"ends": convert_ends(eng, state, e.get("ends", {"type": "start_of_turn", "of": "target"}), cid, tid)}})
 			"form":
-				if _for_option(e, option_of(sp, str(ctx.vars.get("option", "")))):
-					out.append({"op": "mon.form", "target": tid, "form": str(e.get("form", "")), "fields": e.get("fields", {})})
+				out.append({"op": "mon.form", "target": tid, "form": str(e.get("form", "")), "fields": e.get("fields", {})})
 			"remove_curses":
 				out.append({"op": "mon.lift_curse", "target": tid})
 			"stabilize":

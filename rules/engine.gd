@@ -913,6 +913,9 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	for cond in t.get("conditions", []).duplicate():
 		if str(cond.get("tag", "")) == "turned" or bool(cond.get("ends_on_damage", false)):
 			remove_condition(state, ctx, tid, cond["id"], "damage")
+	for e in t.get("effects", []).duplicate():
+		if bool(e.get("ends_on_damage", false)):
+			remove_effect(state, ctx, tid, int(e["eid"]), "damage")
 	t = state.creature(tid)
 	var regen: Dictionary = t.get("regeneration", {})
 	if not regen.is_empty() and types.any(func(x): return (regen.get("stopped_by", []) as Array).has(x)) \
@@ -1286,6 +1289,10 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 	if guidance:
 		extra = int(res[res.size() - 1])
 	var bonus := (Creature.skill_bonus(c, skill) + primal if skill != "" else Creature.amod(c, ability)) + Conditions.d20_penalty(c)
+	if skill == "stealth" and state.in_trace_aura(c):
+		bonus += 10
+		if not step.has("_rolled"):
+			(m["reasons"] as Array).append("Pass without Trace +10")
 	var total := kept + bonus + extra
 	if step.has("_rolled"):
 		total = int(step["_rolled"])      # po výzvě se krok opakuje; Help je už pryč, hod se nepočítá znovu

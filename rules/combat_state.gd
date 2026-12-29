@@ -319,6 +319,14 @@ func allies_of(c: Dictionary) -> Array:
 	return out
 
 
+func in_trace_aura(c: Dictionary) -> bool:
+	# Pass without Trace: sesilatel a jeho spojenci do 30 stop mají +10 ke Stealth.
+	for o in creatures():
+		if Creature.has_effect(o, "trace_aura") and (o["id"] == c.get("id") or (Creature.is_ally(o, c) and gap_ft(o, c) <= 30)):
+			return true
+	return false
+
+
 func in_authority_aura(c: Dictionary) -> bool:
 	# Aura of Authority (Hobgoblin Captain): velitel a spojenci do 10 stop, pokud není Incapacitated.
 	for o in creatures():

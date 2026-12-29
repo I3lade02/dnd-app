@@ -34,6 +34,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Cíl je mrtvý."
 	if Wards.refused(eng, state, actor, target["id"]) != "":
 		return Wards.refused(eng, state, actor, target["id"])
+	if Creature.has_effect(actor, "indifferent"):
+		return "Calm Emotions: je mu to jedno, neútočí. Skončí, když ho někdo zraní."
 	var ch := Conditions.get_entry(actor, "charmed")
 	if not ch.is_empty() and str(ch.get("source", "")) == target["id"]:
 		return "Okouzlený tvor nemůže útočit na toho, kdo ho okouzlil."

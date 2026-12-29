@@ -621,3 +621,6 @@ Pro změny map vznikla větev `maps-v2`.
 - **SRV-1 – záznam kostek.** `RulesEngine.rolled` drží všechny kostky poslední akce i pozice hodů; `edit_roll` podle nich přehrává. Jen v paměti,
   po restartu serveru se vrací ke kostkám z událostí `roll`.
 - **TEST-1 – zátěžový test losuje i volby povolání** (metamagie, invokace, styl lovce, cantripy), dřív bral vždycky ty první.
+- **KOU-4 – Calm Emotions.** Strach a okouzlení rovnou zmizí (podle SRD se jen potlačí). Lhostejný tvor (`indifferent`) neútočí a končí to
+  zraněním jeho samého; zranění jeho spojenců hlídá DM.
+- **KOU-5 – vlastní Haste a nové soustředění.** Appka ho nedovolí: konec Haste sesilatele zneschopní a nové soustředění by hned padlo.
