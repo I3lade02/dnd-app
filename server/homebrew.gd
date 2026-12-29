@@ -59,17 +59,17 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 			x["pb"] = Ability.pb_for_cr(cr)
 			var ab: Dictionary = x.get("abilities", {})
 			for a in Ability.ABILITIES:
-				ab[a] = clampi(int(ab.get(a, 10)), 1, 30)
+				ab[a] = clampi(num(ab.get(a, 10), 10), 1, 30)
 			x["abilities"] = ab
-			x["initiative"] = int(x.get("initiative", Ability.mod(int(ab["dex"]))))
+			x["initiative"] = num(x.get("initiative"), Ability.mod(int(ab["dex"])))
 			var hp: Dictionary = x.get("hp", {})
-			x["hp"] = {"avg": maxi(1, int(hp.get("avg", 1))), "dice": str(hp.get("dice", "")).strip_edges()}
-			x["ac"] = int(x.get("ac", 10))
+			x["hp"] = {"avg": maxi(1, num(hp.get("avg"), 1)), "dice": str(hp.get("dice", "")).strip_edges()}
+			x["ac"] = num(x.get("ac"), 10)
 			var sp: Dictionary = x.get("speed", {})
 			var sp2 := {}
 			for k in sp:
-				if int(sp[k]) > 0:
-					sp2[k] = int(sp[k])
+				if num(sp[k], 0) > 0:
+					sp2[k] = num(sp[k], 0)
 			if not sp2.has("walk"):
 				sp2["walk"] = 0
 			x["speed"] = sp2
@@ -77,7 +77,7 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 				if not (x.get(k) is Dictionary):
 					x[k] = {}
 			# Pasivní vnímání: 10 + Perception (dovednost), jinak 10 + mod Moudrosti.
-			var perc := int(x["skills"]["perception"]) if x["skills"].has("perception") else Ability.mod(int(ab["wis"]))
+			var perc := num(x["skills"]["perception"], 0) if x["skills"].has("perception") else Ability.mod(int(ab["wis"]))
 			x["senses"]["passive_perception"] = 10 + perc
 			for k in ["resistances", "vulnerabilities", "immunities", "condition_immunities", "gear", "traits", "features",
 					"actions", "bonus_actions", "reactions"]:
@@ -104,7 +104,7 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 			if str(x.get("mastery", "")) == "":
 				x.erase("mastery")
 		"spells":
-			x["level"] = clampi(int(x.get("level", 0)), 0, 9)
+			x["level"] = clampi(num(x.get("level"), 0), 0, 9)
 			x["classes"] = (x.get("classes", []) as Array).map(func(c): return str(c))
 			for k in ["components"]:
 				if not (x.get(k) is Array):
@@ -115,7 +115,7 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 			var feats: Array = []
 			for f in x.get("features", []):
 				if f is Dictionary and str(f.get("name", "")).strip_edges() != "":
-					feats.append({"level": clampi(int(f.get("level", SUBCLASS_LEVEL)), 1, 20), "name": str(f["name"]).strip_edges().left(80),
+					feats.append({"level": clampi(num(f.get("level"), SUBCLASS_LEVEL), 1, 20), "name": str(f["name"]).strip_edges().left(80),
 						"text": str(f.get("text", "")).left(4000)})
 			x["features"] = feats
 			var res: Array = []
@@ -126,11 +126,16 @@ static func normalize(kind: String, o: Dictionary) -> Dictionary:
 						rid = new_id("res", str(r["name"]), {})
 					var mx = r.get("max", 1)
 					res.append({"id": rid, "name": str(r["name"]).strip_edges().left(60),
-						"max": "pb" if str(mx) == "pb" else clampi(int(mx), 1, 20),
+						"max": "pb" if str(mx) == "pb" else clampi(num(mx, 1), 1, 20),
 						"recharge": "short" if str(r.get("recharge", "long")) == "short" else "long"})
 			x["resources"] = res
 			x["description"] = str(x.get("description", "")).left(8000)
 	return x
+
+
+static func num(v: Variant, fallback: int) -> int:
+	# Číslo od klienta: cokoli jiného (null, slovník…) nahradí výchozí hodnota.
+	return int(v) if v is int or v is float or v is bool or v is String else fallback
 
 
 static func validate(kind: String, o: Dictionary, db: ContentDB) -> Array:

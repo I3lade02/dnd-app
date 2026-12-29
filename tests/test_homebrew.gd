@@ -191,3 +191,10 @@ func test_new_id_transliterates_and_is_unique() -> void:
 	assert_eq(Homebrew.new_id("monsters", "Mlžný vlk", {"hb_mlzny_vlk": {}}), "hb_mlzny_vlk_2")
 	assert_eq(Homebrew.new_id("gear", "!!!", {}), "hb_gear")
 	assert_eq(Homebrew.new_id("spells", "Šíp  ledu (v2)", {}), "hb_sip_ledu_v2")
+
+
+func test_normalize_survives_nonsense() -> void:
+	for bad in [null, {}, [], {"x": 1}]:
+		assert_eq(int(Homebrew.normalize("spells", {"id": "hb_x", "name": "X", "level": bad})["level"]), 0)
+		var m: Dictionary = Homebrew.normalize("monsters", {"id": "hb_m", "name": "M", "ac": bad, "abilities": {"str": bad}, "hp": {"avg": bad}, "speed": {"walk": bad}, "initiative": bad})
+		assert_eq([int(m["ac"]), int(m["abilities"]["str"]), int(m["hp"]["avg"])], [10, 10, 1])
