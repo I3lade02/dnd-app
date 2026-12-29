@@ -6,6 +6,7 @@ extends RefCounted
 
 var data: Dictionary = {}
 var _grid: TacticalGrid = null
+var _grid_free: TacticalGrid = null
 
 
 static func empty() -> Dictionary:
@@ -36,7 +37,7 @@ func duplicate_state() -> CombatState:
 
 func grid() -> TacticalGrid:
 	if _grid == null:
-		_grid = TacticalGrid.from_data(data.get("grid", {}))
+		_grid = TacticalGrid.from_data(_solid_grid())
 		for z in Zones.all(self):
 			var bit := TacticalGrid.R_OVERGROWN if bool(z.get("overgrown", false)) else (TacticalGrid.R_DIFFICULT if bool(z.get("difficult", false)) else 0)
 			if bit != 0:
@@ -46,8 +47,44 @@ func grid() -> TacticalGrid:
 	return _grid
 
 
+func _solid_grid() -> Dictionary:
+	# Data mapy i s kouzelnými zdmi (Wall of Stone, Wall of Force): jejich políčka jsou nepřístupná jako skála.
+	var gd: Dictionary = data.get("grid", {})
+	var solid: Array = []
+	for z in Zones.all(self):
+		if bool(z.get("solid", false)):
+			solid.append_array(z.get("cells", []))
+	if solid.is_empty() or not (gd.get("regions") is Dictionary):
+		return gd
+	var out := gd.duplicate()
+	out["regions"] = gd["regions"].duplicate()
+	out["regions"]["blocked"] = gd["regions"].get("blocked", []) + solid
+	return out
+
+
+func grid_for(c: Dictionary) -> TacticalGrid:
+	# Mřížka pro pohyb tvora; s Freedom of Movement bez obtížného terénu.
+	if not Creature.has_effect(c, "free_move"):
+		return grid()
+	if _grid_free == null:
+		_grid_free = TacticalGrid.from_data(_solid_grid())
+		for i in _grid_free.regions.size():
+			_grid_free.regions[i] &= ~(TacticalGrid.R_DIFFICULT | TacticalGrid.R_WATER | TacticalGrid.R_OVERGROWN)
+	return _grid_free
+
+
+func spell_aura(c: Dictionary, kind: String) -> Dictionary:
+	# Účinek kouzla vyzařujícího z tvora na jeho stranu (Aura of Life), v jehož dosahu c stojí; {} = žádný.
+	for o in creatures():
+		for e in Creature.effects_of(o, kind):
+			if (o["id"] == c.get("id") or Creature.is_ally(o, c)) and gap_ft(o, c) <= int(e.get("radius_ft", 30)):
+				return e
+	return {}
+
+
 func invalidate_grid() -> void:
 	_grid = null
+	_grid_free = null
 
 
 # --- Tvorové ------------------------------------------------------------------
@@ -329,11 +366,31 @@ func in_trace_aura(c: Dictionary) -> bool:
 
 func in_authority_aura(c: Dictionary) -> bool:
 	# Aura of Authority (Hobgoblin Captain): velitel a spojenci do 10 stop, pokud není Incapacitated.
+	return not aura_sources(c, "aura_of_authority").is_empty()
+
+
+func aura_sources(c: Dictionary, feature: String) -> Array:
+	# Tvorové, v jejichž auře (10 stop, jen pro ně a spojence) tvor stojí. Incapacitated nositel auru nemá.
+	var out: Array = []
 	for o in creatures():
-		if Creature.has_feature(o, "aura_of_authority") and Creature.is_active(o) and not Conditions.is_incapacitated(o) \
+		if Creature.has_feature(o, feature) and Creature.is_active(o) and not Conditions.is_incapacitated(o) \
 				and (o["id"] == c.get("id") or (Creature.is_ally(o, c) and gap_ft(o, c) <= 10)):
-			return true
-	return false
+			out.append(o)
+	return out
+
+
+func protection_aura(c: Dictionary) -> int:
+	# Aura of Protection (Paladin 6): +Charisma na záchrany, aspoň +1; víc paladinů se nesčítá.
+	var best := 0
+	for o in aura_sources(c, "aura_of_protection"):
+		best = maxi(best, maxi(1, Creature.amod(o, "cha")))
+	return best
+
+
+func aura_immune(c: Dictionary, cond: String) -> bool:
+	# Aura of Devotion (Charmed) a Aura of Courage (Frightened).
+	var f: String = {"charmed": "aura_of_devotion", "frightened": "aura_of_courage"}.get(cond, "")
+	return f != "" and not aura_sources(c, f).is_empty()
 
 
 func setting(key: String, default_value = null):

@@ -8,7 +8,7 @@
    "skill_choices": {"count": 2, "from": ["animal_handling", "athletics", "intimidation", "nature", "perception", "survival"]},
    "armor": ["light", "medium", "shield"],
    "weapons": ["simple", "martial"],
-   "weapon_mastery": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3},
+   "weapon_mastery": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3, "10": 4},
    "equipment_a": [{"item": "greataxe", "equipped": true}, {"item": "handaxe", "qty": 4}, {"item": "explorers_pack"}],
    "gold_a": 15,
    "spellcasting": null,
@@ -17,9 +17,18 @@
      "2": {"features": ["danger_sense", "reckless_attack"], "resources": {"rage": 2}},
      "3": {"features": ["subclass", "primal_knowledge"], "resources": {"rage": 3}},
      "4": {"features": ["asi"], "resources": {"rage": 3}},
-     "5": {"features": ["extra_attack", "fast_movement"], "resources": {"rage": 3}}
+     "5": {"features": ["extra_attack", "fast_movement"], "resources": {"rage": 3}},
+     "6": {"features": [], "resources": {"rage": 4}},
+     "7": {"features": ["feral_instinct", "instinctive_pounce"], "resources": {"rage": 4}},
+     "8": {"features": ["asi"], "resources": {"rage": 4}},
+     "9": {"features": ["brutal_strike"], "resources": {"rage": 4}},
+     "10": {"features": [], "resources": {"rage": 4}}
    },
-   "subclass": {"id": "berserker", "name": "Path of the Berserker", "level": 3, "features": ["frenzy"]},
+   "subclass": {"id": "berserker", "name": "Path of the Berserker", "level": 3, "features": ["frenzy"],
+     "levels": {
+       "6": {"features": ["mindless_rage"]},
+       "10": {"features": ["retaliation"]}
+     }},
    "picks": [
      {"key": "primal_knowledge", "level": 3, "count": {"3": 1}, "title": "Primal Knowledge", "from": "class_skills", "desc": "Další dovednost ze seznamu povolání."}
    ],
@@ -32,18 +41,30 @@
    "skill_choices": {"count": 3, "from": "all"},
    "armor": ["light"],
    "weapons": ["simple"],
-   "expertise": {"2": 2},
+   "expertise": {"2": 2, "9": 4},
    "equipment_a": [{"item": "leather_armor", "equipped": true}, {"item": "dagger", "qty": 2}, {"item": "musical_instrument"}, {"item": "entertainers_pack"}],
    "gold_a": 19,
-   "spellcasting": {"ability": "cha", "list": "bard", "prepared_caster": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}}},
+   "spellcasting": {"ability": "cha", "list": "bard", "prepared_caster": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 3, "10": 4}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9, "6": 10, "7": 11, "8": 12, "9": 14, "10": 15}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}, "6": {"1": 4, "2": 3, "3": 3}, "7": {"1": 4, "2": 3, "3": 3, "4": 1}, "8": {"1": 4, "2": 3, "3": 3, "4": 2}, "9": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 1}, "10": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 2}}},
    "levels": {
      "1": {"features": ["bardic_inspiration", "spellcasting"], "resources": {"bardic_inspiration": "cha"}},
      "2": {"features": ["expertise", "jack_of_all_trades"], "resources": {"bardic_inspiration": "cha"}},
      "3": {"features": ["subclass"], "resources": {"bardic_inspiration": "cha"}},
      "4": {"features": ["asi"], "resources": {"bardic_inspiration": "cha"}},
-     "5": {"features": ["font_of_inspiration"], "resources": {"bardic_inspiration": "cha"}}
+     "5": {"features": ["font_of_inspiration"], "resources": {"bardic_inspiration": "cha"}},
+     "6": {"features": [], "resources": {"bardic_inspiration": "cha"}},
+     "7": {"features": ["countercharm"], "resources": {"bardic_inspiration": "cha"}},
+     "8": {"features": ["asi"], "resources": {"bardic_inspiration": "cha"}},
+     "9": {"features": ["expertise"], "resources": {"bardic_inspiration": "cha"}},
+     "10": {"features": ["magical_secrets"], "resources": {"bardic_inspiration": "cha"}}
    },
-   "subclass": {"id": "lore", "name": "College of Lore", "level": 3, "features": ["lore_proficiencies", "cutting_words"], "picks": [{"key": "lore_skills", "level": 3, "count": {"3": 3}, "title": "College of Lore", "from": "skills", "desc": "Zdatnost ve třech dovednostech."}]},
+   "subclass": {"id": "lore", "name": "College of Lore", "level": 3, "features": ["lore_proficiencies", "cutting_words"],
+     "picks": [
+       {"key": "lore_skills", "level": 3, "count": {"3": 3}, "title": "College of Lore", "from": "skills", "desc": "Zdatnost ve třech dovednostech."},
+       {"key": "magical_discoveries", "level": 6, "count": {"6": 2}, "title": "Magical Discoveries", "from": "spells:cleric,druid,wizard", "desc": "Dvě kouzla (nebo cantripy) ze seznamů Cleric, Druid nebo Wizard, vždy připravená."}
+     ],
+     "levels": {
+       "6": {"features": ["magical_discoveries"]}
+     }},
    "desc": "Mistr slova a hudby. d8 životů, kouzla podle Charismatu, Bardic Inspiration pro spojence."},
   {"id": "cleric",
    "name": "Cleric",
@@ -56,16 +77,31 @@
    "weapons": ["simple"],
    "equipment_a": [{"item": "chain_shirt", "equipped": true}, {"item": "shield", "equipped": true}, {"item": "mace", "equipped": true}, {"item": "holy_symbol"}, {"item": "priests_pack"}],
    "gold_a": 7,
-   "spellcasting": {"ability": "wis", "list": "cleric", "prepared_caster": true, "cantrips": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}}},
+   "spellcasting": {"ability": "wis", "list": "cleric", "prepared_caster": true, "cantrips": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4, "6": 4, "7": 4, "8": 4, "9": 4, "10": 5}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9, "6": 10, "7": 11, "8": 12, "9": 14, "10": 15}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}, "6": {"1": 4, "2": 3, "3": 3}, "7": {"1": 4, "2": 3, "3": 3, "4": 1}, "8": {"1": 4, "2": 3, "3": 3, "4": 2}, "9": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 1}, "10": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 2}}},
    "levels": {
      "1": {"features": ["spellcasting", "divine_order"], "resources": {}},
      "2": {"features": ["channel_divinity"], "resources": {"channel_divinity": 2}},
      "3": {"features": ["subclass"], "resources": {"channel_divinity": 2}},
      "4": {"features": ["asi"], "resources": {"channel_divinity": 2}},
-     "5": {"features": ["sear_undead"], "resources": {"channel_divinity": 2}}
+     "5": {"features": ["sear_undead"], "resources": {"channel_divinity": 2}},
+     "6": {"features": [], "resources": {"channel_divinity": 3}},
+     "7": {"features": ["blessed_strikes"], "resources": {"channel_divinity": 3}},
+     "8": {"features": ["asi"], "resources": {"channel_divinity": 3}},
+     "9": {"features": [], "resources": {"channel_divinity": 3}},
+     "10": {"features": ["divine_intervention"], "resources": {"channel_divinity": 3, "divine_intervention": 1}}
    },
-   "subclass": {"id": "life_domain", "name": "Life Domain", "level": 3, "features": ["disciple_of_life", "preserve_life"], "spells": {"3": ["aid", "bless", "cure_wounds", "lesser_restoration"], "5": ["mass_healing_word", "revivify"]}},
+   "subclass": {"id": "life_domain", "name": "Life Domain", "level": 3, "features": ["disciple_of_life", "preserve_life"],
+     "spells": {"3": ["aid", "bless", "cure_wounds", "lesser_restoration"], "5": ["mass_healing_word", "revivify"], "7": ["aura_of_life", "death_ward"], "9": ["greater_restoration", "mass_cure_wounds"]},
+     "levels": {
+       "6": {"features": ["blessed_healer"]}
+     }},
    "choices": {"divine_order": ["protector", "thaumaturge"]},
+   "picks": [
+     {"key": "blessed_strikes", "level": 7, "count": {"7": 1}, "title": "Blessed Strikes", "options": [
+       {"id": "divine_strike", "name": "Divine Strike", "desc": "Jednou za tah zásah zbraní +1d8 zářivě nebo nekroticky (appka vybere, co na cíl platí)."},
+       {"id": "potent_spellcasting", "name": "Potent Spellcasting", "desc": "Modifikátor Moudrosti ke zranění cantripy svého povolání."}
+     ]}
+   ],
    "desc": "Kněz božské moci. d8 životů, kouzla podle Moudrosti, léčení a podpora."},
   {"id": "druid",
    "name": "Druid",
@@ -78,18 +114,42 @@
    "weapons": ["simple"],
    "equipment_a": [{"item": "leather_armor", "equipped": true}, {"item": "shield", "equipped": true}, {"item": "sickle", "equipped": true}, {"item": "quarterstaff"}, {"item": "druidic_focus"}, {"item": "explorers_pack"}, {"item": "herbalism_kit"}],
    "gold_a": 9,
-   "spellcasting": {"ability": "wis", "list": "druid", "prepared_caster": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}}},
+   "spellcasting": {"ability": "wis", "list": "druid", "prepared_caster": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 3, "10": 4}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9, "6": 10, "7": 11, "8": 12, "9": 14, "10": 15}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}, "6": {"1": 4, "2": 3, "3": 3}, "7": {"1": 4, "2": 3, "3": 3, "4": 1}, "8": {"1": 4, "2": 3, "3": 3, "4": 2}, "9": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 1}, "10": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 2}}},
    "always_spells": {"1": ["speak_with_animals"]},
    "levels": {
      "1": {"features": ["spellcasting", "druidic", "primal_order"], "resources": {}},
      "2": {"features": ["wild_shape", "wild_companion"], "resources": {"wild_shape": 2}},
      "3": {"features": ["subclass"], "resources": {"wild_shape": 2}},
      "4": {"features": ["asi"], "resources": {"wild_shape": 2}},
-     "5": {"features": ["wild_resurgence"], "resources": {"wild_shape": 2, "wild_resurgence_slot": 1}}
+     "5": {"features": ["wild_resurgence"], "resources": {"wild_shape": 2, "wild_resurgence_slot": 1}},
+     "6": {"features": [], "resources": {"wild_shape": 3, "wild_resurgence_slot": 1}},
+     "7": {"features": ["elemental_fury"], "resources": {"wild_shape": 3, "wild_resurgence_slot": 1}},
+     "8": {"features": ["asi"], "resources": {"wild_shape": 3, "wild_resurgence_slot": 1}},
+     "9": {"features": [], "resources": {"wild_shape": 3, "wild_resurgence_slot": 1}},
+     "10": {"features": [], "resources": {"wild_shape": 3, "wild_resurgence_slot": 1}}
    },
-   "subclass": {"id": "land", "name": "Circle of the Land", "level": 3, "features": ["land_spells", "lands_aid"], "always_actions": ["lands_aid"], "picks": [{"key": "land", "level": 3, "count": {"3": 1}, "title": "Druh krajiny", "desc": "Kouzla kruhu jsou vždy připravená.", "options": [{"id": "land_arid", "name": "Arid (pouště)", "desc": "", "spells": {"3": ["blur", "burning_hands", "fire_bolt"], "5": ["fireball"]}}, {"id": "land_polar", "name": "Polar (led)", "desc": "", "spells": {"3": ["fog_cloud", "hold_person", "ray_of_frost"], "5": ["sleet_storm"]}}, {"id": "land_temperate", "name": "Temperate (mírné pásmo)", "desc": "", "spells": {"3": ["misty_step", "shocking_grasp", "sleep"], "5": ["lightning_bolt"]}}, {"id": "land_tropical", "name": "Tropical (tropy)", "desc": "", "spells": {"3": ["acid_splash", "ray_of_sickness", "web"], "5": ["stinking_cloud"]}}]}]},
+   "subclass": {"id": "land", "name": "Circle of the Land", "level": 3, "features": ["land_spells", "lands_aid"], "always_actions": ["lands_aid"],
+     "picks": [
+       {"key": "land", "level": 3, "count": {"3": 1}, "title": "Druh krajiny", "desc": "Kouzla kruhu jsou vždy připravená.", "options": [
+         {"id": "land_arid", "name": "Arid (pouště)", "desc": "", "spells": {"3": ["blur", "burning_hands", "fire_bolt"], "5": ["fireball"], "7": ["blight"], "9": ["wall_of_stone"]}, "ward": "fire"},
+         {"id": "land_polar", "name": "Polar (led)", "desc": "", "spells": {"3": ["fog_cloud", "hold_person", "ray_of_frost"], "5": ["sleet_storm"], "7": ["ice_storm"], "9": ["cone_of_cold"]}, "ward": "cold"},
+         {"id": "land_temperate", "name": "Temperate (mírné pásmo)", "desc": "", "spells": {"3": ["misty_step", "shocking_grasp", "sleep"], "5": ["lightning_bolt"], "7": ["freedom_of_movement"], "9": ["tree_stride"]}, "ward": "lightning"},
+         {"id": "land_tropical", "name": "Tropical (tropy)", "desc": "", "spells": {"3": ["acid_splash", "ray_of_sickness", "web"], "5": ["stinking_cloud"], "7": ["polymorph"], "9": ["insect_plague"]}, "ward": "poison"}
+       ]}
+     ],
+     "levels": {
+       "6": {"features": ["natural_recovery"], "resources": {"natural_recovery_cast": 1, "natural_recovery_slots": 1}},
+       "10": {"features": ["natures_ward"]}
+     }},
    "picks": [
-     {"key": "primal_order", "level": 1, "count": {"1": 1}, "title": "Primal Order", "options": [{"id": "primal_order_magician", "name": "Magician", "desc": "Cantrip navíc, +Wis k Arcana a Nature."}, {"id": "primal_order_warden", "name": "Warden", "desc": "Válečné zbraně a střední zbroj."}]}
+     {"key": "primal_order", "level": 1, "count": {"1": 1}, "title": "Primal Order", "options": [
+       {"id": "primal_order_magician", "name": "Magician", "desc": "Cantrip navíc, +Wis k Arcana a Nature."},
+       {"id": "primal_order_warden", "name": "Warden", "desc": "Válečné zbraně a střední zbroj."}
+     ]},
+     {"key": "elemental_fury", "level": 7, "count": {"7": 1}, "title": "Elemental Fury", "options": [
+       {"id": "potent_spellcasting", "name": "Potent Spellcasting", "desc": "Modifikátor Moudrosti ke zranění cantripy svého povolání."},
+       {"id": "primal_strike", "name": "Primal Strike", "desc": "Jednou za tah zásah zbraní nebo útokem zvířecí podoby +1d8 chladem, ohněm, bleskem nebo hromem (appka vybere, co na cíl platí)."}
+     ]}
    ],
    "desc": "Strážce přírody. d8 životů, kouzla podle Moudrosti, od 2. úrovně Wild Shape."},
   {"id": "fighter",
@@ -101,7 +161,7 @@
    "skill_choices": {"count": 2, "from": ["acrobatics", "animal_handling", "athletics", "history", "insight", "intimidation", "persuasion", "perception", "survival"]},
    "armor": ["light", "medium", "heavy", "shield"],
    "weapons": ["simple", "martial"],
-   "weapon_mastery": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4},
+   "weapon_mastery": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4, "10": 5},
    "equipment_a": [{"item": "chain_mail", "equipped": true}, {"item": "greatsword", "equipped": true}, {"item": "flail"}, {"item": "javelin", "qty": 8}, {"item": "dungeoneers_pack"}],
    "gold_a": 4,
    "spellcasting": null,
@@ -110,9 +170,26 @@
      "2": {"features": ["action_surge", "tactical_mind"], "resources": {"second_wind": 2, "action_surge": 1}},
      "3": {"features": ["subclass"], "resources": {"second_wind": 2, "action_surge": 1}},
      "4": {"features": ["asi"], "resources": {"second_wind": 3, "action_surge": 1}},
-     "5": {"features": ["extra_attack", "tactical_shift"], "resources": {"second_wind": 3, "action_surge": 1}}
+     "5": {"features": ["extra_attack", "tactical_shift"], "resources": {"second_wind": 3, "action_surge": 1}},
+     "6": {"features": ["asi"], "resources": {"second_wind": 3, "action_surge": 1}},
+     "7": {"features": [], "resources": {"second_wind": 3, "action_surge": 1}},
+     "8": {"features": ["asi"], "resources": {"second_wind": 3, "action_surge": 1}},
+     "9": {"features": ["indomitable", "tactical_master"], "resources": {"second_wind": 3, "action_surge": 1, "indomitable": 1}},
+     "10": {"features": [], "resources": {"second_wind": 4, "action_surge": 1, "indomitable": 1}}
    },
-   "subclass": {"id": "champion", "name": "Champion", "level": 3, "features": ["improved_critical", "remarkable_athlete"]},
+   "subclass": {"id": "champion", "name": "Champion", "level": 3, "features": ["improved_critical", "remarkable_athlete"],
+     "levels": {
+       "7": {"features": ["additional_fighting_style"]},
+       "10": {"features": ["heroic_warrior"]}
+     },
+     "picks": [
+       {"key": "champion_style", "level": 7, "count": {"7": 1}, "title": "Additional Fighting Style", "options": [
+         {"id": "fighting_style_archery", "name": "Archery", "desc": "+2 k zásahu zbraní na dálku."},
+         {"id": "fighting_style_defense", "name": "Defense", "desc": "+1 AC ve zbroji."},
+         {"id": "fighting_style_great_weapon", "name": "Great Weapon Fighting", "desc": "Obouruční zbraň: 1 a 2 na kostkách zranění platí jako 3."},
+         {"id": "fighting_style_two_weapon", "name": "Two-Weapon Fighting", "desc": "Modifikátor vlastnosti i u útoku druhou zbraní."}
+       ]}
+     ]},
    "choices": {"fighting_style": ["fighting_style_archery", "fighting_style_defense", "fighting_style_great_weapon", "fighting_style_two_weapon"]},
    "desc": "Mistr zbraní a zbrojí. d10 životů, všechny zbroje, válečné zbraně, Second Wind a Weapon Mastery (3 zbraně)."},
   {"id": "monk",
@@ -132,9 +209,17 @@
      "2": {"features": ["monks_focus", "unarmored_movement", "uncanny_metabolism"], "resources": {"focus": 2, "uncanny_metabolism": 1}},
      "3": {"features": ["deflect_attacks", "subclass"], "resources": {"focus": 3, "uncanny_metabolism": 1}},
      "4": {"features": ["asi", "slow_fall"], "resources": {"focus": 4, "uncanny_metabolism": 1}},
-     "5": {"features": ["extra_attack", "stunning_strike"], "resources": {"focus": 5, "uncanny_metabolism": 1}}
+     "5": {"features": ["extra_attack", "stunning_strike"], "resources": {"focus": 5, "uncanny_metabolism": 1}},
+     "6": {"features": ["empowered_strikes"], "resources": {"focus": 6, "uncanny_metabolism": 1}},
+     "7": {"features": ["evasion"], "resources": {"focus": 7, "uncanny_metabolism": 1}},
+     "8": {"features": ["asi"], "resources": {"focus": 8, "uncanny_metabolism": 1}},
+     "9": {"features": ["acrobatic_movement"], "resources": {"focus": 9, "uncanny_metabolism": 1}},
+     "10": {"features": ["heightened_focus", "self_restoration"], "resources": {"focus": 10, "uncanny_metabolism": 1}}
    },
-   "subclass": {"id": "open_hand", "name": "Warrior of the Open Hand", "level": 3, "features": ["open_hand_technique"]},
+   "subclass": {"id": "open_hand", "name": "Warrior of the Open Hand", "level": 3, "features": ["open_hand_technique"],
+     "levels": {
+       "6": {"features": ["wholeness_of_body"], "resources": {"wholeness_of_body": "wis"}}
+     }},
    "desc": "Mistr bojových umění. d8 životů, údery beze zbraně, rychlost a Focus Points."},
   {"id": "paladin",
    "name": "Paladin",
@@ -148,7 +233,7 @@
    "weapon_mastery": {"1": 2, "2": 2, "3": 2, "4": 2, "5": 2},
    "equipment_a": [{"item": "chain_mail", "equipped": true}, {"item": "shield", "equipped": true}, {"item": "longsword", "equipped": true}, {"item": "javelin", "qty": 6}, {"item": "holy_symbol"}, {"item": "priests_pack"}],
    "gold_a": 9,
-   "spellcasting": {"ability": "cha", "list": "paladin", "prepared_caster": true, "cantrips": {}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6}, "slots": {"1": {"1": 2}, "2": {"1": 2}, "3": {"1": 3}, "4": {"1": 3}, "5": {"1": 4, "2": 2}}},
+   "spellcasting": {"ability": "cha", "list": "paladin", "prepared_caster": true, "cantrips": {}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 6, "7": 7, "8": 7, "9": 9, "10": 9}, "slots": {"1": {"1": 2}, "2": {"1": 2}, "3": {"1": 3}, "4": {"1": 3}, "5": {"1": 4, "2": 2}, "6": {"1": 4, "2": 2}, "7": {"1": 4, "2": 3}, "8": {"1": 4, "2": 3}, "9": {"1": 4, "2": 3, "3": 2}, "10": {"1": 4, "2": 3, "3": 2}}},
    "always_spells": {"2": ["divine_smite"], "5": ["find_steed"]},
    "free_casts": {"divine_smite": {"2": 1}, "find_steed": {"5": 1}},
    "levels": {
@@ -156,9 +241,17 @@
      "2": {"features": ["fighting_style", "paladins_smite"], "resources": {"lay_on_hands": 10}},
      "3": {"features": ["divine_sense", "subclass"], "resources": {"lay_on_hands": 15, "channel_divinity": 2}},
      "4": {"features": ["asi"], "resources": {"lay_on_hands": 20, "channel_divinity": 2}},
-     "5": {"features": ["extra_attack", "faithful_steed"], "resources": {"lay_on_hands": 25, "channel_divinity": 2}}
+     "5": {"features": ["extra_attack", "faithful_steed"], "resources": {"lay_on_hands": 25, "channel_divinity": 2}},
+     "6": {"features": ["aura_of_protection"], "resources": {"lay_on_hands": 30, "channel_divinity": 2}},
+     "7": {"features": [], "resources": {"lay_on_hands": 35, "channel_divinity": 2}},
+     "8": {"features": ["asi"], "resources": {"lay_on_hands": 40, "channel_divinity": 2}},
+     "9": {"features": ["abjure_foes"], "resources": {"lay_on_hands": 45, "channel_divinity": 2}},
+     "10": {"features": ["aura_of_courage"], "resources": {"lay_on_hands": 50, "channel_divinity": 2}}
    },
-   "subclass": {"id": "devotion", "name": "Oath of Devotion", "level": 3, "features": ["sacred_weapon"], "spells": {"3": ["protection_from_evil_and_good", "shield_of_faith"], "5": ["aid", "zone_of_truth"]}},
+   "subclass": {"id": "devotion", "name": "Oath of Devotion", "level": 3, "features": ["sacred_weapon"], "spells": {"3": ["protection_from_evil_and_good", "shield_of_faith"], "5": ["aid", "zone_of_truth"], "9": ["beacon_of_hope", "dispel_magic"]},
+     "levels": {
+       "7": {"features": ["aura_of_devotion"]}
+     }},
    "fighting_style_level": 2,
    "choices": {"fighting_style": ["fighting_style_archery", "fighting_style_defense", "fighting_style_great_weapon", "fighting_style_two_weapon", "blessed_warrior"]},
    "picks": [
@@ -167,7 +260,7 @@
    "desc": "Svatý rytíř. d10 životů, těžká zbroj, Lay On Hands, od 2. úrovně Divine Smite."},
   {"id": "ranger",
    "name": "Ranger",
-   "rest_change": {"prepared": 1, "weapon_masteries": 99},
+   "rest_change": {"prepared": 1, "weapon_masteries": 99, "pick:hunters_prey": 1, "pick:defensive_tactics": 1},
    "hit_die": 10,
    "primary": ["dex", "wis"],
    "saves": ["str", "dex"],
@@ -175,20 +268,38 @@
    "armor": ["light", "medium", "shield"],
    "weapons": ["simple", "martial"],
    "weapon_mastery": {"1": 2, "2": 2, "3": 2, "4": 2, "5": 2},
-   "expertise": {"2": 1},
+   "expertise": {"2": 1, "9": 3},
    "equipment_a": [{"item": "studded_leather_armor", "equipped": true}, {"item": "scimitar", "equipped": true}, {"item": "shortsword", "equipped": true}, {"item": "longbow"}, {"item": "arrows", "qty": 20}, {"item": "quiver"}, {"item": "druidic_focus"}, {"item": "explorers_pack"}],
    "gold_a": 7,
-   "spellcasting": {"ability": "wis", "list": "ranger", "prepared_caster": true, "cantrips": {}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6}, "slots": {"1": {"1": 2}, "2": {"1": 2}, "3": {"1": 3}, "4": {"1": 3}, "5": {"1": 4, "2": 2}}},
+   "spellcasting": {"ability": "wis", "list": "ranger", "prepared_caster": true, "cantrips": {}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 6, "7": 7, "8": 7, "9": 9, "10": 9}, "slots": {"1": {"1": 2}, "2": {"1": 2}, "3": {"1": 3}, "4": {"1": 3}, "5": {"1": 4, "2": 2}, "6": {"1": 4, "2": 2}, "7": {"1": 4, "2": 3}, "8": {"1": 4, "2": 3}, "9": {"1": 4, "2": 3, "3": 2}, "10": {"1": 4, "2": 3, "3": 2}}},
    "always_spells": {"1": ["hunters_mark"]},
-   "free_casts": {"hunters_mark": {"1": 2, "5": 3}},
+   "free_casts": {"hunters_mark": {"1": 2, "5": 3, "9": 4}},
    "levels": {
      "1": {"features": ["spellcasting", "favored_enemy", "weapon_mastery"], "resources": {}},
      "2": {"features": ["deft_explorer", "fighting_style"], "resources": {}},
      "3": {"features": ["subclass"], "resources": {}},
      "4": {"features": ["asi"], "resources": {}},
-     "5": {"features": ["extra_attack"], "resources": {}}
+     "5": {"features": ["extra_attack"], "resources": {}},
+     "6": {"features": ["roving"], "resources": {}},
+     "7": {"features": [], "resources": {}},
+     "8": {"features": ["asi"], "resources": {}},
+     "9": {"features": ["expertise"], "resources": {}},
+     "10": {"features": ["tireless"], "resources": {"tireless": "wis"}}
    },
-   "subclass": {"id": "hunter", "name": "Hunter", "level": 3, "features": ["hunters_lore", "hunters_prey"], "picks": [{"key": "hunters_prey", "level": 3, "count": {"3": 1}, "title": "Hunter's Prey", "options": [{"id": "colossus_slayer", "name": "Colossus Slayer", "desc": "Jednou za tah +1d8 zranění zraněnému cíli."}, {"id": "horde_breaker", "name": "Horde Breaker", "desc": "Jednou za tah útok stejnou zbraní na jiného tvora do 5 stop od cíle."}]}]},
+   "subclass": {"id": "hunter", "name": "Hunter", "level": 3, "features": ["hunters_lore", "hunters_prey"],
+     "picks": [
+       {"key": "hunters_prey", "level": 3, "count": {"3": 1}, "title": "Hunter's Prey", "options": [
+         {"id": "colossus_slayer", "name": "Colossus Slayer", "desc": "Jednou za tah +1d8 zranění zraněnému cíli."},
+         {"id": "horde_breaker", "name": "Horde Breaker", "desc": "Jednou za tah útok stejnou zbraní na jiného tvora do 5 stop od cíle."}
+       ]},
+       {"key": "defensive_tactics", "level": 7, "count": {"7": 1}, "title": "Defensive Tactics", "options": [
+         {"id": "escape_the_horde", "name": "Escape the Horde", "desc": "Příležitostné útoky proti tobě mají nevýhodu."},
+         {"id": "multiattack_defense", "name": "Multiattack Defense", "desc": "Kdo tě zasáhne, má na další útoky proti tobě v tom tahu nevýhodu."}
+       ]}
+     ],
+     "levels": {
+       "7": {"features": ["defensive_tactics"]}
+     }},
    "fighting_style_level": 2,
    "choices": {"fighting_style": ["fighting_style_archery", "fighting_style_defense", "fighting_style_great_weapon", "fighting_style_two_weapon", "druidic_warrior"]},
    "picks": [
@@ -205,8 +316,8 @@
    "armor": ["light"],
    "weapons": ["simple", "martial_finesse_light"],
    "weapon_mastery": {"1": 2, "2": 2, "3": 2, "4": 2, "5": 2},
-   "expertise": {"1": 2},
-   "sneak_attack": {"1": "1d6", "2": "1d6", "3": "2d6", "4": "2d6", "5": "3d6"},
+   "expertise": {"1": 2, "6": 4},
+   "sneak_attack": {"1": "1d6", "2": "1d6", "3": "2d6", "4": "2d6", "5": "3d6", "6": "3d6", "7": "4d6", "8": "4d6", "9": "5d6", "10": "5d6"},
    "equipment_a": [{"item": "leather_armor", "equipped": true}, {"item": "dagger", "qty": 2}, {"item": "shortsword", "equipped": true}, {"item": "shortbow"}, {"item": "arrows", "qty": 20}, {"item": "quiver"}, {"item": "thieves_tools"}, {"item": "burglars_pack"}],
    "gold_a": 8,
    "spellcasting": null,
@@ -215,9 +326,17 @@
      "2": {"features": ["cunning_action"], "resources": {}},
      "3": {"features": ["subclass", "steady_aim"], "resources": {}},
      "4": {"features": ["asi"], "resources": {}},
-     "5": {"features": ["cunning_strike", "uncanny_dodge"], "resources": {}}
+     "5": {"features": ["cunning_strike", "uncanny_dodge"], "resources": {}},
+     "6": {"features": ["expertise"], "resources": {}},
+     "7": {"features": ["evasion", "reliable_talent"], "resources": {}},
+     "8": {"features": ["asi"], "resources": {}},
+     "9": {"features": [], "resources": {}},
+     "10": {"features": ["asi"], "resources": {}}
    },
-   "subclass": {"id": "thief", "name": "Thief", "level": 3, "features": ["fast_hands", "second_story_work"]},
+   "subclass": {"id": "thief", "name": "Thief", "level": 3, "features": ["fast_hands", "second_story_work"],
+     "levels": {
+       "9": {"features": ["supreme_sneak"]}
+     }},
    "desc": "Mistr nenápadnosti. d8 životů, Expertise, Sneak Attack 1d6, Weapon Mastery (2 zbraně)."},
   {"id": "sorcerer",
    "name": "Sorcerer",
@@ -229,21 +348,51 @@
    "weapons": ["simple"],
    "equipment_a": [{"item": "spear", "equipped": true}, {"item": "dagger", "qty": 2}, {"item": "arcane_focus"}, {"item": "dungeoneers_pack"}],
    "gold_a": 28,
-   "spellcasting": {"ability": "cha", "list": "sorcerer", "prepared_caster": true, "cantrips": {"1": 4, "2": 4, "3": 4, "4": 5, "5": 5}, "prepared": {"1": 2, "2": 4, "3": 6, "4": 7, "5": 9}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}}},
+   "spellcasting": {"ability": "cha", "list": "sorcerer", "prepared_caster": true, "cantrips": {"1": 4, "2": 4, "3": 4, "4": 5, "5": 5, "6": 5, "7": 5, "8": 5, "9": 5, "10": 6}, "prepared": {"1": 2, "2": 4, "3": 6, "4": 7, "5": 9, "6": 10, "7": 11, "8": 12, "9": 14, "10": 15}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}, "6": {"1": 4, "2": 3, "3": 3}, "7": {"1": 4, "2": 3, "3": 3, "4": 1}, "8": {"1": 4, "2": 3, "3": 3, "4": 2}, "9": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 1}, "10": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 2}}},
    "levels": {
      "1": {"features": ["spellcasting", "innate_sorcery"], "resources": {"innate_sorcery": 2}},
      "2": {"features": ["font_of_magic", "metamagic"], "resources": {"innate_sorcery": 2, "sorcery_points": 2}},
      "3": {"features": ["subclass"], "resources": {"innate_sorcery": 2, "sorcery_points": 3}},
      "4": {"features": ["asi"], "resources": {"innate_sorcery": 2, "sorcery_points": 4}},
-     "5": {"features": ["sorcerous_restoration"], "resources": {"innate_sorcery": 2, "sorcery_points": 5, "sorcerous_restoration": 1}}
+     "5": {"features": ["sorcerous_restoration"], "resources": {"innate_sorcery": 2, "sorcery_points": 5, "sorcerous_restoration": 1}},
+     "6": {"features": [], "resources": {"innate_sorcery": 2, "sorcery_points": 6, "sorcerous_restoration": 1}},
+     "7": {"features": ["sorcery_incarnate"], "resources": {"innate_sorcery": 2, "sorcery_points": 7, "sorcerous_restoration": 1}},
+     "8": {"features": ["asi"], "resources": {"innate_sorcery": 2, "sorcery_points": 8, "sorcerous_restoration": 1}},
+     "9": {"features": [], "resources": {"innate_sorcery": 2, "sorcery_points": 9, "sorcerous_restoration": 1}},
+     "10": {"features": [], "resources": {"innate_sorcery": 2, "sorcery_points": 10, "sorcerous_restoration": 1}}
    },
-   "subclass": {"id": "draconic", "name": "Draconic Sorcery", "level": 3, "features": ["draconic_resilience", "draconic_spells"], "spells": {"3": ["alter_self", "chromatic_orb", "command", "dragons_breath"], "5": ["fear", "fly"]}},
+   "subclass": {"id": "draconic", "name": "Draconic Sorcery", "level": 3, "features": ["draconic_resilience", "draconic_spells"],
+     "spells": {"3": ["alter_self", "chromatic_orb", "command", "dragons_breath"], "5": ["fear", "fly"], "7": ["arcane_eye", "charm_monster"], "9": ["legend_lore", "summon_dragon"]},
+     "levels": {
+       "6": {"features": ["elemental_affinity"]}
+     },
+     "picks": [
+       {"key": "elemental_affinity", "level": 6, "count": {"6": 1}, "title": "Elemental Affinity", "desc": "Rezistence vůči zvolenému typu a Charisma k jednomu hodu na zranění kouzla toho typu.", "options": [
+         {"id": "affinity_acid", "name": "Acid (kyselina)", "desc": "", "resist": ["acid"], "affinity": "acid"},
+         {"id": "affinity_cold", "name": "Cold (chlad)", "desc": "", "resist": ["cold"], "affinity": "cold"},
+         {"id": "affinity_fire", "name": "Fire (oheň)", "desc": "", "resist": ["fire"], "affinity": "fire"},
+         {"id": "affinity_lightning", "name": "Lightning (blesk)", "desc": "", "resist": ["lightning"], "affinity": "lightning"},
+         {"id": "affinity_poison", "name": "Poison (jed)", "desc": "", "resist": ["poison"], "affinity": "poison"}
+       ]}
+     ]},
    "picks": [
-     {"key": "metamagic", "level": 2, "count": {"2": 2}, "title": "Metamagic", "options": [{"id": "metamagic_careful", "name": "Careful Spell (1 SP)", "desc": "Spojenci v oblasti (až Cha) automaticky uspějí a neutrží zranění."}, {"id": "metamagic_distant", "name": "Distant Spell (1 SP)", "desc": "Dvojnásobný dosah; dotek na 30 stop."}, {"id": "metamagic_empowered", "name": "Empowered Spell (1 SP)", "desc": "Nízké kostky zranění (až Cha) se hodí znovu. Jde i k jiné metamagii."}, {"id": "metamagic_extended", "name": "Extended Spell (1 SP)", "desc": "Kouzlo trvá dvakrát déle (mimo souboj hlídá DM) a na koncentraci máš výhodu."}, {"id": "metamagic_heightened", "name": "Heightened Spell (2 SP)", "desc": "Jeden cíl má nevýhodu na záchranu."}, {"id": "metamagic_quickened", "name": "Quickened Spell (2 SP)", "desc": "Kouzlo za akci sešleš bonusovou akcí."}, {"id": "metamagic_seeking", "name": "Seeking Spell (1 SP)", "desc": "Když útok kouzlem mine, appka nabídne přehoz. Jde i k jiné metamagii."}, {"id": "metamagic_subtle", "name": "Subtle Spell (1 SP)", "desc": "Beze slov a gest: jde i v Silence, nejde na něj Counterspell a neodhalí tě."}, {"id": "metamagic_transmuted", "name": "Transmuted Spell (1 SP)", "desc": "Kyselinu, chlad, oheň, blesk, jed nebo hrom změníš na jiný z nich."}, {"id": "metamagic_twinned", "name": "Twinned Spell (1 SP)", "desc": "Kouzlo, kterému vyšší slot přidává cíl, zasáhne o cíl víc."}]}
+     {"key": "metamagic", "level": 2, "count": {"2": 2, "10": 4}, "title": "Metamagic", "options": [
+       {"id": "metamagic_careful", "name": "Careful Spell (1 SP)", "desc": "Spojenci v oblasti (až Cha) automaticky uspějí a neutrží zranění."},
+       {"id": "metamagic_distant", "name": "Distant Spell (1 SP)", "desc": "Dvojnásobný dosah; dotek na 30 stop."},
+       {"id": "metamagic_empowered", "name": "Empowered Spell (1 SP)", "desc": "Nízké kostky zranění (až Cha) se hodí znovu. Jde i k jiné metamagii."},
+       {"id": "metamagic_extended", "name": "Extended Spell (1 SP)", "desc": "Kouzlo trvá dvakrát déle (mimo souboj hlídá DM) a na koncentraci máš výhodu."},
+       {"id": "metamagic_heightened", "name": "Heightened Spell (2 SP)", "desc": "Jeden cíl má nevýhodu na záchranu."},
+       {"id": "metamagic_quickened", "name": "Quickened Spell (2 SP)", "desc": "Kouzlo za akci sešleš bonusovou akcí."},
+       {"id": "metamagic_seeking", "name": "Seeking Spell (1 SP)", "desc": "Když útok kouzlem mine, appka nabídne přehoz. Jde i k jiné metamagii."},
+       {"id": "metamagic_subtle", "name": "Subtle Spell (1 SP)", "desc": "Beze slov a gest: jde i v Silence, nejde na něj Counterspell a neodhalí tě."},
+       {"id": "metamagic_transmuted", "name": "Transmuted Spell (1 SP)", "desc": "Kyselinu, chlad, oheň, blesk, jed nebo hrom změníš na jiný z nich."},
+       {"id": "metamagic_twinned", "name": "Twinned Spell (1 SP)", "desc": "Kouzlo, kterému vyšší slot přidává cíl, zasáhne o cíl víc."}
+     ]}
    ],
    "desc": "Vrozená magie. d6 životů, kouzla podle Charismatu, od 2. úrovně Sorcery Points a Metamagic."},
   {"id": "warlock",
    "name": "Warlock",
+   "rest_change": {"pick:fiendish_resilience": 1},
    "hit_die": 8,
    "primary": ["cha"],
    "saves": ["wis", "cha"],
@@ -252,20 +401,73 @@
    "weapons": ["simple"],
    "equipment_a": [{"item": "leather_armor", "equipped": true}, {"item": "sickle", "equipped": true}, {"item": "dagger", "qty": 2}, {"item": "arcane_focus"}, {"item": "book"}, {"item": "scholars_pack"}],
    "gold_a": 15,
-   "spellcasting": {"ability": "cha", "list": "warlock", "prepared_caster": true, "pact_magic": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6}, "slots": {"1": {"1": 1}, "2": {"1": 2}, "3": {"2": 2}, "4": {"2": 2}, "5": {"3": 2}}},
+   "spellcasting": {"ability": "cha", "list": "warlock", "prepared_caster": true, "pact_magic": true, "cantrips": {"1": 2, "2": 2, "3": 2, "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 3, "10": 4}, "prepared": {"1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 10, "10": 10}, "slots": {"1": {"1": 1}, "2": {"1": 2}, "3": {"2": 2}, "4": {"2": 2}, "5": {"3": 2}, "6": {"3": 2}, "7": {"4": 2}, "8": {"4": 2}, "9": {"5": 2}, "10": {"5": 2}}},
    "levels": {
      "1": {"features": ["eldritch_invocations", "pact_magic"], "resources": {}},
      "2": {"features": ["magical_cunning"], "resources": {"magical_cunning": 1}},
      "3": {"features": ["subclass"], "resources": {"magical_cunning": 1}},
      "4": {"features": ["asi"], "resources": {"magical_cunning": 1}},
-     "5": {"features": [], "resources": {"magical_cunning": 1}}
+     "5": {"features": [], "resources": {"magical_cunning": 1}},
+     "6": {"features": [], "resources": {"magical_cunning": 1}},
+     "7": {"features": [], "resources": {"magical_cunning": 1}},
+     "8": {"features": ["asi"], "resources": {"magical_cunning": 1}},
+     "9": {"features": ["contact_patron"], "resources": {"magical_cunning": 1}},
+     "10": {"features": [], "resources": {"magical_cunning": 1}}
    },
-   "subclass": {"id": "fiend", "name": "Fiend Patron", "level": 3, "features": ["dark_ones_blessing", "fiend_spells"], "spells": {"3": ["burning_hands", "command", "scorching_ray", "suggestion"], "5": ["fireball", "stinking_cloud"]}},
+   "subclass": {"id": "fiend", "name": "Fiend Patron", "level": 3, "features": ["dark_ones_blessing", "fiend_spells"],
+     "spells": {"3": ["burning_hands", "command", "scorching_ray", "suggestion"], "5": ["fireball", "stinking_cloud"], "7": ["fire_shield", "wall_of_fire"], "9": ["geas", "insect_plague"]},
+     "levels": {
+       "6": {"features": ["dark_ones_own_luck"], "resources": {"dark_ones_own_luck": "cha"}},
+       "10": {"features": ["fiendish_resilience"]}
+     },
+     "picks": [
+       {"key": "fiendish_resilience", "level": 10, "count": {"10": 1}, "title": "Fiendish Resilience", "desc": "Rezistence vůči jednomu typu zranění; po dlouhém odpočinku jde změnit.", "options": [
+         {"id": "resilience_acid", "name": "Acid (kyselina)", "desc": "", "resist": ["acid"]},
+         {"id": "resilience_cold", "name": "Cold (chlad)", "desc": "", "resist": ["cold"]},
+         {"id": "resilience_fire", "name": "Fire (oheň)", "desc": "", "resist": ["fire"]},
+         {"id": "resilience_lightning", "name": "Lightning (blesk)", "desc": "", "resist": ["lightning"]},
+         {"id": "resilience_poison", "name": "Poison (jed)", "desc": "", "resist": ["poison"]},
+         {"id": "resilience_bludgeoning", "name": "Bludgeoning (drtivé)", "desc": "", "resist": ["bludgeoning"]},
+         {"id": "resilience_necrotic", "name": "Necrotic (nekrotické)", "desc": "", "resist": ["necrotic"]},
+         {"id": "resilience_piercing", "name": "Piercing (bodné)", "desc": "", "resist": ["piercing"]},
+         {"id": "resilience_psychic", "name": "Psychic (psychické)", "desc": "", "resist": ["psychic"]},
+         {"id": "resilience_radiant", "name": "Radiant (zářivé)", "desc": "", "resist": ["radiant"]},
+         {"id": "resilience_slashing", "name": "Slashing (sečné)", "desc": "", "resist": ["slashing"]},
+         {"id": "resilience_thunder", "name": "Thunder (hrom)", "desc": "", "resist": ["thunder"]}
+       ]}
+     ]},
    "picks": [
-     {"key": "invocations", "level": 1, "count": {"1": 1, "2": 3, "5": 5}, "title": "Eldritch Invocations", "options": [{"id": "agonizing_blast", "name": "Agonizing Blast", "desc": "Eldritch Blast: +Cha ke zranění každého paprsku.", "level": 2, "requires_spell": "eldritch_blast"}, {"id": "armor_of_shadows", "name": "Armor of Shadows", "desc": "Mage Armor na sebe bez slotu.", "at_will": ["mage_armor"]}, {"id": "ascendant_step", "name": "Ascendant Step", "desc": "Levitate na sebe bez slotu.", "level": 5, "at_will": ["levitate"]}, {"id": "devils_sight", "name": "Devil's Sight", "desc": "Vidíš v šeru i tmě (i kouzelné) do 120 stop.", "level": 2}, {"id": "eldritch_mind", "name": "Eldritch Mind", "desc": "Výhoda na záchrany kvůli koncentraci."}, {"id": "eldritch_smite", "name": "Eldritch Smite", "desc": "Zásah pact zbraní: slot za +1d8 a +1d8 za kruh, cíl padá (Huge a menší).", "level": 5, "requires": "pact_of_the_blade"}, {"id": "eldritch_spear", "name": "Eldritch Spear", "desc": "Eldritch Blast: dosah +30 stop za úroveň.", "level": 2, "requires_spell": "eldritch_blast"}, {"id": "fiendish_vigor", "name": "Fiendish Vigor", "desc": "False Life na sebe bez slotu.", "level": 2, "at_will": ["false_life"]}, {"id": "gaze_of_two_minds", "name": "Gaze of Two Minds", "desc": "Vnímáš smysly ochotného tvora – řeší DM.", "level": 5}, {"id": "gift_of_the_depths", "name": "Gift of the Depths", "desc": "Dýcháš pod vodou a plaveš, Water Breathing.", "level": 5, "at_will": ["water_breathing"]}, {"id": "mask_of_many_faces", "name": "Mask of Many Faces", "desc": "Disguise Self bez slotu.", "level": 2, "at_will": ["disguise_self"]}, {"id": "master_of_myriad_forms", "name": "Master of Myriad Forms", "desc": "Alter Self bez slotu.", "level": 5, "at_will": ["alter_self"]}, {"id": "misty_visions", "name": "Misty Visions", "desc": "Silent Image bez slotu.", "level": 2, "at_will": ["silent_image"]}, {"id": "one_with_shadows", "name": "One with Shadows", "desc": "V šeru nebo tmě Invisibility na sebe bez slotu.", "level": 5, "at_will": ["invisibility"]}, {"id": "otherworldly_leap", "name": "Otherworldly Leap", "desc": "Jump na sebe bez slotu.", "level": 2, "at_will": ["jump"]}, {"id": "pact_of_the_blade", "name": "Pact of the Blade", "desc": "Vyčaruješ obouruční meč; zbraně na blízko používáš podle Charismatu."}, {"id": "pact_of_the_chain", "name": "Pact of the Chain", "desc": "Find Familiar bez slotu, se zvláštní podobou.", "at_will": ["find_familiar"]}, {"id": "pact_of_the_tome", "name": "Pact of the Tome", "desc": "Tři cantripy a dva rituály 1. kruhu z libovolného seznamu."}, {"id": "repelling_blast", "name": "Repelling Blast", "desc": "Eldritch Blast odstrčí cíl o 10 stop.", "level": 2, "requires_spell": "eldritch_blast"}, {"id": "thirsting_blade", "name": "Thirsting Blade", "desc": "Extra Attack s pact zbraní.", "level": 5, "requires": "pact_of_the_blade"}]},
+     {"key": "invocations", "level": 1, "count": {"1": 1, "2": 3, "5": 5, "7": 6, "9": 7}, "title": "Eldritch Invocations", "options": [
+       {"id": "agonizing_blast", "name": "Agonizing Blast", "desc": "Eldritch Blast: +Cha ke zranění každého paprsku.", "level": 2, "requires_spell": "eldritch_blast"},
+       {"id": "armor_of_shadows", "name": "Armor of Shadows", "desc": "Mage Armor na sebe bez slotu.", "at_will": ["mage_armor"]},
+       {"id": "ascendant_step", "name": "Ascendant Step", "desc": "Levitate na sebe bez slotu.", "level": 5, "at_will": ["levitate"]},
+       {"id": "devils_sight", "name": "Devil's Sight", "desc": "Vidíš v šeru i tmě (i kouzelné) do 120 stop.", "level": 2},
+       {"id": "eldritch_mind", "name": "Eldritch Mind", "desc": "Výhoda na záchrany kvůli koncentraci."},
+       {"id": "eldritch_smite", "name": "Eldritch Smite", "desc": "Zásah pact zbraní: slot za +1d8 a +1d8 za kruh, cíl padá (Huge a menší).", "level": 5, "requires": "pact_of_the_blade"},
+       {"id": "eldritch_spear", "name": "Eldritch Spear", "desc": "Eldritch Blast: dosah +30 stop za úroveň.", "level": 2, "requires_spell": "eldritch_blast"},
+       {"id": "fiendish_vigor", "name": "Fiendish Vigor", "desc": "False Life na sebe bez slotu.", "level": 2, "at_will": ["false_life"]},
+       {"id": "gaze_of_two_minds", "name": "Gaze of Two Minds", "desc": "Vnímáš smysly ochotného tvora – řeší DM.", "level": 5},
+       {"id": "gift_of_the_depths", "name": "Gift of the Depths", "desc": "Dýcháš pod vodou a plaveš, Water Breathing.", "level": 5, "at_will": ["water_breathing"]},
+       {"id": "gift_of_the_protectors", "name": "Gift of the Protectors", "desc": "Kdo je zapsaný v Book of Shadows, klesne místo na 0 na 1 HP (jednou za dlouhý odpočinek, zapsaná je celá družina).", "level": 9, "requires": "pact_of_the_tome", "resources": {"gift_of_the_protectors": 1}},
+       {"id": "lifedrinker", "name": "Lifedrinker", "desc": "Jednou za tah zásah pact zbraní +1d6 nekroticky, psychicky nebo zářivě; léčení kostkou životů řeší DM.", "level": 9, "requires": "pact_of_the_blade"},
+       {"id": "mask_of_many_faces", "name": "Mask of Many Faces", "desc": "Disguise Self bez slotu.", "level": 2, "at_will": ["disguise_self"]},
+       {"id": "master_of_myriad_forms", "name": "Master of Myriad Forms", "desc": "Alter Self bez slotu.", "level": 5, "at_will": ["alter_self"]},
+       {"id": "misty_visions", "name": "Misty Visions", "desc": "Silent Image bez slotu.", "level": 2, "at_will": ["silent_image"]},
+       {"id": "one_with_shadows", "name": "One with Shadows", "desc": "V šeru nebo tmě Invisibility na sebe bez slotu.", "level": 5, "at_will": ["invisibility"]},
+       {"id": "otherworldly_leap", "name": "Otherworldly Leap", "desc": "Jump na sebe bez slotu.", "level": 2, "at_will": ["jump"]},
+       {"id": "pact_of_the_blade", "name": "Pact of the Blade", "desc": "Vyčaruješ obouruční meč; zbraně na blízko používáš podle Charismatu."},
+       {"id": "pact_of_the_chain", "name": "Pact of the Chain", "desc": "Find Familiar bez slotu, se zvláštní podobou.", "at_will": ["find_familiar"]},
+       {"id": "pact_of_the_tome", "name": "Pact of the Tome", "desc": "Tři cantripy a dva rituály 1. kruhu z libovolného seznamu."},
+       {"id": "repelling_blast", "name": "Repelling Blast", "desc": "Eldritch Blast odstrčí cíl o 10 stop.", "level": 2, "requires_spell": "eldritch_blast"},
+       {"id": "thirsting_blade", "name": "Thirsting Blade", "desc": "Extra Attack s pact zbraní.", "level": 5, "requires": "pact_of_the_blade"},
+       {"id": "visions_of_distant_realms", "name": "Visions of Distant Realms", "desc": "Arcane Eye bez slotu.", "level": 9, "at_will": ["arcane_eye"]},
+       {"id": "whispers_of_the_grave", "name": "Whispers of the Grave", "desc": "Speak with Dead bez slotu.", "level": 7, "at_will": ["speak_with_dead"]}
+     ]},
      {"key": "tome_cantrips", "level": 1, "count": {"1": 3}, "title": "Pact of the Tome: cantripy", "from": "cantrips:any", "if_feature": "pact_of_the_tome"},
      {"key": "tome_rituals", "level": 1, "count": {"1": 2}, "title": "Pact of the Tome: rituály 1. kruhu", "from": "rituals:1", "if_feature": "pact_of_the_tome"}
    ],
+   "always_spells": {"9": ["contact_other_plane"]},
+   "free_casts": {"contact_other_plane": {"9": 1}},
    "desc": "Smlouva s mocnou bytostí. d8 životů, Eldritch Blast, invokace, sloty se vrací krátkým odpočinkem."},
   {"id": "wizard",
    "name": "Wizard",
@@ -278,14 +480,23 @@
    "weapons": ["simple"],
    "equipment_a": [{"item": "dagger", "qty": 2}, {"item": "quarterstaff", "equipped": true}, {"item": "robe"}, {"item": "spellbook"}, {"item": "scholars_pack"}],
    "gold_a": 5,
-   "spellcasting": {"ability": "int", "list": "wizard", "prepared_caster": true, "spellbook": 6, "cantrips": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}}},
+   "spellcasting": {"ability": "int", "list": "wizard", "prepared_caster": true, "spellbook": 6, "cantrips": {"1": 3, "2": 3, "3": 3, "4": 4, "5": 4, "6": 4, "7": 4, "8": 4, "9": 4, "10": 5}, "prepared": {"1": 4, "2": 5, "3": 6, "4": 7, "5": 9, "6": 10, "7": 11, "8": 12, "9": 14, "10": 15}, "slots": {"1": {"1": 2}, "2": {"1": 3}, "3": {"1": 4, "2": 2}, "4": {"1": 4, "2": 3}, "5": {"1": 4, "2": 3, "3": 2}, "6": {"1": 4, "2": 3, "3": 3}, "7": {"1": 4, "2": 3, "3": 3, "4": 1}, "8": {"1": 4, "2": 3, "3": 3, "4": 2}, "9": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 1}, "10": {"1": 4, "2": 3, "3": 3, "4": 3, "5": 2}}},
    "levels": {
      "1": {"features": ["spellcasting", "ritual_adept", "arcane_recovery"], "resources": {"arcane_recovery": 1}},
      "2": {"features": ["scholar"], "resources": {"arcane_recovery": 1}},
      "3": {"features": ["subclass"], "resources": {"arcane_recovery": 1}},
      "4": {"features": ["asi"], "resources": {"arcane_recovery": 1}},
-     "5": {"features": ["memorize_spell"], "resources": {"arcane_recovery": 1}}
+     "5": {"features": ["memorize_spell"], "resources": {"arcane_recovery": 1}},
+     "6": {"features": [], "resources": {"arcane_recovery": 1}},
+     "7": {"features": [], "resources": {"arcane_recovery": 1}},
+     "8": {"features": ["asi"], "resources": {"arcane_recovery": 1}},
+     "9": {"features": [], "resources": {"arcane_recovery": 1}},
+     "10": {"features": [], "resources": {"arcane_recovery": 1}}
    },
-   "subclass": {"id": "evoker", "name": "Evoker", "level": 3, "features": ["evocation_savant", "potent_cantrip"]},
+   "subclass": {"id": "evoker", "name": "Evoker", "level": 3, "features": ["evocation_savant", "potent_cantrip"],
+     "levels": {
+       "6": {"features": ["sculpt_spells"]},
+       "10": {"features": ["empowered_evocation"]}
+     }},
    "desc": "Učenec arkánní magie. d6 životů, kouzla podle Inteligence, kniha kouzel."}
 ]

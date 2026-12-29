@@ -114,7 +114,12 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 			# U tvorů se skrytými HP (filtr viditelnosti) čísla chybí → nic neměnit.
 			if d.has("hp_max_after"):
 				if d.has("hp_max_before"):
-					c["hp_max_bonus"] = int(c.get("hp_max_bonus", 0)) + int(d["hp_max_after"]) - int(d["hp_max_before"])
+					# Bonus (Aid) končí se soubojem, úbytek (Life Drain) si postava odnese do dlouhého odpočinku.
+					var more := int(d["hp_max_after"]) - int(d["hp_max_before"])
+					if more < 0 or str(d.get("reason", "")) == "greater_restoration":
+						c["hp_max_drained"] = int(c.get("hp_max_drained", 0)) - more
+					else:
+						c["hp_max_bonus"] = int(c.get("hp_max_bonus", 0)) + more
 				c["hp_max"] = int(d["hp_max_after"])
 			if d.has("hp_after"):
 				c["hp"] = int(d["hp_after"])
@@ -166,11 +171,20 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 		EventTypes.EFFECT_ADDED:
 			var eff: Dictionary = d.get("effect", {}).duplicate(true)
 			c["effects"].append(eff)
+			if str(eff.get("kind", "")) == "dominated":
+				# Ovládnutý tvor hraje za toho, kdo ho ovládl; původní strana se schová a vrátí s koncem účinku.
+				if not c.has("own"):
+					c["own"] = {"side": c.get("side", "enemy"), "controller": c.get("controller", "dm")}
+				c["side"] = str(eff.get("side", c.get("side", "")))
+				c["controller"] = str(eff.get("controller", c.get("controller", "")))
 			state.data["next_eid"] = maxi(int(state.data.get("next_eid", 1)), int(eff.get("eid", 0)) + 1)
 		EventTypes.EFFECT_REMOVED:
 			var effs: Array = c.get("effects", [])
 			for i in range(effs.size() - 1, -1, -1):
 				if int(effs[i].get("eid", -1)) == int(d.get("eid", -2)):
+					if str(effs[i].get("kind", "")) == "dominated" and c.has("own"):
+						c.merge(c["own"], true)
+						c.erase("own")
 					effs.remove_at(i)
 		EventTypes.CONCENTRATION_STARTED:
 			c["concentration"] = {"spell_id": d.get("spell_id", ""), "name": d.get("name", "")}

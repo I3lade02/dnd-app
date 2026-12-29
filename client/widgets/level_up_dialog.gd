@@ -51,7 +51,7 @@ func _start() -> void:
 		if ch.has(k):
 			changes[k] = ch[k].duplicate()
 	changes["picks"] = ch.get("picks", {}).duplicate(true) if ch.get("picks", {}) is Dictionary else {}
-	if nl >= CharacterBuilder.ASI_LEVEL:
+	if CharacterBuilder.asi_count(cls, nl) > 0:
 		changes["asi"] = ch.get("asi", {}).duplicate()
 	if cls.get("spellcasting") is Dictionary:
 		for k in ["cantrips", "prepared"]:
@@ -83,8 +83,8 @@ func rebuild() -> void:
 	if sl_txt != "":
 		_line("Sloty kouzel: " + sl_txt, 14, Color(0.8, 0.65, 1.0))
 	_subclass(cls)
-	if nl == CharacterBuilder.ASI_LEVEL:
-		_asi()
+	if CharacterBuilder.asi_count(cls, nl) > CharacterBuilder.asi_count(cls, nl - 1):
+		_asi(cls)
 	_class_choices(cls, cand, d_new)
 	if cls.get("spellcasting") is Dictionary:
 		_spells(cls, cand)
@@ -113,7 +113,7 @@ func _features(cls: Dictionary, d_old: Dictionary, d_new: Dictionary) -> void:
 		var fs := str(f)
 		if fs.begins_with("subclass:"):
 			_line("• Podtřída: " + (str(hsc.get("name", "")) + " (homebrew)" if not hsc.is_empty() else fs.substr(9)))
-		elif not hsc.is_empty() and (cls.get("subclass", {}).get("features", []) as Array).has(fs):
+		elif not hsc.is_empty() and CharacterBuilder.subclass_features(cls.get("subclass", {}), 20).has(fs):
 			continue      # schopnosti SRD podtřídy místo homebrew se nezískají
 		else:
 			_line("• %s – %s" % [FeatureInfo.name_of(fs), FeatureInfo.desc_of(fs)])
@@ -157,25 +157,27 @@ func _option(label: String, items: Array, current: String, on_pick: Callable) ->
 	body.add_child(UITheme.hbox([UITheme.label(label, 14), ob]))
 
 
-func _asi() -> void:
-	# Ability Score Improvement: +2 jedné vlastnosti, nebo +1 dvěma (nejvýš 20).
+func _asi(cls: Dictionary) -> void:
+	# Ability Score Improvement: +2 jedné vlastnosti, nebo +1 dvěma (nejvýš 20). Dřívější zvýšení zůstávají.
 	var asi: Dictionary = changes["asi"]
-	var left := 2
+	var had: Dictionary = ch.get("asi", {}) if ch.get("asi", {}) is Dictionary else {}
+	var left := 2 * CharacterBuilder.asi_count(cls, nl)
 	for a in asi:
 		left -= int(asi[a])
 	_head("Zvýšení vlastností: rozděl 2 body (zbývá %d)" % left)
 	var row := HFlowContainer.new()
 	for ab in Ability.ABILITIES:
 		var base := int(ch.get("abilities", {}).get(ab, 10))
-		var add := int(asi.get(ab, 0))
+		var before := int(had.get(ab, 0))
+		var add := int(asi.get(ab, 0)) - before
 		var minus := UITheme.button("−", func():
-			asi[ab] = add - 1
+			asi[ab] = before + add - 1
 			if int(asi[ab]) <= 0:
 				asi.erase(ab)
 			rebuild())
 		minus.disabled = add <= 0
 		var plus := UITheme.button("+", func():
-			asi[ab] = add + 1
+			asi[ab] = before + add + 1
 			rebuild())
 		plus.disabled = left <= 0 or base + add >= 20
 		row.add_child(UITheme.hbox([UITheme.label("%s %d" % [str(Ability.ABILITY_NAMES[ab]), base + add], 14, UISkin.OK if add > 0 else UISkin.TEXT), minus, plus]))
@@ -237,9 +239,7 @@ func _spells(cls: Dictionary, cand: Dictionary) -> void:
 	if need_c > 0 and (need_c != ch.get("cantrips", []).size() or need_c != changes["cantrips"].size()):
 		_head("Cantripy: %d" % need_c)
 		body.add_child(PickGrid.make(PickGrid.spell_options(db, ids.call(0)), changes["cantrips"], need_c, rebuild, 3))
-	var pool: Array = []
-	for L in range(1, CharacterBuilder.max_spell_level(cls, nl) + 1):
-		pool.append_array(ids.call(L))
+	var pool := CharacterBuilder.spell_pool(cand, db)
 	var always := CharacterBuilder.always_prepared(cand, db)
 	if str(ch.get("class", "")) == "wizard":
 		var book: Array = changes["spellbook"]

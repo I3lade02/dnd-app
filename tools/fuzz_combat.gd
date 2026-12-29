@@ -87,7 +87,7 @@ func _hero(i: int) -> Dictionary:
 	if sp.has("lineages"):
 		var l = sp["lineages"]
 		over["lineage"] = str(_pick(l.keys())) if l is Dictionary else str(_pick(l).get("id", ""))
-	var lvl := rng.randi_range(1, 5)
+	var lvl := rng.randi_range(1, CharacterBuilder.MAX_LEVEL)
 	var ch := F.auto_choices(cls, str(sp["id"]), lvl, over)
 	var sc = db.klass(cls).get("spellcasting")
 	# Náhodné volby povolání a cantripy (metamagie, invokace, styl lovce…); když spolu nejdou, zůstanou ty první
@@ -111,8 +111,7 @@ func _hero(i: int) -> Dictionary:
 	# Náhodná kouzla místo prvních v abecedě
 	if sc is Dictionary:
 		var pool: Array = []
-		for L in range(1, CharacterBuilder.max_spell_level(db.klass(cls), lvl) + 1):
-			pool.append_array(db.spells_for_class(sc["list"], L).map(func(s): return str(s["id"])))
+		pool = CharacterBuilder.spell_pool(ch, db)
 		for k in range(pool.size() - 1, 0, -1):
 			var j := rng.randi_range(0, k)
 			var tmp = pool[k]
@@ -131,7 +130,7 @@ func _hero(i: int) -> Dictionary:
 			b["character"]["inventory"].append({"item": gear["id"], "qty": rng.randi_range(1, 3), "equipped": true, "attuned": rng.randf() < 0.8})
 		for _k in 2:
 			var sc2: Dictionary = _pick(db.all("spells"))
-			if Items.scroll_ok(sc2) and int(sc2["level"]) <= 3:
+			if Items.scroll_ok(sc2) and int(sc2["level"]) <= CharacterBuilder.MAX_SPELL_CIRCLE:
 				b["character"]["inventory"].append({"item": "scroll:" + str(sc2["id"]), "qty": 1})
 		var wp: Dictionary = _pick(db.all("weapons"))
 		var mk := str(_pick(Items.WEAPON_MODS.keys()))
@@ -150,7 +149,7 @@ func _hero(i: int) -> Dictionary:
 		# Navíc pár kouzel mimo volby (i z cizích seznamů), aby se vystřídala všechna.
 		for _k in 6:
 			var s2: Dictionary = _pick(db.all("spells"))
-			if int(s2.get("level", 0)) <= 3 and s2.get("classes", []).size() > 0 and not c["spells"].has(s2["id"]):
+			if int(s2.get("level", 0)) <= CharacterBuilder.MAX_SPELL_CIRCLE and s2.get("classes", []).size() > 0 and not c["spells"].has(s2["id"]):
 				c["spells"].append(s2["id"])
 	return c
 
@@ -474,6 +473,8 @@ func _random_action(eng: RulesEngine, st: CombatState, c: Dictionary) -> Diction
 			var a := {"type": t}
 			if str(ClassActions.DEFS[t].get("target", "")) != "":
 				a["target_id"] = str(_pick(all)["id"])
+			if t == "points_to_slot" and rng.randf() < 0.7:
+				a["slot_level"] = rng.randi_range(1, 5)
 			if t == "wild_shape":
 				var forms := ClassActions.wild_forms(db, int(c.get("level", 1)))
 				if forms.size() > 0:
@@ -531,18 +532,25 @@ func _attack(st: CombatState, c: Dictionary, tgt: Dictionary) -> Dictionary:
 
 func _cast(eng: RulesEngine, st: CombatState, c: Dictionary, tgt: Dictionary, all: Array) -> Dictionary:
 	var sid := str(_pick(c["spells"]))
+	var div := Creature.has_feature(c, "divine_intervention") and rng.randf() < 0.2
+	if div:
+		sid = str(_pick(db.all("spells").filter(func(s): return s.get("classes", []).has("cleric") and int(s["level"]) > 0))["id"])
 	var sp := db.spell(sid)
 	if sp.is_empty():
 		return {}
 	var lvl := int(sp.get("level", 0))
-	var slot := 0 if lvl == 0 else rng.randi_range(lvl, 3)
+	var slot := 0 if lvl == 0 else rng.randi_range(lvl, CharacterBuilder.MAX_SPELL_CIRCLE)
 	var a := {"type": "cast", "spell_id": sid, "slot_level": slot}
+	if div:
+		a["intervention"] = true
 	if rng.randf() < 0.2:
 		a["free"] = true
 	if rng.randf() < 0.15:
 		a = {"type": "cast", "spell_id": sid, "repeat": true}
 	elif rng.randf() < 0.3 and MagicAction.METAMAGIC.keys().any(func(m): return Creature.has_feature(c, "metamagic_" + str(m))):
 		a["metamagic"] = str(_pick(MagicAction.METAMAGIC.keys()))
+		if MagicAction.mm_limit(c) > 1 and rng.randf() < 0.5:
+			a["metamagic"] += "+" + str(_pick(MagicAction.METAMAGIC.keys()))
 		if a["metamagic"] == "transmuted" and rng.randf() < 0.8:
 			a["damage_type"] = str(_pick(MagicAction.TRANSMUTE))
 	if Creature.has_feature(c, "metamagic_empowered") and rng.randf() < 0.4:

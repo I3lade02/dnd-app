@@ -96,7 +96,7 @@ func _smoke(sp: Dictionary, choice: String) -> void:
 	var cls: Array = sp.get("classes", [])
 	var w := F.pc("sorcerer", "w", [4, 4], 5)
 	w["spells"] = [sid]
-	w["slots"] = {"1": {"max": 4, "current": 4}, "2": {"max": 3, "current": 3}, "3": {"max": 2, "current": 2}}
+	w["slots"] = {"1": {"max": 4, "current": 4}, "2": {"max": 3, "current": 3}, "3": {"max": 2, "current": 2}, "4": {"max": 1, "current": 1}, "5": {"max": 1, "current": 1}}
 	if str(sp.get("resource_cost", "")) != "":
 		w["resources"][str(sp["resource_cost"])] = {"max": 3, "current": 3}
 	var ally := F.hero("a", [4, 5], {"hp": 5})
@@ -114,6 +114,8 @@ func _smoke(sp: Dictionary, choice: String) -> void:
 	var mode := str(sp["target"].get("mode", "creature"))
 	var tries: Array = []
 	var base := {"type": "cast", "spell_id": sid, "slot_level": int(sp.get("level", 0))}
+	if str(sp.get("options", "")) == "beasts":
+		base["option"] = "rat"
 	if mode == "self":
 		tries = [base.merged({"targets": ["w"]})]
 	elif mode == "creature":

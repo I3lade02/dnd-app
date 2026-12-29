@@ -455,7 +455,7 @@ static func _advance(eng, st: CombatState, me: Dictionary, foes: Array, reach: D
 	var stop := {"type": "end_turn"}
 	var has_action := int(me.get("turn", {}).get("action", 0)) > 0
 	var dodge := {"type": "dodge"} if has_action and ok(eng, st, cid, {"type": "dodge"}) else stop
-	if Conditions.has(me, "grappled") and ok(eng, st, cid, {"type": "escape_grapple"}):
+	if not StandardActions.escape_from(me).is_empty() and ok(eng, st, cid, {"type": "escape_grapple"}):
 		return {"type": "escape_grapple"}
 	if MonsterTraits.is_burning(me) and ok(eng, st, cid, {"type": "extinguish"}):
 		return {"type": "extinguish"}

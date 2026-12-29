@@ -31,7 +31,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 
 static func plan_path(state: CombatState, actor: Dictionary, action: Dictionary) -> Dictionary:
 	# Vrací {path: [[x,y]...] (bez startu), cost: ft} nebo {error}.
-	var g := state.grid()
+	var g := state.grid_for(actor)
 	var start := Creature.pos(actor)
 	var n := Creature.size_cells(actor)
 	var occ := state.occupancy_for(actor)
@@ -88,7 +88,7 @@ static func _ends_in_occupied(occ: Dictionary, cell: Vector2i, n: int) -> bool:
 
 static func reachable_cells(state: CombatState, actor: Dictionary) -> Dictionary:
 	# Pro UI: kam se tvor může přesunout (Vector2i -> cost), jen buňky kde lze zastavit.
-	var g := state.grid()
+	var g := state.grid_for(actor)
 	var occ := state.occupancy_for(actor)
 	var n := Creature.size_cells(actor)
 	var r := g.reachable(Creature.pos(actor), int(actor.get("turn", {}).get("move_left", 0)), n, occ, Conditions.has(actor, "prone"),
@@ -153,6 +153,8 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 	var c := state.creature(cid)
 	if c.is_empty() or not Creature.is_active(c):
 		return CONT
+	if state.current_id() == cid:
+		eng.one_thing(state, ctx, cid, "move_left")
 	# Pokračování po příležitostném útoku: zastav, pokud mover spadl, byl odstrčen nebo má rychlost 0.
 	if step.has("expect"):
 		var exp := TacticalGrid.v2i(step["expect"])
@@ -178,7 +180,7 @@ static func _walk(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 			steps.append(cont)
 			ctx.push_front(steps)
 			return CONT
-	var g := state.grid()
+	var g := state.grid_for(c)
 	var n := Creature.size_cells(c)
 	var occ := state.occupancy_for(c)
 	var crawl := Conditions.has(c, "prone")

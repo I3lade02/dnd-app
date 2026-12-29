@@ -1,6 +1,6 @@
 # zones.gd – oblasti kouzel, které zůstávají na mapě (Darkness, Fog Cloud, Web, Grease, Spike Growth, Moonbeam…).
 # Zóna leží v souboji: combat.zones[id] = {id, spell_id, name, source_id, slot, cells: [[x, y]…], obscure, difficult, silence, overgrown,
-#   enter, start, end, per_5ft, color, ends}. Vznikne sesláním (spell.zone), zmizí s koncentrací, novým sesláním nebo rukou DM.
+#   solid, enemies, enter, start, end, per_5ft, color, ends}. Vznikne sesláním (spell.zone), zmizí s koncentrací, novým sesláním nebo rukou DM.
 # obscure: "heavy" (mlha – nevidí nikdo dovnitř, ven ani skrz) | "dark" (magická tma – totéž, jen Devil's Sight a truesight ji prohlédnou)
 class_name Zones
 extends RefCounted
@@ -30,6 +30,7 @@ static func make(sp: Dictionary, caster_id: String, slot: int, cells: Array, id:
 	var z: Dictionary = sp["zone"]
 	return {"id": id, "spell_id": str(sp.get("id", "")), "name": str(sp.get("name", "")), "source_id": caster_id, "slot": slot, "cells": cells,
 		"obscure": str(z.get("obscure", "")), "difficult": bool(z.get("difficult", false)), "silence": bool(z.get("silence", false)), "overgrown": bool(z.get("overgrown", false)),
+		"solid": bool(z.get("solid", false)), "enemies": bool(z.get("enemies", false)),
 		"enter": bool(z.get("enter", false)), "start": bool(z.get("start", false)), "end": bool(z.get("end", false)),
 		"per_5ft": z.get("per_5ft", {}).duplicate(), "color": str(z.get("color", "#8899aa")),
 		"ends": {"type": "concentration", "of": caster_id} if concentration else {"type": "long"}}
@@ -126,7 +127,12 @@ static func trigger_steps(state: CombatState, cid: String, when: String) -> Arra
 	var c := state.creature(cid)
 	if not Creature.is_active(c):
 		return []
-	return at(state, Creature.footprint(c)).filter(func(z): return bool(z.get(when, false))).map(func(z): return hit_step(z, cid))
+	return at(state, Creature.footprint(c)).filter(func(z): return bool(z.get(when, false)) and applies(state, z, c)).map(func(z): return hit_step(z, cid))
+
+
+static func applies(state: CombatState, z: Dictionary, c: Dictionary) -> bool:
+	# Zóny jen proti nepřátelům sesilatele (Guardian of Faith, Faithful Hound, Conjure Elemental).
+	return not bool(z.get("enemies", false)) or Creature.is_hostile(state.creature(str(z.get("source_id", ""))), c)
 
 
 static func entered(state: CombatState, c: Dictionary, from: Vector2i, to: Vector2i) -> Array:
@@ -134,7 +140,7 @@ static func entered(state: CombatState, c: Dictionary, from: Vector2i, to: Vecto
 	var before := Creature.footprint(c, from)
 	var out: Array = []
 	for z in at(state, Creature.footprint(c, to)):
-		if bool(z.get("enter", false)):
+		if bool(z.get("enter", false)) and applies(state, z, c):
 			var cs := cell_set(z)
 			if not before.any(func(x): return cs.has(x)):
 				out.append(z)

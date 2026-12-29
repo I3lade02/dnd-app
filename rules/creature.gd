@@ -78,8 +78,17 @@ static func is_down(c: Dictionary) -> bool:
 
 
 static func is_active(c: Dictionary) -> bool:
-	# Stojí na nohou a může jednat (ne mrtvý, ne na 0 HP).
-	return not is_dead(c) and not is_down(c)
+	# Stojí na nohou a může jednat (ne mrtvý, ne na 0 HP, ne vyhnaný do jiné sféry).
+	return not is_dead(c) and not is_down(c) and not has_effect(c, "banished")
+
+
+static func untouchable(c: Dictionary) -> String:
+	# Proč na tvora nejde nijak působit ("" = jde): Banishment, Resilient Sphere.
+	if has_effect(c, "banished"):
+		return "%s je v jiné sféře (Banishment)." % c.get("name", "")
+	if has_effect(c, "sealed"):
+		return "%s je v neproniknutelné kouli (Resilient Sphere)." % c.get("name", "")
+	return ""
 
 
 static func is_bloodied(c: Dictionary) -> bool:
@@ -89,7 +98,7 @@ static func is_bloodied(c: Dictionary) -> bool:
 
 static func blocks_space(c: Dictionary) -> bool:
 	# Mrtví tvorové neblokují pohyb (jsou to předměty). Jezdec stojí v prostoru svého oře.
-	return not is_dead(c) and not c.has("mount")
+	return not is_dead(c) and not c.has("mount") and not has_effect(c, "banished")
 
 
 static func is_hostile(a: Dictionary, b: Dictionary) -> bool:
@@ -166,7 +175,8 @@ static func current_speed(c: Dictionary) -> int:
 	var sp := base - 5 * Conditions.exhaustion_level(c)
 	# Snížení rychlosti: efekty stejného jména se neskládají (max), různé se sčítají.
 	var by_name := {}
-	for e in effects_of(c, "speed_penalty"):
+	var free := has_effect(c, "free_move")      # Freedom of Movement: magie rychlost nesníží
+	for e in ([] if free else effects_of(c, "speed_penalty")):
 		var n: String = e.get("name", "x")
 		by_name[n] = maxi(int(by_name.get(n, 0)), int(e.get("value", 0)))
 	for n in by_name:
@@ -179,7 +189,7 @@ static func current_speed(c: Dictionary) -> int:
 		sp += int(plus[n])
 	if has_effect(c, "haste"):
 		sp *= 2
-	if has_effect(c, "slow") or has_effect(c, "speed_half"):
+	if not free and (has_effect(c, "slow") or has_effect(c, "speed_half")):
 		sp = int(sp / 2)
 	return maxi(0, sp)
 
@@ -233,7 +243,7 @@ static func turn_value(c: Dictionary, key: String, default_value = 0):
 
 
 static func has_reaction(c: Dictionary) -> bool:
-	return int(c.get("turn", {}).get("reaction", 1)) > 0 and not Conditions.is_incapacitated(c) and is_active(c) and not has_effect(c, "slow")
+	return int(c.get("turn", {}).get("reaction", 1)) > 0 and not Conditions.is_incapacitated(c) and is_active(c) and not has_effect(c, "slow") and not has_effect(c, "confusion")
 
 
 static func flag(state_turn_id: int, c: Dictionary, key: String) -> bool:

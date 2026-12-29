@@ -13,6 +13,7 @@ const START := 480              # kampaň začíná dne 1 v 8:00
 const MIN_MINUTES := 10         # kratší účinky končí se soubojem
 const SKIP := ["mage_armor", "light", "mark", "aid"]      # řeší se jinde, nebo platí jen na nepřítele
 const EID := -100
+const ENDS_WITH_FIGHT := ["polymorph", "dominate_beast", "dominate_person", "telekinesis"]      # po souboji si je ohlídá DM
 
 
 # --- Čas ------------------------------------------------------------------------------------
@@ -85,21 +86,21 @@ static func collect(cr: Dictionary, creatures: Dictionary, clock: int, db) -> Ar
 			continue
 		var conc := str(ends.get("of", "")) if str(ends.get("type", "")) == "concentration" else ""
 		var until := _until(e, sp, clock)
-		if until == 0 or sp.has("zone") or not _still(creatures, conc, sid):
+		if until == 0 or sp.has("zone") or SpellEffects.is_summon(sp) or ["polymorphed", "dominated", "banished", "sealed"].has(str(e.get("kind", ""))) or not _still(creatures, conc, sid):
 			continue
 		entry.call(sid, str(e.get("source_id", conc)), sp, until, conc)["effects"].append(_bare(e))
 	for x in cr.get("conditions", []):
 		var of := str(x.get("ends", {}).get("of", "")) if str(x.get("ends", {}).get("type", "")) == "concentration" else ""
 		var sid2 := str(creatures.get(of, {}).get("concentration", {}).get("spell_id", ""))
 		var sp2: Dictionary = db.get_def("spells", sid2) if sid2 != "" else {}
-		if of == "" or sp2.is_empty() or _until(x, sp2, clock) == 0 or not _still(creatures, of, sid2):
+		if of == "" or sp2.is_empty() or sp2.has("zone") or _until(x, sp2, clock) == 0 or not _still(creatures, of, sid2):
 			continue
 		var c2: Dictionary = x.duplicate(true)
 		c2.erase("until")
 		entry.call(sid2, of, sp2, _until(x, sp2, clock), of)["conditions"].append(c2)
 	# Soustředění na něco, co na sesilateli samotném není vidět (kouzlo na spojenci, neviditelný sluha…)
 	var osp: Dictionary = db.get_def("spells", own_conc) if own_conc != "" else {}
-	if not osp.is_empty() and minutes(osp) != 0 and not osp.has("zone"):
+	if not osp.is_empty() and minutes(osp) != 0 and not osp.has("zone") and not SpellEffects.is_summon(osp) and not ENDS_WITH_FIGHT.has(own_conc):
 		var me := str(cr["id"])
 		if not by.has(own_conc + "|" + me):
 			entry.call(own_conc, me, osp, int(cr["concentration"].get("until", clock + minutes(osp))), me)

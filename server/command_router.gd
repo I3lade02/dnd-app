@@ -1456,7 +1456,7 @@ static func _refilled(src: Dictionary) -> Dictionary:
 
 
 static func _regain_slots(slots: Dictionary, budget: int) -> int:
-	# Vrátí sloty v součtu kruhů nejvýš budget (od nejvyššího kruhu); vrací, kolik kruhů obnovil.
+	# Vrátí sloty v součtu kruhů nejvýš budget (od nejvyššího kruhu, nejvýš 5.); vrací, kolik kruhů obnovil.
 	var used := 0
 	var keys: Array = slots.keys()
 	keys.sort_custom(func(a, b): return int(a) > int(b))
@@ -1479,6 +1479,19 @@ static func _short_rest_magic(c: Dictionary, d: Dictionary, res: Dictionary, db:
 	if feats.has("arcane_recovery") and int(res.get("arcane_recovery", {}).get("current", 0)) > 0:
 		if _regain_slots(slots, int(ceil(lvl / 2.0))) > 0:
 			res["arcane_recovery"]["current"] = 0
+	if feats.has("natural_recovery") and int(res.get("natural_recovery_slots", {}).get("current", 0)) > 0:
+		if _regain_slots(slots, int(ceil(lvl / 2.0))) > 0:
+			res["natural_recovery_slots"]["current"] = 0
+	if feats.has("tireless"):
+		# Tireless (Ranger 10): krátký odpočinek sníží vyčerpání o jeden stupeň.
+		var rest: Array = []
+		for x in c.get("conditions", []):
+			if x is Dictionary and str(x.get("id", "")) == "exhaustion":
+				if int(x.get("level", 1)) <= 1:
+					continue
+				x["level"] = int(x["level"]) - 1
+			rest.append(x)
+		c["conditions"] = rest
 	c["slots"] = slots
 	if feats.has("font_of_inspiration") and res.has("bardic_inspiration"):
 		res["bardic_inspiration"]["current"] = int(res["bardic_inspiration"].get("max", 0))

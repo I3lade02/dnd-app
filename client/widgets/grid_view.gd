@@ -1033,6 +1033,8 @@ func _draw_token(c: Dictionary, font: Font, cz: float) -> void:
 		col.a = 0.45
 	if Conditions.has(c, "invisible"):
 		col.a = minf(col.a, 0.6)
+	if Creature.has_effect(c, "banished"):
+		col.a = 0.2
 	# Stín, okraj v barvě strany a portrét (chybí-li obrázek, jen barevné kolečko s iniciálami)
 	var ptex := UISkin.portrait_texture(str(c.get("portrait", "")))
 	draw_circle(center + Vector2(2, 3), rad, Color(0, 0, 0, 0.35))

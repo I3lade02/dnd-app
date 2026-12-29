@@ -9,6 +9,8 @@ const NAMES := {
 	"ensnaring_strike": "Ensnaring Strike", "stunning_strike": "Stunning Strike", "cunning_trip": "Cunning Strike: Trip",
 	"cunning_poison": "Cunning Strike: Poison", "cunning_withdraw": "Cunning Strike: Withdraw",
 	"open_hand_topple": "Open Hand: Topple", "open_hand_push": "Open Hand: Push", "open_hand_addle": "Open Hand: Addle",
+	"cunning_stealth": "Cunning Strike: Stealth Attack", "brutal_forceful": "Brutal Strike: Forceful Blow", "brutal_hamstring": "Brutal Strike: Hamstring Blow",
+	"tactical_push": "Tactical Master: Push", "tactical_sap": "Tactical Master: Sap", "tactical_slow": "Tactical Master: Slow",
 	"eldritch_smite": "Eldritch Smite", "fires_burn": "Fire's Burn", "frosts_chill": "Frost's Chill", "hills_tumble": "Hill's Tumble",
 }
 const DESC := {
@@ -20,6 +22,12 @@ const DESC := {
 	"cunning_trip": "Za 1d6 Sneak Attacku: záchrana DEX, jinak Prone (Large a menší).",
 	"cunning_poison": "Za 1d6 Sneak Attacku: záchrana CON, jinak Poisoned (na konci tahu záchrana znovu).",
 	"cunning_withdraw": "Za 1d6 Sneak Attacku: pohyb o polovinu rychlosti bez příležitostných útoků.",
+	"cunning_stealth": "Za 1d6 Sneak Attacku: útok ze skrytí tě neodhalí, když tah skončíš aspoň za ¾ krytím.",
+	"brutal_forceful": "S Reckless Attack: vzdáš se výhody, zásah +1d10, cíl odletí o 15 stop a ty se pohneš o polovinu rychlosti. Jednou za tah.",
+	"brutal_hamstring": "S Reckless Attack: vzdáš se výhody, zásah +1d10 a rychlost cíle −15 stop. Jednou za tah.",
+	"tactical_push": "Místo mistrovství zbraně: cíl (Large a menší) odletí o 10 stop.",
+	"tactical_sap": "Místo mistrovství zbraně: cíl má nevýhodu na příští útok.",
+	"tactical_slow": "Místo mistrovství zbraně: rychlost cíle −10 stop.",
 	"open_hand_topple": "Flurry of Blows: záchrana DEX, jinak Prone.",
 	"open_hand_push": "Flurry of Blows: záchrana STR, jinak odstrčení o 15 stop.",
 	"open_hand_addle": "Flurry of Blows: cíl nemůže dělat příležitostné útoky.",
@@ -35,7 +43,8 @@ static func known(c: Dictionary) -> Array:
 	for s in SMITES:
 		if c.get("spells", []).has(s):
 			out.append(s)
-	for f in [["stunning_strike", ["stunning_strike"]], ["cunning_strike", ["cunning_trip", "cunning_poison", "cunning_withdraw"]],
+	for f in [["stunning_strike", ["stunning_strike"]], ["cunning_strike", ["cunning_trip", "cunning_poison", "cunning_withdraw"]], ["supreme_sneak", ["cunning_stealth"]],
+			["brutal_strike", ["brutal_forceful", "brutal_hamstring"]], ["tactical_master", ["tactical_push", "tactical_sap", "tactical_slow"]],
 			["open_hand_technique", ["open_hand_topple", "open_hand_push", "open_hand_addle"]],
 			["eldritch_smite", ["eldritch_smite"]], ["fires_burn", ["fires_burn"]], ["frosts_chill", ["frosts_chill"]], ["hills_tumble", ["hills_tumble"]]]:
 		if Creature.has_feature(c, f[0]):
@@ -59,6 +68,11 @@ static func block(eng, state: CombatState, c: Dictionary, id: String) -> String:
 			return "V jednom tahu lze utratit jen jeden slot kouzla."
 		if Creature.spell_slots_available(c, _level(eng, id)).is_empty():
 			return "Nemáš volný slot."
+	elif id.begins_with("brutal_"):
+		if not Creature.has_effect(c, "reckless"):
+			return "Nejdřív Reckless Attack."
+		if eng.flag(state, c["id"], "brutal_used"):
+			return "Brutal Strike jen jednou za tah."
 	elif id == "eldritch_smite":
 		if eng.flag(state, c["id"], "esmite_used"):
 			return "Eldritch Smite jen jednou za tah."
@@ -95,8 +109,12 @@ static func fits(id: String, atk: Dictionary, t: Dictionary, mode: String, sneak
 			return bool(atk.get("monk", false))
 		"cunning_trip":
 			return sneak and large
-		"cunning_poison", "cunning_withdraw":
+		"cunning_poison", "cunning_withdraw", "cunning_stealth":
 			return sneak
+		"brutal_forceful", "brutal_hamstring":
+			return str(atk.get("ability", "")) == "str" and weapon
+		"tactical_push", "tactical_sap", "tactical_slow":
+			return str(atk.get("mastery", "")) != ""
 		"open_hand_topple", "open_hand_push", "open_hand_addle":
 			return mode == "flurry"
 		"hills_tumble":
@@ -130,6 +148,8 @@ static func pay(eng, state: CombatState, ctx: ResolutionContext, c: Dictionary, 
 	if id == "stunning_strike":
 		eng.spend(state, ctx, cid, "res:focus")
 		eng.set_flag(state, ctx, cid, "stun_used")
+	elif id.begins_with("brutal_"):
+		eng.set_flag(state, ctx, cid, "brutal_used")
 	elif ["fires_burn", "frosts_chill", "hills_tumble"].has(id):
 		eng.spend(state, ctx, cid, "res:giant_ancestry")
 	return 0
@@ -150,6 +170,8 @@ static func damage_parts(t: Dictionary, applied: Array) -> Array:
 				out.append({"dice": "%dd6" % slot, "bonus": 0, "type": "radiant"})
 			"eldritch_smite":
 				out.append({"dice": "%dd8" % (1 + slot), "bonus": 0, "type": "force"})
+			"brutal_forceful", "brutal_hamstring":
+				out.append({"dice": "1d10", "bonus": 0, "type": "weapon"})
 			"fires_burn":
 				out.append({"dice": "1d10", "bonus": 0, "type": "fire"})
 			"frosts_chill":
@@ -198,6 +220,12 @@ static func after_steps(eng, state: CombatState, a: Dictionary, t: Dictionary, a
 						"extra": {"repeat_save": {"ability": "con", "dc": dc, "label": nm}}}]}))
 			"cunning_withdraw":
 				out.append({"op": "std.withdraw", "cid": aid, "label": nm})
+			"brutal_forceful":
+				out.append({"op": "move.forced", "cid": tid, "from": aid, "cells": 3, "reason": "push"})
+				out.append({"op": "std.withdraw", "cid": aid, "label": nm})
+			"brutal_hamstring":
+				out.append({"op": "effect.add", "target": tid, "kind": "speed_penalty", "fields": {"name": "Hamstring Blow", "value": 15,
+					"source_id": aid, "ends": eng.ends_start_next(state, aid)}})
 			"open_hand_topple":
 				out.append(sv.merged({"ability": "dex", "dc": 8 + pb + Creature.amod(a, "wis"),
 					"on_fail": [{"op": "cond.add", "target": tid, "condition": "prone", "source": aid}]}))

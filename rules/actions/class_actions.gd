@@ -7,7 +7,7 @@ extends RefCounted
 const CONT := 0
 const PAUSE := 1
 
-# cost: "bonus" | "" ; res: zdroj, amount: kolik; feature: co musí tvor mít; target: "ally" | "other" | ""
+# cost: "bonus" | "action" | "" ; res: zdroj, amount: kolik; feature: co musí tvor mít; target: "ally" | "other" | ""
 const DEFS := {
 	"rage": {"name": "Rage", "cost": "bonus", "res": "rage", "feature": "rage", "tip": "Rezistence vůči fyzickému zranění, +zranění útoky Silou, výhoda na Sílu. Nelze sesílat."},
 	"rage_extend": {"name": "Prodloužit Rage", "cost": "bonus", "feature": "rage", "tip": "Rage vydrží další kolo i bez útoku."},
@@ -17,12 +17,14 @@ const DEFS := {
 	"sacred_weapon": {"name": "Sacred Weapon", "cost": "", "res": "channel_divinity", "feature": "sacred_weapon", "tip": "Útoky na blízko +Charisma na zásah (10 minut)."},
 	"bardic_inspiration": {"name": "Bardic Inspiration", "cost": "bonus", "res": "bardic_inspiration", "feature": "bardic_inspiration", "target": "other", "range": 60, "tip": "Spojenec dostane kostku, kterou přidá k neúspěšnému hodu."},
 	"font_of_inspiration": {"name": "Slot za Inspiraci", "cost": "", "feature": "font_of_inspiration", "tip": "Utratí nejnižší slot a vrátí jednu Bardic Inspiration."},
-	"patient_defense": {"name": "Patient Defense", "cost": "bonus", "res": "focus", "feature": "monks_focus", "tip": "Disengage a Dodge za 1 Focus."},
+	"patient_defense": {"name": "Patient Defense", "cost": "bonus", "res": "focus", "feature": "monks_focus", "tip": "Disengage a Dodge za 1 Focus; od 10. úrovně i dočasné HP (dvě kostky bojových umění)."},
 	"step_of_the_wind": {"name": "Step of the Wind", "cost": "bonus", "res": "focus", "feature": "monks_focus", "tip": "Disengage a Dash za 1 Focus."},
 	"uncanny_metabolism": {"name": "Uncanny Metabolism", "cost": "", "res": "uncanny_metabolism", "feature": "uncanny_metabolism", "tip": "V 1. kole: všechny Focus Points zpět a léčení (kostka bojových umění + úroveň)."},
-	"innate_sorcery": {"name": "Innate Sorcery", "cost": "bonus", "res": "innate_sorcery", "feature": "innate_sorcery", "tip": "Minutu: DC kouzel +1 a výhoda na útoky kouzlem."},
+	"innate_sorcery": {"name": "Innate Sorcery", "cost": "bonus", "res": "innate_sorcery", "feature": "innate_sorcery", "tip": "Minutu: DC kouzel +1 a výhoda na útoky kouzlem. Od 7. úrovně jde po vyčerpání za 2 Sorcery Points."},
 	"slot_to_points": {"name": "Slot → body", "cost": "", "feature": "font_of_magic", "tip": "Utratí nejnižší slot za tolik Sorcery Points, jaký má kruh."},
-	"points_to_slot": {"name": "Body → slot", "cost": "bonus", "res": "sorcery_points", "amount": 2, "feature": "font_of_magic", "tip": "2 body za slot 1. kruhu."},
+	"points_to_slot": {"name": "Body → slot", "cost": "bonus", "res": "sorcery_points", "amount": 2, "feature": "font_of_magic", "tip": "Slot za Sorcery Points: 1. kruh 2, 2. kruh 3, 3. kruh 5, 4. kruh 6, 5. kruh 7."},
+	"wholeness_of_body": {"name": "Wholeness of Body", "cost": "bonus", "res": "wholeness_of_body", "feature": "wholeness_of_body", "tip": "Vyléčíš si kostku bojových umění + Moudrost."},
+	"tireless": {"name": "Tireless", "cost": "action", "res": "tireless", "feature": "tireless", "tip": "1d8 + Moudrost dočasných HP."},
 	"wild_shape": {"name": "Wild Shape", "cost": "bonus", "res": "wild_shape", "feature": "wild_shape", "tip": "Podoba zvířete: jeho útoky, rychlost a AC, tvoje HP a dočasné HP podle úrovně."},
 	"wild_shape_end": {"name": "Zpět do své podoby", "cost": "bonus", "feature": "wild_shape", "tip": "Ukončí Wild Shape."},
 	"wild_resurgence": {"name": "Slot → Wild Shape", "cost": "", "feature": "wild_resurgence", "tip": "Bez použití Wild Shape: utratí nejnižší slot za jedno použití (jednou za tah)."},
@@ -30,7 +32,10 @@ const DEFS := {
 	"large_form": {"name": "Large Form", "cost": "bonus", "res": "large_form", "feature": "large_form", "tip": "10 minut: rychlost +10 stop a výhoda na ověření Síly."},
 }
 # Zvířata pro Wild Shape: druidova úroveň → nejvyšší CR (bez létání do 8. úrovně).
-const WILD_CR := {2: 0.25, 4: 0.5}
+const WILD_CR := {2: 0.25, 4: 0.5, 8: 1.0}
+const WILD_FLY := 8
+# Font of Magic: kruh → [cena v bodech, nejnižší úroveň]
+const SLOT_COST := {1: [2, 2], 2: [3, 3], 3: [5, 5], 4: [6, 7], 5: [7, 9]}
 
 
 static func has(t: String) -> bool:
@@ -64,9 +69,26 @@ static func wild_forms(db, level: int) -> Array:
 	if db == null:
 		return out
 	for m in db.all("monsters"):
-		if str(m.get("type", "")).begins_with("beast") and Ability.cr_value(m.get("cr", "0")) <= cr and not m.get("speed", {}).has("fly"):
+		if str(m.get("type", "")).begins_with("beast") and Ability.cr_value(m.get("cr", "0")) <= cr and (level >= WILD_FLY or not m.get("speed", {}).has("fly")):
 			out.append(m)
 	return out
+
+
+static func slot_options(c: Dictionary) -> Array:
+	# Kruhy, na které jde teď směnit Sorcery Points: volné místo ve slotech, dost bodů a úroveň.
+	var out: Array = []
+	var pts := int(c.get("resources", {}).get("sorcery_points", {}).get("current", 0))
+	for k in SLOT_COST:
+		var s: Dictionary = c.get("slots", {}).get(str(k), {})
+		if not s.is_empty() and int(s.get("current", 0)) < int(s.get("max", 0)) and pts >= int(SLOT_COST[k][0]) and int(c.get("level", 1)) >= int(SLOT_COST[k][1]):
+			out.append(k)
+	return out
+
+
+static func incarnate(c: Dictionary) -> bool:
+	# Sorcery Incarnate: Innate Sorcery za 2 body, když už nemá použití.
+	return Creature.has_feature(c, "sorcery_incarnate") and int(c.get("resources", {}).get("innate_sorcery", {}).get("current", 0)) <= 0 \
+		and int(c.get("resources", {}).get("sorcery_points", {}).get("current", 0)) >= 2
 
 
 static func validate(eng, state: CombatState, actor: Dictionary, action: Dictionary) -> String:
@@ -77,8 +99,10 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		return "Tuhle schopnost nemáš."
 	if str(d["cost"]) == "bonus" and int(turn.get("bonus", 0)) <= 0:
 		return "Nemáš bonusovou akci."
+	if str(d["cost"]) == "action" and int(turn.get("action", 0)) <= 0:
+		return "Nemáš akci."
 	var res := str(d.get("res", ""))
-	if res != "" and int(actor.get("resources", {}).get(res, {}).get("current", 0)) < int(d.get("amount", 1)):
+	if res != "" and not (t == "innate_sorcery" and incarnate(actor)) and int(actor.get("resources", {}).get(res, {}).get("current", 0)) < int(d.get("amount", 1)):
 		return "%s: nemáš dost použití." % str(d["name"])
 	match t:
 		"rage":
@@ -106,6 +130,11 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 		"wild_resurgence_slot", "points_to_slot":
 			if t == "wild_resurgence_slot" and int(actor.get("resources", {}).get("wild_shape", {}).get("current", 0)) <= 0:
 				return "Nemáš použití Wild Shape."
+			if t == "points_to_slot":
+				var can := slot_options(actor)
+				if can.is_empty() or (int(action.get("slot_level", can[0])) not in can):
+					return "Na slot nemáš body nebo volné místo."
+				return ""
 			var s1: Dictionary = actor.get("slots", {}).get("1", {})
 			if s1.is_empty() or int(s1.get("current", 0)) >= int(s1.get("max", 0)):
 				return "Sloty 1. kruhu máš plné."
@@ -157,10 +186,12 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 	var t: String = a.get("type", "")
 	var d: Dictionary = DEFS[t]
 	var cid: String = c["id"]
-	if str(d["cost"]) == "bonus":
-		eng.spend(state, ctx, cid, "bonus")
+	if str(d["cost"]) != "":
+		eng.spend(state, ctx, cid, str(d["cost"]))
 	var res := str(d.get("res", ""))
-	if res != "" and t != "lay_on_hands":
+	if t == "innate_sorcery" and incarnate(c):
+		eng.spend(state, ctx, cid, "res:sorcery_points", 2)
+	elif res != "" and not ["lay_on_hands", "points_to_slot"].has(t):
 		eng.spend(state, ctx, cid, "res:" + res, int(d.get("amount", 1)))
 	eng.emit(state, ctx, EventTypes.ACTION_TAKEN, {"creature_id": cid, "action": t, "name": str(d["name"]), "as_bonus": str(d["cost"]) == "bonus",
 		"skill": "", "target_id": a.get("target_id", ""), "trigger": "", "mode": ""})
@@ -169,6 +200,11 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 		"rage":
 			eng.end_concentration(state, ctx, cid, "rage")
 			eng.add_effect(state, ctx, cid, "rage", {"name": "Rage", "source_id": cid, "started": state.turn_id(), "ends": long})
+			if Creature.has_feature(c, "mindless_rage"):
+				for cond in ["charmed", "frightened"]:
+					eng.remove_condition(state, ctx, cid, cond, "mindless_rage")
+			if Creature.has_feature(c, "instinctive_pounce"):
+				eng.restore(state, ctx, cid, "move_left", int(c["turn"].get("move_left", 0)) + int(Creature.current_speed(c) / 2))
 		"rage_extend":
 			eng.set_flag(state, ctx, cid, "rage_keep")
 		"reckless":
@@ -206,10 +242,19 @@ static func exec(eng, state: CombatState, ctx: ResolutionContext, step: Dictiona
 			eng.spend(state, ctx, cid, "res:wild_shape")
 			eng.restore(state, ctx, cid, "slot:1", int(c["slots"]["1"]["current"]) + 1)
 		"points_to_slot":
-			eng.restore(state, ctx, cid, "slot:1", int(c["slots"]["1"]["current"]) + 1)
+			var into := int(a.get("slot_level", slot_options(c)[0]))
+			eng.spend(state, ctx, cid, "res:sorcery_points", int(SLOT_COST[into][0]))
+			eng.restore(state, ctx, cid, "slot:%d" % into, int(c["slots"][str(into)]["current"]) + 1)
+		"wholeness_of_body":
+			ctx.push_front([{"op": "std.heal_roll", "cid": cid, "dice": str(c.get("martial_die", "1d8")), "bonus": Creature.amod(c, "wis"), "label": "Wholeness of Body"}])
+		"tireless":
+			ctx.push_front([{"op": "magic.dice", "kind": "temp_hp", "cid": cid, "target": cid, "spell_id": "", "dice": "1d8", "bonus": Creature.amod(c, "wis"), "label": "Tireless"}])
 		"patient_defense":
 			eng.add_effect(state, ctx, cid, "disengage", {"name": "Disengage", "source_id": cid, "ends": eng.ends_end_this(state, cid)})
 			eng.add_effect(state, ctx, cid, "dodge", {"name": "Dodge", "source_id": cid, "ends": eng.ends_start_next(state, cid)})
+			if Creature.has_feature(c, "heightened_focus"):
+				ctx.push_front([{"op": "magic.dice", "kind": "temp_hp", "cid": cid, "target": cid, "spell_id": "", "dice": "2" + str(c.get("martial_die", "1d8")).trim_prefix("1"),
+					"bonus": 0, "label": "Heightened Focus"}])
 		"step_of_the_wind":
 			eng.add_effect(state, ctx, cid, "disengage", {"name": "Disengage", "source_id": cid, "ends": eng.ends_end_this(state, cid)})
 			eng.restore(state, ctx, cid, "move_left", int(c["turn"].get("move_left", 0)) + Creature.current_speed(c))

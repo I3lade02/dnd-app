@@ -28,7 +28,7 @@ static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 	# Může tvor tuto akci provést jako bonusovou akci?
 	if t == "dash" and (Creature.has_effect(actor, "expeditious_retreat") or Creature.has_feature(actor, "monks_focus")):
 		return true
-	if t == "disengage" and Creature.has_feature(actor, "monks_focus"):
+	if t == "disengage" and (Creature.has_feature(actor, "monks_focus") or Creature.has_effect(actor, "bonus_disengage")):
 		return true
 	if Creature.has_feature(actor, "nimble_escape") and (t == "disengage" or t == "hide"):
 		return true
@@ -40,6 +40,15 @@ static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 	if Creature.has_feature(actor, "fast_hands") and t == "utilize":
 		return true
 	return false
+
+
+static func escape_from(c: Dictionary) -> Dictionary:
+	# Z čeho se jde akcí vymanit: Grappled, nebo Restrained z kouzla, které to dovoluje (Web, Entangle, Black Tentacles).
+	var g := Conditions.get_entry(c, "grappled")
+	if not g.is_empty():
+		return g
+	var r := Conditions.get_entry(c, "restrained")
+	return r if r.has("escape_dc") else {}
 
 
 static func validate(eng, state: CombatState, actor: Dictionary, action: Dictionary) -> String:
@@ -121,7 +130,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 				if state.can_see(e, actor) and state.cover_between(e, actor) < 2:
 					return "Na skrytí potřebuješ ¾ krytí a být mimo výhled nepřátel (%s tě vidí)." % e.get("name", "")
 		"escape_grapple":
-			if not Conditions.has(actor, "grappled"):
+			if escape_from(actor).is_empty():
 				return "Nejsi chycený."
 		"door":
 			var did := str(action.get("door_id", ""))
@@ -283,15 +292,17 @@ static func _do(eng, state: CombatState, ctx: ResolutionContext, step: Dictionar
 			eng.add_effect(state, ctx, cid, "adv_next_attack", {"name": "Steady Aim", "source_id": cid, "ends": eng.ends_end_this(state, cid)})
 			eng.restore(state, ctx, cid, "move_left", 0)
 		"escape_grapple":
-			var gr := Conditions.get_entry(c, "grappled")
+			var gr := escape_from(c)
 			var src := state.creature(str(gr.get("source", "")))
 			var dc := 8 + Creature.amod(src, "str") + int(src.get("pb", 2)) if not src.is_empty() else 10
 			dc = int(gr.get("escape_dc", dc))
 			var sk4: String = str(a.get("skill", ""))
-			if sk4 == "":
+			if str(gr["id"]) == "restrained":
+				sk4 = "athletics"      # pavučina, chapadla, úponky: jen Síla
+			elif sk4 == "":
 				sk4 = "athletics" if Creature.skill_bonus(c, "athletics") >= Creature.skill_bonus(c, "acrobatics") else "acrobatics"
 			ctx.push_front([{"op": "check.roll", "cid": cid, "skill": sk4, "dc": dc, "label": "Únik ze sevření",
-				"on_success": [{"op": "cond.remove", "target": cid, "condition": "grappled", "reason": "escaped"}]}])
+				"on_success": [{"op": "cond.remove", "target": cid, "condition": str(gr["id"]), "reason": "escaped"}]}])
 		"door":
 			var did: String = str(a.get("door_id", ""))
 			var dd: Dictionary = state.grid().door(did)

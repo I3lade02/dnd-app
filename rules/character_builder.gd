@@ -5,15 +5,15 @@
 #   rolled[], background_bonus{}, skills[], extra_skill, keen_senses, expertise[], fighting_style,
 #   weapon_masteries[], cantrips[], prepared[], spellbook[], mi_cantrips[], mi_spell, origin_feat,
 #   skilled_skills[], divine_order, picks{klíč: [volby]} (invokace, metamagie, kořist lovce… – viz „picks“
-#   v classes.json), asi{} (zvýšení vlastností na 4. úrovni), level}
+#   v classes.json), asi{} (součet všech zvýšení vlastností), level}
 class_name CharacterBuilder
 extends RefCounted
 
-const REST_NAMES := {"prepared": "Připravená kouzla", "cantrips": "Cantripy", "weapon_masteries": "Weapon Mastery", "pick:land": "Krajina kruhu"}
+const REST_NAMES := {"prepared": "Připravená kouzla", "cantrips": "Cantripy", "weapon_masteries": "Weapon Mastery", "pick:land": "Krajina kruhu",
+	"pick:hunters_prey": "Hunter's Prey", "pick:defensive_tactics": "Defensive Tactics", "pick:fiendish_resilience": "Fiendish Resilience"}
 const STANDARD_ARRAY := [15, 14, 13, 12, 10, 8]
-const MAX_LEVEL := 5   # úrovně 1–5 (data povolání a podtříd)
-const MAX_SPELL_CIRCLE := 3   # nejvyšší kruh kouzel, který jde na téhle úrovni sesílat
-const ASI_LEVEL := 4
+const MAX_LEVEL := 10   # úrovně 1–10 (data povolání a podtříd)
+const MAX_SPELL_CIRCLE := 5   # nejvyšší kruh kouzel, který jde na téhle úrovni sesílat
 const SCHOLAR_SKILLS := ["arcana", "history", "investigation", "medicine", "nature", "religion"]
 const CHANNEL_DIVINITY_ACTIONS := ["divine_spark_heal", "divine_spark_harm", "turn_undead"]
 const POINT_COST := {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
@@ -81,6 +81,13 @@ static func pick_options(ch: Dictionary, db: ContentDB, p: Dictionary) -> Array:
 	var out: Array = []
 	var from := str(p.get("from", "options"))
 	match from.get_slice(":", 0):
+		"spells":
+			# Magical Discoveries: cantrip nebo kouzlo kruhu, na který má postava slot, z vyjmenovaných seznamů.
+			var top := max_spell_level(db.klass(str(ch.get("class", ""))), level_of(ch))
+			var lists := from.get_slice(":", 1).split(",")
+			for s in db.all("spells"):
+				if int(s.get("level", 0)) <= top and Array(lists).any(func(l): return s.get("classes", []).has(l)):
+					out.append({"id": s["id"], "name": str(s.get("name", "")), "desc": str(s.get("desc", ""))})
 		"skills", "class_skills":
 			var tmp := ch.duplicate(true)
 			if tmp.get("picks", {}) is Dictionary:
@@ -102,6 +109,8 @@ static func pick_options(ch: Dictionary, db: ContentDB, p: Dictionary) -> Array:
 					continue
 				if o.has("requires") and not has_pick(ch, str(o["requires"])):
 					continue
+				if str(o["id"]) == str(ch.get("fighting_style", "-")):
+					continue      # druhý Fighting Style musí být jiný
 				if o.has("requires_spell") and not ch.get("cantrips", []).has(o["requires_spell"]) and not has_pick(ch, str(o["requires_spell"])):
 					continue
 				out.append(o)
@@ -147,6 +156,45 @@ static func cantrip_need(ch: Dictionary, db: ContentDB) -> int:
 	return n
 
 
+static func asi_count(cls: Dictionary, lvl: int) -> int:
+	# Kolikrát už povolání dostalo zvýšení vlastností (4. a 8. úroveň, Fighter i 6., Rogue i 10.).
+	var n := 0
+	for L in cls.get("levels", {}):
+		if int(L) <= lvl and (cls["levels"][L].get("features", []) as Array).has("asi"):
+			n += 1
+	return n
+
+
+static func subclass_features(subc: Dictionary, lvl: int) -> Array:
+	# Schopnosti podtřídy z dat do dané úrovně (homebrew podtřída má vlastní seznam s texty).
+	if bool(subc.get("homebrew", false)) or lvl < int(subc.get("level", 99)):
+		return []
+	var out: Array = (subc.get("features", []) as Array).duplicate()
+	for L in subc.get("levels", {}):
+		if int(L) <= lvl:
+			out.append_array(subc["levels"][L].get("features", []))
+	return out
+
+
+static func spell_pool(ch: Dictionary, db: ContentDB) -> Array:
+	# Kouzla, ze kterých si postava vybírá připravená (kruhy, na které má sloty). Magical Secrets přidá další seznamy.
+	var cls := db.klass(str(ch.get("class", "")))
+	var sc = cls.get("spellcasting")
+	if not (sc is Dictionary):
+		return []
+	var lvl := level_of(ch)
+	var lists: Array = [str(sc.get("list", ""))]
+	if str(ch.get("class", "")) == "bard" and lvl >= 10:
+		lists.append_array(["cleric", "druid", "wizard"])
+	var out: Array = []
+	for L in range(1, max_spell_level(cls, lvl) + 1):
+		for l in lists:
+			for s in db.spells_for_class(l, L):
+				if not out.has(s["id"]):
+					out.append(s["id"])
+	return out
+
+
 static func fighting_style_options(cls: Dictionary, lvl: int) -> Array:
 	return cls.get("choices", {}).get("fighting_style", []) if lvl >= int(cls.get("fighting_style_level", 1)) else []
 
@@ -164,6 +212,8 @@ static func always_prepared(ch: Dictionary, db: ContentDB) -> Array:
 	if lvl >= int(subc.get("level", 99)):
 		srcs.append(subc.get("spells", {}))
 	for p in pick_defs(ch, db):
+		if str(p.get("from", "")).begins_with("spells:"):
+			srcs.append({"1": picked(ch, str(p["key"]))})
 		for o in p.get("options", []):
 			if picked(ch, str(p["key"])).has(o["id"]):
 				srcs.append(o.get("spells", {}))
@@ -317,12 +367,13 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 		if int(base.get(ab, 10)) + int(bb.get(ab, 0)) + int(asi.get(ab, 0)) > 20:
 			errs.append("Vlastnost nesmí přesáhnout 20.")
 	var asi_sum := 0
+	var asi_n := asi_count(cls, level_of(ch))
 	for ab in asi:
 		asi_sum += int(asi[ab])
-		if not Ability.ABILITIES.has(ab) or int(asi[ab]) < 0 or int(asi[ab]) > 2:
-			errs.append("Zvýšení vlastností: +2 jedné, nebo +1 dvěma.")
-	if asi_sum != (2 if level_of(ch) >= ASI_LEVEL else 0):
-		errs.append("Zvýšení vlastností (4. úroveň): rozděl 2 body." if level_of(ch) >= ASI_LEVEL else "Zvýšení vlastností je až na 4. úrovni.")
+		if not Ability.ABILITIES.has(ab) or int(asi[ab]) < 0 or int(asi[ab]) > 2 * asi_n:
+			errs.append("Zvýšení vlastností: pokaždé +2 jedné, nebo +1 dvěma.")
+	if asi_sum != 2 * asi_n:
+		errs.append("Zvýšení vlastností: rozděl celkem %d bodů (2 za každé)." % (2 * asi_n) if asi_n > 0 else "Zvýšení vlastností je až na 4. úrovni.")
 	# Dovednosti
 	var picks: Array = ch.get("skills", [])
 	var sc: Dictionary = cls.get("skill_choices", {})
@@ -397,11 +448,7 @@ static func validate(ch: Dictionary, db: ContentDB) -> Array:
 			if sd.is_empty() or int(sd.get("level", 0)) != 0 or not sd.get("classes", []).has(list):
 				errs.append("Neplatný cantrip: %s" % s)
 		var prepared: Array = ch.get("prepared", [])
-		var maxlvl := max_spell_level(cls, level_of(ch))
-		var pool: Array = []
-		for L in range(1, maxlvl + 1):
-			for s in db.spells_for_class(list, L):
-				pool.append(s["id"])
+		var pool := spell_pool(ch, db)
 		if str(ch.get("class", "")) == "wizard":
 			var book: Array = ch.get("spellbook", [])
 			var need_book := mini(spellbook_size(cls, level_of(ch), subclass_of(ch, db)) + copied_spells(ch).size(), pool.size())
@@ -455,7 +502,7 @@ static func spellbook_size(cls: Dictionary, level: int, subc = null) -> int:
 	var n := int(sc.get("spellbook", 6)) + 2 * (level - 1)
 	if not (subc is Dictionary):
 		subc = cls.get("subclass", {})
-	if level >= int(subc.get("level", 99)) and subc.get("features", []).has("evocation_savant"):
+	if subclass_features(subc, level).has("evocation_savant"):
 		n += 2 + int((level - int(subc.get("level", 3))) / 2)
 	return n
 
@@ -625,7 +672,7 @@ static func hp_max_for(c: Dictionary, db: ContentDB) -> int:
 	var sp := db.species_def(str(c.get("species", "")))
 	hp += int(sp.get("hp_per_level", 0)) * lvl
 	var subc := subclass_of(c, db)
-	if lvl >= int(subc.get("level", 99)) and subc.get("features", []).has("draconic_resilience"):
+	if subclass_features(subc, lvl).has("draconic_resilience"):
 		hp += lvl   # Draconic Resilience: +3 na 3. úrovni, pak +1 za úroveň
 	return maxi(1, hp) + int(c.get("aid", 0))      # Aid seslaný mimo souboj platí do dlouhého odpočinku
 
@@ -729,7 +776,11 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 				resources[str(hr["id"])] = pb if str(hr.get("max", 1)) == "pb" else int(hr.get("max", 1))
 				res_info[str(hr["id"])] = {"name": str(hr.get("name", "")), "recharge": str(hr.get("recharge", "long"))}
 	elif lvl >= int(subc.get("level", 99)):
-		add_features.call(subc.get("features", []))
+		add_features.call(subclass_features(subc, lvl))
+		for L in subc.get("levels", {}):
+			if int(L) <= lvl:
+				for r in subc["levels"][L].get("resources", {}):
+					resources[r] = _res_value(subc["levels"][L]["resources"][r], pb, mods)
 	for r in sp.get("resources", {}):
 		resources[r] = _res_value(sp["resources"][r], pb, mods)
 	for L in sp.get("level_resources", {}):
@@ -738,11 +789,20 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 				resources[r] = _res_value(sp["level_resources"][L][r], pb, mods)
 	# Volby z dat: invokace, metamagie, kruh… (id volby = schopnost)
 	var at_will: Array = []
+	var pick_resist: Array = []
+	var affinity := ""
 	for p in pick_defs(c, db):
 		for o in p.get("options", []):
 			if picked(c, str(p["key"])).has(o["id"]):
 				add_features.call([o["id"]])
 				at_will.append_array(o.get("at_will", []))
+				pick_resist.append_array(o.get("resist", []))
+				if o.has("affinity"):
+					affinity = str(o["affinity"])
+				if o.has("ward") and features.has("natures_ward"):
+					pick_resist.append(str(o["ward"]))      # Nature's Ward podle krajiny
+				for r in o.get("resources", {}):
+					resources[r] = _res_value(o["resources"][r], pb, mods)
 	var res_out := {}
 	var stored_res: Dictionary = c.get("resources", {})
 	for r in resources:
@@ -823,8 +883,10 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		features.append("stealth_disadvantage")
 	if features.has("fast_movement") and not heavy:
 		speed += 10
-	if features.has("unarmored_movement") and armor.is_empty() and not shield:
+	if features.has("roving") and not heavy:
 		speed += 10
+	if features.has("unarmored_movement") and armor.is_empty() and not shield:
+		speed += 10 if lvl < 6 else (15 if lvl < 10 else 20)
 	speed = maxi(speed, int(fx["speed_min"]))
 	add_features.call(fx["features"])
 	# Kouzla
@@ -891,6 +953,8 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		add_spells.call(CHANNEL_DIVINITY_ACTIONS + (["preserve_life"] if features.has("preserve_life") else []))
 	if features.has("lands_aid"):
 		add_spells.call(["lands_aid"])
+	if features.has("abjure_foes"):
+		add_spells.call(["abjure_foes"])
 	for src in [sp.get("actions", {}), lin.get("actions", {})]:
 		for L in src:
 			if int(L) <= lvl:
@@ -934,7 +998,7 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 	var init := int(mods["dex"]) + (pb if features.has("alert") else 0) + int(fx["checks"])
 	var darkvision := darkvision_of(c, db)
 	var resist: Array = sp.get("resistances", []).duplicate()
-	for x in lin.get("resistances", []) + fx["resist"]:
+	for x in lin.get("resistances", []) + fx["resist"] + pick_resist:
 		if not resist.has(x):
 			resist.append(x)
 	var out := {"abilities": ab, "mods": mods, "pb": pb, "level": lvl, "hp_max": maxi(1, hp_max_for(c, db) - int(c.get("hp_max_loss", 0))), "ac": ac,
@@ -947,9 +1011,17 @@ static func derive(c: Dictionary, db: ContentDB) -> Dictionary:
 		"armor_name": armor.get("name", "bez zbroje"), "shield": shield, "hb_features": hb_features,
 		"resource_info": res_info, "subclass_name": str(subc.get("name", "")) if lvl >= int(subc.get("level", 99)) else ""}
 	if features.has("rage"):
-		out["rage_damage"] = 2
+		out["rage_damage"] = 3 if lvl >= 9 else 2
 	if features.has("bardic_inspiration"):
-		out["bardic_die"] = 8 if lvl >= 5 else 6
+		out["bardic_die"] = 6 if lvl < 5 else (8 if lvl < 10 else 10)
+	if features.has("natures_ward"):
+		out["cond_immune"] = ["poisoned"]
+	if affinity != "":
+		out["affinity"] = affinity
+	if features.has("natural_recovery"):
+		# Jedno kouzlo kruhu zdarma za dlouhý odpočinek (kterékoli z nich, od 1. kruhu).
+		out["free_group"] = {"res": "natural_recovery_cast", "spells": always_prepared(c, db).filter(func(s): return int(db.spell(str(s)).get("level", 0)) > 0 \
+			and not cls.get("always_spells", {}).values().any(func(a): return a.has(s)))}
 	if str(lin.get("breath_type", "")) != "":
 		out["breath_type"] = str(lin["breath_type"])
 	if martial:
@@ -1138,7 +1210,7 @@ static func to_creature(c: Dictionary, db: ContentDB, cid: String = "") -> Dicti
 	var lt := LightMap.carried(str(c.get("light", "")))
 	if not lt.is_empty():
 		cr["light"] = lt
-	for k in ["martial", "unarmed", "martial_die", "bardic_die", "rage_damage", "heavy_armor", "breath_type", "at_will"]:
+	for k in ["martial", "unarmed", "martial_die", "bardic_die", "rage_damage", "heavy_armor", "breath_type", "at_will", "cond_immune", "affinity", "free_group"]:
 		if d.has(k):
 			cr[k] = d[k].duplicate(true) if d[k] is Dictionary or d[k] is Array else d[k]
 	cr["inspiration"] = bool(c.get("heroic_inspiration", false))

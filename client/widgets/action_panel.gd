@@ -98,17 +98,21 @@ func _metamagic_row(c: Dictionary) -> void:
 	var row := HFlowContainer.new()
 	row.add_child(UITheme.label("Metamagic (%d/%d bodů):" % [int(pts.get("current", 0)), int(pts.get("max", 0))], 13, UISkin.TEXT_DIM))
 	for m in opts:
-		var chip := UITheme.chip("%s (%d)" % [str(m).capitalize(), int(MagicAction.METAMAGIC[m])], metamagic == m, func(on):
-			metamagic = m if on else ""
+		var on_now := MagicAction.has_mm(metamagic, m)
+		var chip := UITheme.chip("%s (%d)" % [str(m).capitalize(), int(MagicAction.METAMAGIC[m])], on_now, func(on):
+			var l: Array = Array(metamagic.split("+", false)).filter(func(x): return x != m)
+			if on:
+				l = l.slice(maxi(0, l.size() + 1 - MagicAction.mm_limit(c))) + [m]      # Sorcery Incarnate: vejdou se dvě
+			metamagic = "+".join(l)
 			rebuild(), "Použije se na příští kouzlo")
-		chip.disabled = int(pts.get("current", 0)) < int(MagicAction.METAMAGIC[m])
+		chip.disabled = not on_now and int(pts.get("current", 0)) < int(MagicAction.METAMAGIC[m]) + (MagicAction.mm_cost(metamagic) if MagicAction.mm_limit(c) > 1 else 0)
 		chip.add_theme_font_size_override("font_size", 13)
 		row.add_child(chip)
 	if emp:
 		var ec := UITheme.chip("Empowered (1)", empowered, func(on):
 			empowered = on
 			rebuild(), "Nízké kostky zranění příštího kouzla se hodí znovu. Bod se utratí, jen když je co přehodit.")
-		ec.disabled = int(pts.get("current", 0)) < 1 + int(MagicAction.METAMAGIC.get(metamagic, 0))
+		ec.disabled = int(pts.get("current", 0)) < 1 + MagicAction.mm_cost(metamagic)
 		ec.add_theme_font_size_override("font_size", 13)
 		row.add_child(ec)
 	add_child(row)
@@ -140,6 +144,15 @@ func _class_button(st: CombatState, c: Dictionary, t: String) -> Button:
 			m.popup_hide.connect(m.queue_free)
 			add_child(m)
 			m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10))))
+	elif t == "points_to_slot":
+		b.pressed.connect(func():
+			var m2 := PopupMenu.new()
+			for k in ClassActions.slot_options(c):
+				m2.add_item("Slot %d. kruhu za %d bodů" % [k, int(ClassActions.SLOT_COST[k][0])], k)
+			m2.id_pressed.connect(func(k): do_action.emit({"type": t, "slot_level": k}))
+			m2.popup_hide.connect(m2.queue_free)
+			add_child(m2)
+			m2.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10))))
 	elif str(d.get("target", "")) != "":
 		b.pressed.connect(func(): begin_class.emit(act, targets))
 	else:
@@ -239,7 +252,7 @@ func _attacks(st: CombatState, c: Dictionary, turn: Dictionary) -> void:
 		if Creature.has_feature(c, "monks_focus"):
 			var left := int(eng.flag_value(st, actor_id, "flurry_left", 0))
 			_attack_btn(g, st, "Flurry of Blows" + (" (ještě %d)" % left if left > 0 else ""), {"type": "attack", "attack_id": "unarmed", "mode": "flurry"},
-				"2 údery bonusovou akcí za 1 Focus (%d/%d)" % [int(c.get("resources", {}).get("focus", {}).get("current", 0)), int(c.get("resources", {}).get("focus", {}).get("max", 0))])
+				"%d údery bonusovou akcí za 1 Focus (%d/%d)" % [3 if Creature.has_feature(c, "heightened_focus") else 2, int(c.get("resources", {}).get("focus", {}).get("current", 0)), int(c.get("resources", {}).get("focus", {}).get("max", 0))])
 	if int(turn.get("haste", 0)) > 0:
 		for ha in c.get("attacks", []):
 			if not bool(ha.get("cast_action", false)) and str(ha.get("kind", "")) == str(c["attacks"][0].get("kind", "")):
@@ -334,8 +347,8 @@ func rebuild() -> void:
 				g2.add_child(_btn("%s: %s%s" % [nm, "přesunout" if str(sp["repeat"].get("when", "")) == "mark_down" else "znovu",
 					" (B)" if str(sp["repeat"].get("cast", "")) == "bonus" else ""], rr, func(): begin_spell.emit(sid, int(rep.get("slot", 0)), false, true), "Kouzlo běží – další použití nestojí slot"))
 			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false, false), _spell_tip(sp)))
-			var will: bool = c.get("at_will", []).has(sid)
-			if lvl > 0 and (will or int(c.get("free_casts", {}).get(sid, {}).get("current", 0)) > 0):
+			var fsrc := MagicAction.free_source(c, sid)
+			if lvl > 0 and fsrc != "":
 				var act3 := act2.duplicate()
 				act3["free"] = true
 				act3["slot_level"] = lvl
@@ -345,7 +358,7 @@ func rebuild() -> void:
 					r3 = _valid(st, act3)
 					if r3 != "":
 						r3 = first_reason(st, act3, "targets")
-				g2.add_child(_btn(nm + " (zdarma%s)" % ("" if will else " %d×" % int(c["free_casts"][sid]["current"])), r3, func(): begin_spell.emit(sid, lvl, true, false), "Seslání bez slotu"))
+				g2.add_child(_btn(nm + " (zdarma%s)" % ("" if fsrc == "will" else " %d×" % RulesEngine.resource_value(c, fsrc)), r3, func(): begin_spell.emit(sid, lvl, true, false), "Seslání bez slotu"))
 	# Akce
 	_section("Akce")
 	var g3 := _grid()
@@ -355,7 +368,7 @@ func rebuild() -> void:
 	g3.add_child(_btn("Help", first_reason(st, {"type": "help", "mode": "attack"}), func(): begin_help.emit(), "Výhoda pro spojence proti nepříteli vedle tebe"))
 	g3.add_child(_btn("Ready", _valid(st, {"type": "ready", "trigger": "x"}), func(): do_action.emit({"type": "ready", "trigger": "připravená akce"}),
 		"Připraví akci; DM ji spustí tlačítkem, když nastane spouštěč"))
-	if Conditions.has(c, "grappled"):
+	if not StandardActions.escape_from(c).is_empty():
 		g3.add_child(_btn("Vymanit se", _valid(st, {"type": "escape_grapple"}), func(): do_action.emit({"type": "escape_grapple"})))
 	if MonsterTraits.is_burning(c):
 		g3.add_child(_btn("Uhasit se", _valid(st, {"type": "extinguish"}), func(): do_action.emit({"type": "extinguish"}), "Válíš se po zemi: oheň zhasne, ale jsi Prone"))
@@ -389,12 +402,36 @@ func rebuild() -> void:
 		var g5 := _grid()
 		for ct in cls_acts:
 			g5.add_child(_class_button(st, c, str(ct)))
+	if Creature.has_feature(c, "divine_intervention"):
+		_intervention(c)
 	if bonus.size() > 0:
 		_section("Bonusové akce")
 		var g4 := _grid()
 		for b in bonus:
 			g4.add_child(b)
 	_end_button()
+
+
+func _intervention(c: Dictionary) -> void:
+	# Divine Intervention: nabídka kouzel Cleric po kruzích; dál se cílí jako u běžného kouzla.
+	var r: Dictionary = c.get("resources", {}).get("divine_intervention", {})
+	var why := "" if int(r.get("current", 0)) > 0 else "Už je vyčerpaná (vrátí se dlouhým odpočinkem)."
+	if why == "" and int(c.get("turn", {}).get("action", 0)) <= 0:
+		why = "Nemáš akci."
+	var b := _btn("Divine Intervention [%d/%d]" % [int(r.get("current", 0)), int(r.get("max", 1))], why, func(): pass, "Kterékoli kouzlo Cleric do 5. kruhu bez slotu a materiálu")
+	b.pressed.connect(func():
+		var m := PopupMenu.new()
+		for L in range(1, 6):
+			var sub := PopupMenu.new()
+			var ids: Array = eng.content.spells_for_class("cleric", L).filter(func(s): return str(s.get("casting_time", "")) != "reaction").map(func(s): return str(s["id"]))
+			for i in ids.size():
+				sub.add_item(str(eng.content.spell(ids[i]).get("name", "")) + (" ·" if bool(eng.content.spell(ids[i]).get("utility", false)) else ""), i)
+			sub.id_pressed.connect(func(i): begin_spell.emit("di:" + ids[i], L, false, false))
+			m.add_submenu_node_item("%d. kruh" % L, sub)
+		m.popup_hide.connect(func(): get_tree().create_timer(0.5).timeout.connect(m.queue_free))
+		add_child(m)
+		m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10))))
+	add_child(b)
 
 
 func _end_button() -> void:

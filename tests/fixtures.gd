@@ -80,6 +80,7 @@ static func premade(id: String, cid: String, pos: Array, owner: String = "") -> 
 			character["owner_user_id"] = owner
 			var cr := CharacterBuilder.to_creature(character, db(), cid)
 			cr["pos"] = pos.duplicate()
+			cr["inspiration"] = false      # výzvy na Heroic Inspiration si zapne jen test, který je zkouší
 			return cr
 	return {}
 
@@ -155,8 +156,13 @@ static func auto_choices(cls_id: String, species: String = "human", level: int =
 		ch["skilled_skills"] = ["medicine", "nature", "performance"]
 	if cls_id == "cleric":
 		ch["divine_order"] = "protector"
-	if level >= 4:
-		ch["asi"] = {str(cls["primary"][0]): 2}
+	var asi_n := CharacterBuilder.asi_count(cls, level)
+	if asi_n > 0:
+		# První zvýšení do hlavní vlastnosti, další do té druhé v pořadí (žádná nepřesáhne 20).
+		ch["asi"] = {}
+		for i in asi_n:
+			var into := str(order[1 if int(ch["asi"].get(order[0], 0)) >= 2 else 0]) if i < 2 else str(order[2])
+			ch["asi"][into] = int(ch["asi"].get(into, 0)) + 2
 	ch.merge(over, true)
 	for s in CharacterBuilder.skill_list(cls):
 		if ch["skills"].size() < int(cls["skill_choices"]["count"]) and not CharacterBuilder.proficient_skills(ch, d).has(s):
@@ -190,10 +196,7 @@ static func auto_choices(cls_id: String, species: String = "human", level: int =
 		for s in d.spells_for_class(sc["list"], 0):
 			if ch["cantrips"].size() < need_c and not ch["cantrips"].has(s["id"]):
 				ch["cantrips"].append(s["id"])
-		var pool: Array = []
-		for L in range(1, CharacterBuilder.max_spell_level(cls, level) + 1):
-			for s in d.spells_for_class(sc["list"], L):
-				pool.append(s["id"])
+		var pool := CharacterBuilder.spell_pool(ch, d)
 		if cls_id == "wizard":
 			var book: Array = ch.get("spellbook", []).duplicate()
 			for s in pool:
@@ -220,6 +223,7 @@ static func pc(cls_id: String, cid: String, pos: Array, level: int = 1, over: Di
 		return {}
 	var c := CharacterBuilder.to_creature(b["character"], db(), cid)
 	c["pos"] = pos.duplicate()
+	c["inspiration"] = false
 	return c
 
 

@@ -82,6 +82,8 @@ static func is_immune(c: Dictionary, cond: String) -> bool:
 		return true
 	if cond == "poisoned" and has(c, "petrified"):
 		return true
+	if (cond == "charmed" or cond == "frightened") and Creature.has_feature(c, "mindless_rage") and Creature.has_effect(c, "rage"):
+		return true
 	for e in Creature.effects_of(c, "cond_immune"):
 		if str(e.get("condition", "")) == cond:
 			return true

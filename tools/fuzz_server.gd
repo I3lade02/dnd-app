@@ -140,7 +140,7 @@ func _one() -> void:
 	if t == Protocol.ACTION_REQUEST:
 		p["actor_id"] = core.get_campaign("demo").combat.current_id() if rng.randf() < 0.8 else _junk(0)
 	if t == "dm.save_adventure" and rng.randf() < 0.8:
-		var pack := AdventureGen.package(AdventureGen.make({"levels": [rng.randi_range(1, 5), 2], "length": "short", "seeds": {"story": rng.randi() % 99, "map": rng.randi() % 99, "fights": rng.randi() % 99}},
+		var pack := AdventureGen.package(AdventureGen.make({"levels": [rng.randi_range(1, CharacterBuilder.MAX_LEVEL), 2], "length": "short", "seeds": {"story": rng.randi() % 99, "map": rng.randi() % 99, "fights": rng.randi() % 99}},
 			core.get_campaign("demo").engine.content), "f%d" % (rng.randi() % 5), core.get_campaign("demo").engine.content)
 		for k in pack:
 			p[k] = _mutate(pack[k]) if rng.randf() < 0.3 else pack[k]

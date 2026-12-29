@@ -141,7 +141,7 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 			var lvl := int(d.get("slot_level", 0))
 			var tail := " (slot %d)" % lvl if lvl > 0 and not bool(d.get("free", false)) and not bool(d.get("repeat", false)) else ""
 			if str(d.get("metamagic", "")) != "":
-				tail += " – %s Spell" % str(d["metamagic"]).capitalize()
+				tail += " – %s Spell" % " + ".join(Array(str(d["metamagic"]).split("+")).map(func(m): return str(m).capitalize()))
 			if bool(d.get("repeat", false)):
 				tail += " (pokračuje)"
 			if str(d.get("spell_id", "")).begins_with("item:"):
@@ -409,4 +409,14 @@ static func _prompt_kind(k: String) -> String:
 			return "vrácení úderu"
 		"bardic_inspiration":
 			return "Bardic Inspiration"
+		"heroic_inspiration":
+			return "Heroic Inspiration"
+		"dark_luck":
+			return "Dark One's Own Luck"
+		"legendary_resistance":
+			return "Legendary Resistance"
+		"indomitable":
+			return "Indomitable"
+		"countercharm":
+			return "Countercharm"
 	return k

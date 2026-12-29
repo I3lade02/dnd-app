@@ -7,11 +7,12 @@ const MASTERIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", 
 const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison",
 	"psychic", "radiant", "slashing", "thunder"]
 const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage",
-	"ignite", "drain_str", "curse"]
+	"ignite", "drain_str", "curse", "speed_zero"]
 const EFFECT_TYPES := ["hp_max_drain", "remove_curses", "form", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
 	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
 	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile",
-	"note", "dash", "burst", "heal_half", "dispel", "revive", "end_concentration", "next_attack_disadvantage"]
+	"note", "dash", "burst", "heal_half", "dispel", "revive", "end_concentration", "next_attack_disadvantage",
+	"summon", "polymorph", "dominate", "restore"]
 const CASTING_TIMES := ["action", "bonus", "reaction", "minute", "hour"]
 
 

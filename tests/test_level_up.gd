@@ -74,6 +74,28 @@ func test_fighter_level_2_and_3() -> void:
 	assert_eq(int(_ch(core, "ch_thorin")["abilities"]["str"]), str0 + 1, "na 5. úrovni se nepřičte podruhé")
 	d = CharacterBuilder.derive(_ch(core, "ch_thorin"), core.get_campaign("demo").engine.content)
 	assert_eq(int(d["attacks_per_action"]), 2, "Extra Attack")
+	# Úroveň 6–10: další zvýšení se přičítají, Champion si na 7. vybírá druhý (jiný) styl, na 10. přibude zbraň mistrovství
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"asi": {"str": 1, "con": 3}}})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	assert_eq(int(_ch(core, "ch_thorin")["abilities"]["str"]), str0 + 1, "dřívější zvýšení se nepřičte podruhé")
+	var own := str(_ch(core, "ch_thorin")["fighting_style"])
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"picks": {"champion_style": [own]}}})
+	assert_eq(r["p"].get("code", ""), "invalid_character", "stejný styl dvakrát ne")
+	var other := "fighting_style_archery" if own != "fighting_style_archery" else "fighting_style_defense"
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"picks": {"champion_style": [other]}}})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"asi": {"str": 3, "con": 3}}})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin"})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	wm = _ch(core, "ch_thorin")["weapon_masteries"].duplicate()
+	wm.append("maul")
+	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin", "changes": {"weapon_masteries": wm}})
+	assert_eq(r["t"], Protocol.OK, str(r))
+	d = CharacterBuilder.derive(_ch(core, "ch_thorin"), core.get_campaign("demo").engine.content)
+	for f in ["indomitable", "tactical_master", "heroic_warrior", own, other]:
+		assert_has(d["features"], f)
+	assert_eq([int(d["resources"]["second_wind"]["max"]), int(d["resources"]["indomitable"]["max"]), int(d["pb"])], [4, 1, 4])
 	r = _msg(core, 1, Protocol.CHAR_LEVEL_UP, {"char_id": "ch_thorin"})
 	assert_eq(r["p"].get("code", ""), "max_level")
 

@@ -88,7 +88,7 @@ func refresh(new_spell: bool) -> void:
 			way.set_item_metadata(way.item_count - 1, str(w["id"]))
 		picked = []
 		pick.clear()
-		for o in ([] if lay or not Lasting.is_buff(sp) else MagicAction.options(sp)):
+		for o in ([] if lay or not CampMagic.is_auto(sp) else MagicAction.options(sp)):
 			pick.add_item(str(o["name"]))
 			pick.set_item_metadata(pick.item_count - 1, str(o["id"]))
 	pick.visible = pick.item_count > 0

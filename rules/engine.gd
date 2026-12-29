@@ -349,7 +349,10 @@ func add_effect(state: CombatState, ctx: ResolutionContext, target_id: String, k
 
 func remove_effect(state: CombatState, ctx: ResolutionContext, target_id: String, eid: int, reason: String = "") -> void:
 	var hasted := Creature.effects_of(state.creature(target_id), "haste").any(func(e): return int(e["eid"]) == eid and str(e.get("ends", {}).get("type", "")) == "concentration")      # Potion of Speed únavu nemá
+	var gone: Array = state.creature(target_id).get("effects", []).filter(func(e): return int(e["eid"]) == eid)
 	emit(state, ctx, EventTypes.EFFECT_REMOVED, {"target_id": target_id, "eid": eid, "reason": reason})
+	if not gone.is_empty():
+		SpellEffects.on_removed(self, state, ctx, target_id, gone[0])
 	if hasted and reason != "concentration":
 		_lethargy(state, ctx, target_id)
 
@@ -366,7 +369,7 @@ func _lethargy(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
 func add_condition(state: CombatState, ctx: ResolutionContext, target_id: String, cond: String, source_id: String,
 		ends: Dictionary = {}, extra: Dictionary = {}) -> bool:
 	var t := state.creature(target_id)
-	if t.is_empty() or Conditions.is_immune(t, cond):
+	if t.is_empty() or Conditions.is_immune(t, cond) or state.aura_immune(t, cond):
 		return false
 	var d := {"target_id": target_id, "condition": cond, "source_id": source_id, "ends": ends}
 	d.merge(extra, true)
@@ -378,7 +381,7 @@ func add_condition(state: CombatState, ctx: ResolutionContext, target_id: String
 		end_concentration(state, ctx, target_id, "incapacitated")
 		for e in Creature.effects_of(state.creature(target_id), "rage"):
 			remove_effect(state, ctx, target_id, int(e["eid"]), "incapacitated")
-		if str(state.creature(target_id).get("shape", "")) != "":
+		if str(state.creature(target_id).get("shape", "")) != "" and not Creature.has_effect(state.creature(target_id), "polymorphed"):
 			emit(state, ctx, EventTypes.SHAPE_CHANGED, {"creature_id": target_id, "form": "", "name": "", "fields": {}})
 	if cond == "exhaustion" and int(d["level"]) >= 6:
 		die(state, ctx, target_id, "exhaustion")
@@ -397,6 +400,19 @@ func spend(state: CombatState, ctx: ResolutionContext, cid: String, res: String,
 	var before := resource_value(c, res)
 	emit(state, ctx, EventTypes.RESOURCE_SPENT, {"creature_id": cid, "resource": res, "amount": amount,
 		"before": before, "after": maxi(0, before - amount)})
+	if (res == "action" or res == "bonus") and state.current_id() == cid:
+		one_thing(state, ctx, cid, res)
+
+
+func one_thing(state: CombatState, ctx: ResolutionContext, cid: String, did: String) -> void:
+	# Slow: v tahu jen akce, nebo bonusová akce. Abjure Foes: jen jedno z pohybu, akce a bonusové akce.
+	var c := state.creature(cid)
+	var abjured := str(Conditions.get_entry(c, "frightened").get("tag", "")) == "abjured"
+	if not abjured and (did == "move_left" or not Creature.has_effect(c, "slow")):
+		return
+	for r in ["action", "bonus", "move_left"]:
+		if r != did and (abjured or r != "move_left") and int(c.get("turn", {}).get(r, 0)) > 0:
+			restore(state, ctx, cid, r, 0)
 
 
 func restore(state: CombatState, ctx: ResolutionContext, cid: String, res: String, after: int) -> void:
@@ -464,6 +480,7 @@ func end_concentration(state: CombatState, ctx: ResolutionContext, cid: String, 
 		if str(z.get("ends", {}).get("type", "")) == "concentration" and str(z["ends"].get("of", "")) == cid:
 			emit(state, ctx, EventTypes.ZONE_REMOVED, {"zone_id": z["id"], "name": z["name"], "reason": "concentration"})
 	emit(state, ctx, EventTypes.CONCENTRATION_ENDED, {"creature_id": cid, "spell_id": spell_id, "reason": reason})
+	SpellEffects.dismiss(self, state, ctx, cid, spell_id)
 	for hid in tired:
 		_lethargy(state, ctx, hid)
 
@@ -509,6 +526,8 @@ func exec_step(state: CombatState, ctx: ResolutionContext, step: Dictionary) -> 
 			return Wards.exec(self, state, ctx, step)
 		"mon":
 			return MonsterTraits.exec(self, state, ctx, step)
+		"fx":
+			return SpellEffects.exec(self, state, ctx, step)
 		"dmg", "heal", "save", "cond", "effect", "conc", "death", "check", "emit", "temp":
 			return _exec_core(state, ctx, step)
 	push_error("Neznámý krok: " + op)
@@ -530,9 +549,10 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			if Conditions.has(c, "invisible"):
 				adv = true
 				reasons.append("neviditelný")
-			if Creature.has_feature(c, "remarkable_athlete"):
-				adv = true
-				reasons.append("Remarkable Athlete")
+			for f in ["remarkable_athlete", "feral_instinct"]:
+				if Creature.has_feature(c, f):
+					adv = true
+					reasons.append(str(f).capitalize())
 			if Conditions.is_incapacitated(c):
 				dis = true
 				reasons.append("incapacitated")
@@ -587,6 +607,8 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				restore(state, ctx, cid2, "move_total", move2)
 			if Creature.is_dead(c3):
 				ctx.push_front([{"op": "turn.end", "cid": cid2, "auto": true}])
+			elif Creature.is_down(c3) and not state.spell_aura(c3, "aura_of_life").is_empty():
+				ctx.push_front([{"op": "heal.apply", "target": cid2, "amount": 1, "source": cid2, "reason": "Aura of Life"}])
 			elif Creature.is_down(c3) and str(c3.get("kind", "")) == "pc" and not bool(c3.get("death", {}).get("stable", false)):
 				ctx.push_front([{"op": "death.save", "cid": cid2}])
 			elif starts.size() > 0:
@@ -600,6 +622,7 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 			var ride3 := Riding.mount_of(state, state.creature(cid3))
 			var with_ride := not ride3.is_empty() and int(ride3.get("rode_turn", -1)) == state.turn_id() and bool(ride3.get("rode_full", false))
 			if not bool(step.get("_saves_done", false)):
+				_turn_end_features(state, ctx, cid3)
 				var saves: Array = _end_saves(state, state.creature(cid3))
 				if with_ride:
 					saves.append_array(_end_saves(state, ride3))
@@ -637,6 +660,24 @@ func _exec_turn(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	return CONT
 
 
+func _turn_end_features(state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	var c := state.creature(cid)
+	if not Creature.is_active(c):
+		return
+	if Creature.has_feature(c, "self_restoration"):
+		for cond in ["frightened", "charmed", "poisoned"]:
+			if Conditions.has(c, cond):
+				remove_condition(state, ctx, cid, cond, "self_restoration")
+				emit(state, ctx, EventTypes.NOTE, {"text": "%s: Self-Restoration, konec %s." % [c.get("name", ""), Conditions.label(cond)]})
+				break
+	if flag(state, cid, "stealth_attack") and Conditions.has(c, "invisible"):
+		# Supreme Sneak: skrytí vydrží, jen když tah skončí aspoň za ¾ krytím.
+		for e in state.enemies_of(c):
+			if Creature.is_active(e) and state.has_los_between(e, c) and state.cover_between(e, c) < 2:
+				remove_condition(state, ctx, cid, "invisible", "attack")
+				break
+
+
 func _end_saves(state: CombatState, me: Dictionary) -> Array:
 	# Opakované záchrany, aury a zóny na konci tahu tvora.
 	var saves: Array = []
@@ -661,9 +702,16 @@ func _end_saves(state: CombatState, me: Dictionary) -> Array:
 		for ef in me.get("effects", []):
 			var rs2: Dictionary = ef.get("repeat_save", {})
 			if not rs2.is_empty():
-				saves.append({"op": "save.roll", "cid": cid, "ability": str(rs2.get("ability", "wis")), "dc": int(rs2.get("dc", 10)),
+				var again := {"op": "save.roll", "cid": cid, "ability": str(rs2.get("ability", "wis")), "dc": int(rs2.get("dc", 10)),
 					"source": str(ef.get("source_id", "")), "label": "%s (opakovaná záchrana)" % str(ef.get("name", "")), "magic": true,
-					"on_success": [{"op": "effect.remove", "target": cid, "eid": int(ef["eid"]), "reason": "save"}]})
+					"on_success": [{"op": "effect.remove", "target": cid, "eid": int(ef["eid"]), "reason": "save"}]}
+				if str(rs2.get("dice", "")) != "":
+					again["on_fail"] = [{"op": "magic.dice", "kind": "damage", "cid": str(ef.get("source_id", cid)), "target": cid, "spell_id": "", "dice": str(rs2["dice"]),
+						"bonus": 0, "damage_type": str(rs2.get("damage_type", "psychic")), "label": str(ef.get("name", ""))}]      # Phantasmal Killer
+				saves.append(again)
+			if str(ef.get("kind", "")) == "end_turn_damage" and int(ef.get("ends", {}).get("at", 0)) <= int(me.get("turns_taken", 0)):
+				saves.append({"op": "magic.dice", "kind": "damage", "cid": str(ef.get("source_id", cid)), "target": cid, "spell_id": "", "dice": str(ef.get("dice", "1d6")),
+					"bonus": 0, "damage_type": str(ef.get("damage_type", "acid")), "label": str(ef.get("name", ""))})
 		saves.append_array(_aura_steps(state, me))
 		if Creature.has_feature(me, "fire_aura") and Creature.is_active(me):
 			saves.append({"op": "mon.fire_aura", "cid": cid})
@@ -679,6 +727,11 @@ func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String
 		return steps
 	if Creature.has_effect(c, "haste"):
 		restore(state, ctx, cid, "haste", 1)
+	if Creature.has_feature(c, "heroic_warrior") and not bool(c.get("inspiration", false)) and Creature.is_active(c):
+		restore(state, ctx, cid, "inspiration", 1)
+	for cond in ["charmed", "frightened"]:
+		if Conditions.has(c, cond) and state.aura_immune(c, cond):
+			remove_condition(state, ctx, cid, cond, "aura")      # vešel do Aura of Devotion / Courage
 	for e in Creature.effects_of(c, "start_turn_temp"):
 		if int(e.get("value", 0)) > int(c.get("temp_hp", 0)):
 			emit(state, ctx, EventTypes.TEMP_HP_SET, {"target_id": cid, "temp": int(e["value"]), "before": int(c.get("temp_hp", 0))})
@@ -690,6 +743,8 @@ func _turn_start_effects(state: CombatState, ctx: ResolutionContext, cid: String
 			steps.append({"op": "save.roll", "cid": cid, "ability": str(sv.get("ability", "con")), "dc": int(sv.get("dc", 10)),
 				"source": str(e.get("source_id", "")), "label": str(e.get("name", "")), "magic": true,
 				"on_success": [{"op": "effect.remove", "target": cid, "eid": int(e["eid"]), "reason": "save"}]})
+	if Creature.has_effect(c, "confusion"):
+		steps.append({"op": "fx.confuse", "cid": cid})
 	steps.append_array(Zones.trigger_steps(state, cid, "start"))
 	steps.append_array(MonsterTraits.stench_steps(state, c))
 	for e in Creature.effects_of(c, "curse_dodge"):
@@ -823,7 +878,7 @@ func _exec_core(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 	return CONT
 
 
-func damage_after_defenses(t: Dictionary, amount: int, dtype: String) -> int:
+func damage_after_defenses(t: Dictionary, amount: int, dtype: String, more_resist: Array = []) -> int:
 	# Pořadí 2024: nejdřív úpravy, pak rezistence (polovina dolů), pak zranitelnost (×2). Imunita = 0.
 	if amount <= 0:
 		return 0
@@ -832,7 +887,7 @@ func damage_after_defenses(t: Dictionary, amount: int, dtype: String) -> int:
 	if t.get("immune", []).has(dtype):
 		return 0
 	var v := amount
-	var resist: bool = t.get("resist", []).has(dtype) or Conditions.has(t, "petrified") or Creature.has_effect(t, "warding_bond")
+	var resist: bool = t.get("resist", []).has(dtype) or more_resist.has(dtype) or Conditions.has(t, "petrified") or Creature.has_effect(t, "warding_bond")
 	if Creature.has_effect(t, "rage") and ["bludgeoning", "piercing", "slashing"].has(dtype):
 		resist = true
 	for e in Creature.effects_of(t, "resist"):
@@ -862,8 +917,9 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	# step: {target, parts: [{amount, type}], source, crit, magic_missile}
 	var tid: String = step["target"]
 	var t := state.creature(tid)
-	if t.is_empty() or Creature.is_dead(t):
+	if t.is_empty() or Creature.is_dead(t) or Creature.untouchable(t) != "":
 		return CONT
+	var aura_resist: Array = ["necrotic"] if not state.spell_aura(t, "aura_of_life").is_empty() else []
 	if bool(step.get("magic_missile", false)) and (Creature.has_effect(t, "mm_immunity") or Creature.has_feature(t, "magic_missile_immunity")):
 		emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s pohltil Magic Missile." % [t.get("name", ""), "Shield" if Creature.has_effect(t, "mm_immunity") else "Brooch of Shielding"]})
 		return CONT
@@ -871,7 +927,7 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	var types: Array = []
 	for p in step.get("parts", []):
 		var dt: String = p.get("type", "")
-		var v := damage_after_defenses(t, _resist_die(state, ctx, t, int(p.get("amount", 0)), dt), dt)
+		var v := damage_after_defenses(t, _resist_die(state, ctx, t, int(p.get("amount", 0)), dt), dt, aura_resist)
 		if dt == "thunder" and v > 0 and Zones.in_silence(state, t):
 			v = 0   # Silence: uvnitř imunita vůči hromu
 		total += v
@@ -888,20 +944,36 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 	ctx.vars["dealt_" + tid] = dealt
 	var dtype_label: String = types[0] if types.size() > 0 else (step.get("parts", [{}])[0].get("type", "") if step.get("parts", []).size() > 0 else "")
 	var was_down := hp_before <= 0
-	# Relentless Endurance (Orc): místo 0 HP zůstane na 1 HP (ne při okamžité smrti).
-	var relentless := false
-	if hp_after == 0 and not was_down and str(t.get("kind", "")) == "pc" and Creature.has_feature(t, "relentless_endurance") \
-			and int(t.get("resources", {}).get("relentless_endurance", {}).get("current", 0)) > 0 \
-			and overflow < int(t.get("hp_max", 1)):
-		relentless = true
-		hp_after = 1
+	# Místo 0 HP zůstane na 1 HP: Death Ward (i při okamžité smrti), Relentless Endurance (Orc), Gift of the Protectors (Warlock).
+	var spared := ""
+	var guard := {}
+	if hp_after == 0 and not was_down:
+		if Creature.has_effect(t, "death_ward"):
+			spared = "Death Ward"
+		elif str(t.get("kind", "")) == "pc" and overflow < int(t.get("hp_max", 1)):
+			if Creature.has_feature(t, "relentless_endurance") and resource_value(t, "res:relentless_endurance") > 0:
+				spared = "Relentless Endurance"
+			else:
+				for o in state.creatures():
+					if spared == "" and str(o.get("kind", "")) == "pc" and str(o.get("side", "")) == str(t.get("side", "")) \
+							and Creature.has_feature(o, "gift_of_the_protectors") and resource_value(o, "res:gift_of_the_protectors") > 0:
+						spared = "Gift of the Protectors"
+						guard = o
+		if spared != "":
+			hp_after = 1
 	emit(state, ctx, EventTypes.DAMAGE_APPLIED, {"target_id": tid, "source_id": step.get("source", ""),
 		"amount": dealt, "damage_type": dtype_label, "types": types, "hp_before": hp_before, "hp_after": hp_after,
 		"temp_before": temp_before, "temp_after": temp_after, "crit": bool(step.get("crit", false)),
 		"hp_max": int(t.get("hp_max", 0))})
-	if relentless:
-		spend(state, ctx, tid, "res:relentless_endurance")
-		emit(state, ctx, EventTypes.NOTE, {"text": "%s: Relentless Endurance – zůstává na 1 HP!" % t.get("name", "")})
+	if spared != "":
+		match spared:
+			"Death Ward":
+				remove_effect(state, ctx, tid, int(Creature.effects_of(state.creature(tid), "death_ward")[0]["eid"]), "used")
+			"Relentless Endurance":
+				spend(state, ctx, tid, "res:relentless_endurance")
+			_:
+				spend(state, ctx, str(guard["id"]), "res:gift_of_the_protectors")
+		emit(state, ctx, EventTypes.NOTE, {"text": "%s: %s – zůstává na 1 HP!" % [t.get("name", ""), spared]})
 	if dealt <= 0:
 		return CONT
 	t = state.creature(tid)
@@ -914,8 +986,12 @@ func _step_damage(state: CombatState, ctx: ResolutionContext, step: Dictionary) 
 		if str(cond.get("tag", "")) == "turned" or bool(cond.get("ends_on_damage", false)):
 			remove_condition(state, ctx, tid, cond["id"], "damage")
 	for e in t.get("effects", []).duplicate():
-		if bool(e.get("ends_on_damage", false)):
+		if bool(e.get("ends_on_damage", false)) or (str(e.get("kind", "")) == "polymorphed" and temp_before > 0 and temp_after <= 0):
 			remove_effect(state, ctx, tid, int(e["eid"]), "damage")
+		elif e.has("save_on_damage") and hp_after > 0:
+			# Dominate: po každém zranění nová záchrana, úspěch ovládnutí ukončí.
+			ctx.push_front([{"op": "save.roll", "cid": tid, "ability": str(e["save_on_damage"].get("ability", "wis")), "dc": int(e["save_on_damage"].get("dc", 10)),
+				"source": str(e.get("source_id", "")), "label": str(e.get("name", "")), "magic": true, "on_success": [{"op": "effect.remove", "target": tid, "eid": int(e["eid"]), "reason": "save"}]}])
 	t = state.creature(tid)
 	var regen: Dictionary = t.get("regeneration", {})
 	if not regen.is_empty() and types.any(func(x): return (regen.get("stopped_by", []) as Array).has(x)) \
@@ -1053,6 +1129,10 @@ func save_mode(state: CombatState, c: Dictionary, ability: String, vs_condition:
 		if str(e.get("check_dis", "")) == ability:
 			dis = true
 			reasons.append("Bestow Curse")
+	for e in Creature.effects_of(c, "save_dis"):
+		if str(e.get("ability", "")) == ability:
+			dis = true
+			reasons.append(str(e.get("name", "nevýhoda")))
 	for e in Creature.effects_of(c, "save_adv_vs"):
 		if vs_condition != "" and str(e.get("condition", "")) == vs_condition:
 			adv = true
@@ -1146,9 +1226,10 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 		return PAUSE
 	var success := false
 	var total := 0
+	var kept := 0
 	if not auto_fail:
 		var d20s: Array = res.slice(0, Dice.d20_count(mode))
-		var kept := Dice.pick_d20(d20s, mode)
+		kept = Dice.pick_d20(d20s, mode)
 		if kept == 1 and Creature.has_feature(c, "luck"):
 			if not step.has("_luck"):
 				step["_luck"] = dice.roll_die(20)
@@ -1157,6 +1238,10 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 		var bonus := Creature.save_bonus(c, ability) + Conditions.d20_penalty(c) + (1 if Creature.has_effect(c, "warding_bond") else 0)
 		if ability == "dex" and Creature.has_effect(c, "slow"):
 			bonus -= 2
+		var aura := state.protection_aura(c)
+		if aura > 0:
+			bonus += aura
+			(m["reasons"] as Array).append("Aura of Protection +%d" % aura)
 		var cov := 0 if bool(step.get("ignore_cover", false)) else (TacticalGrid.cover_bonus(int(step.get("cover", 0))) if ability == "dex" else 0)
 		total = kept + bonus + bless + cov
 		success = total >= dc
@@ -1171,6 +1256,12 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 				return PAUSE
 			total += ins
 			success = total >= dc
+	if not success:
+		var help := _save_rescue(state, ctx, step, c, (dc - total) if not auto_fail else 99, kept, mode)
+		if help == PAUSED_BONUS:
+			return PAUSE
+		total += help if not auto_fail else 0
+		success = help >= 99 or (not auto_fail and total >= dc)
 	emit(state, ctx, EventTypes.SAVE_RESOLVED, {"creature_id": cid, "ability": ability, "success": success, "dc": dc,
 		"total": total, "auto_fail": auto_fail, "label": step.get("label", ""), "source_id": step.get("source", "")})
 	if step.has("key"):
@@ -1182,6 +1273,118 @@ func _step_save(state: CombatState, ctx: ResolutionContext, step: Dictionary) ->
 
 
 const PAUSED_BONUS := -999
+
+
+func offer(state: CombatState, ctx: ResolutionContext, step: Dictionary, key: String, cid: String, title: String, text: String) -> int:
+	# Výzva ano/ne uprostřed kroku: 1 = ano, 0 = ne, PAUSED_BONUS = čeká se. Odpověď si krok pamatuje (může se opakovat).
+	if step.has("_of_" + key):
+		return int(step["_of_" + key])
+	if not bool(step.get("_ask_" + key, false)):
+		step["_ask_" + key] = true
+		ask(state, ctx, key, cid, {"title": title, "text": text})
+		return PAUSED_BONUS
+	step["_of_" + key] = 1 if str(take_answer(ctx).get("choice", "no")) == "yes" else 0
+	return int(step["_of_" + key])
+
+
+func own_luck(state: CombatState, ctx: ResolutionContext, step: Dictionary, c: Dictionary, missing: int, what: String) -> int:
+	# Dark One's Own Luck (Warlock, Fiend 6): +1d10 k neúspěšné záchraně nebo ověření, dokud může pomoct.
+	if step.has("_v_luck"):
+		return int(step["_v_luck"])
+	if missing <= 0 or missing > 10 or not Creature.has_feature(c, "dark_ones_own_luck") or resource_value(c, "res:dark_ones_own_luck") <= 0:
+		return 0
+	var ok := offer(state, ctx, step, "dark_luck", c["id"], "Dark One's Own Luck?", "%s: na %s chybí %d. Přidat 1d10? Zbývá %d×." % [
+		c.get("name", ""), what, missing, resource_value(c, "res:dark_ones_own_luck")])
+	if ok <= 0:
+		return ok
+	spend(state, ctx, c["id"], "res:dark_ones_own_luck")
+	step["_v_luck"] = dice.roll_die(10)
+	emit(state, ctx, EventTypes.NOTE, {"text": "%s: Dark One's Own Luck 1d10 [%d]." % [c.get("name", ""), int(step["_v_luck"])]})
+	return int(step["_v_luck"])
+
+
+func _save_rescue(state: CombatState, ctx: ResolutionContext, step: Dictionary, c: Dictionary, missing: int, kept: int, mode: String) -> int:
+	# Co ještě může zachránit neúspěšnou záchranu. Vrací, o kolik se výsledek zlepšil (99 = rovnou úspěch), nebo PAUSED_BONUS.
+	# missing 99 = automatický neúspěch bez hodu, ten změní jen Legendary Resistance.
+	var cid := str(c["id"])
+	var label := str(step.get("label", ""))
+	if resource_value(c, "res:legendary_resistance") > 0:
+		var lr := offer(state, ctx, step, "legendary_resistance", cid, "Legendary Resistance?", "%s: záchrana %s nevyšla%s. Změnit ji na úspěch? Zbývá %d×." % [
+			c.get("name", ""), str(step["ability"]).to_upper(), " (%s)" % label if label != "" else "", resource_value(c, "res:legendary_resistance")])
+		if lr == PAUSED_BONUS:
+			return lr
+		if lr == 1:
+			spend(state, ctx, cid, "res:legendary_resistance")
+			emit(state, ctx, EventTypes.NOTE, {"text": "%s: Legendary Resistance – záchrana se mění na úspěch." % c.get("name", "")})
+			return 99
+	if missing >= 99:
+		return 0
+	var luck := own_luck(state, ctx, step, c, missing, "záchranu")
+	if luck == PAUSED_BONUS or luck >= missing:
+		return luck
+	# Přehozy: každý další platí místo předchozího hodu.
+	var now := kept
+	var plus := 0
+	var what := "%s: záchrana %s%s nevyšla o %d." % [c.get("name", ""), str(step["ability"]).to_upper(), " (%s)" % label if label != "" else "", missing - luck]
+	if str(c.get("kind", "")) == "pc" and (bool(c.get("inspiration", false)) or step.has("_v_hero")):
+		var hi := offer(state, ctx, step, "heroic_inspiration", cid, "Heroic Inspiration?", what + " Přehodit d20 za Heroic Inspiration?")
+		if hi == PAUSED_BONUS:
+			return hi
+		if hi == 1:
+			if not step.has("_v_hero"):
+				spend(state, ctx, cid, "inspiration")
+				var ds: Array = step["r"].slice(0, Dice.d20_count(mode))
+				ds[0 if ds.size() == 1 or int(ds[0]) <= int(ds[1]) else 1] = dice.roll_die(20)
+				step["_v_hero"] = _rescue_roll(state, ctx, step, cid, "Heroic Inspiration", ds, mode)
+			now = int(step["_v_hero"])
+			if now - kept + luck >= missing:
+				return now - kept + luck
+	if Creature.has_feature(c, "indomitable") and (resource_value(c, "res:indomitable") > 0 or step.has("_v_indom")):
+		var lvl := int(c.get("level", 1))
+		var ind := offer(state, ctx, step, "indomitable", cid, "Indomitable?", what + " Přehodit ji s bonusem +%d?" % lvl)
+		if ind == PAUSED_BONUS:
+			return ind
+		if ind == 1:
+			if not step.has("_v_indom"):
+				spend(state, ctx, cid, "res:indomitable")
+				step["_v_indom"] = _rescue_roll(state, ctx, step, cid, "Indomitable", dice.roll_many([20] if Dice.d20_count(mode) == 1 else [20, 20]), mode)
+			now = int(step["_v_indom"])
+			plus = lvl
+			if now + plus - kept + luck >= missing:
+				return now + plus - kept + luck
+	if ["charmed", "frightened"].has(str(step.get("vs_condition", ""))):
+		for b in state.creatures():
+			var key := "countercharm_" + str(b["id"])
+			if step.has("_v_" + key):
+				now = int(step["_v_" + key])
+				plus = 0
+				continue
+			if not Creature.has_feature(b, "countercharm") or not Creature.has_reaction(b) or not (b["id"] == cid or (Creature.is_ally(b, c) and state.gap_ft(b, c) <= 30)):
+				continue
+			if step.has("_of_" + key) and int(step["_of_" + key]) == 0:
+				continue
+			if not bool(step.get("_ask_" + key, false)):
+				step["_ask_" + key] = true
+				ask(state, ctx, "countercharm", b["id"], {"title": "Countercharm?", "text": what + " Přehodit ji reakcí s výhodou?"})
+				return PAUSED_BONUS
+			step["_of_" + key] = 1 if str(take_answer(ctx).get("choice", "no")) == "yes" else 0
+			if int(step["_of_" + key]) == 0:
+				continue
+			spend(state, ctx, b["id"], "reaction")
+			var cm := "none" if mode == "dis" else "adv"
+			step["_v_" + key] = _rescue_roll(state, ctx, step, cid, "Countercharm", dice.roll_many([20] if cm == "none" else [20, 20]), cm)
+			now = int(step["_v_" + key])
+			plus = 0
+			if now - kept + luck >= missing:
+				break
+	return now + plus - kept + luck
+
+
+func _rescue_roll(state: CombatState, ctx: ResolutionContext, step: Dictionary, cid: String, label: String, ds: Array, mode: String) -> int:
+	var v := Dice.pick_d20(ds, mode)
+	emit_roll(state, ctx, step, "rescue", {"roller_id": cid, "kind": "save", "ability": step["ability"], "dice": "%dd20" % ds.size(), "results": ds,
+		"kept": [v], "modifier": 0, "total": v, "adv": mode, "reasons": [], "label": label})
+	return v
 
 
 func inspiration_bonus(state: CombatState, ctx: ResolutionContext, step: Dictionary, cid: String, missing: int, what: String) -> int:
@@ -1222,6 +1425,9 @@ func check_mode(state: CombatState, c: Dictionary, skill: String, ability: Strin
 		dis = true
 		reasons.append("Frightened")
 	var ab := ability if ability != "" else str(Ability.SKILLS.get(skill, ""))
+	if Creature.has_effect(c, "phantasm"):
+		dis = true
+		reasons.append("Phantasmal Killer")
 	for e in Creature.effects_of(c, "check_adv"):
 		if str(e.get("ability", "")) == ab:
 			adv = true
@@ -1285,6 +1491,9 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 		if not step.has("_luck"):
 			step["_luck"] = dice.roll_die(20)
 		kept = int(step["_luck"])
+	if kept < 10 and skill != "" and Creature.has_feature(c, "reliable_talent") and (c.get("skill_prof", []) as Array).has(skill):
+		kept = 10
+		(m["reasons"] as Array).append("Reliable Talent")
 	var extra := 0
 	if guidance:
 		extra = int(res[res.size() - 1])
@@ -1311,6 +1520,10 @@ func _step_check(state: CombatState, ctx: ResolutionContext, step: Dictionary) -
 		if tm == PAUSED_BONUS:
 			return PAUSE
 		total += tm
+		var dl := own_luck(state, ctx, step, c, int(step["dc"]) - total, "ověření")
+		if dl == PAUSED_BONUS:
+			return PAUSE
+		total += dl
 		success = total >= int(step["dc"])
 	emit(state, ctx, EventTypes.CHECK_RESOLVED, {"creature_id": cid, "skill": skill, "ability": ability, "total": total,
 		"success": success if has_dc else null, "label": step.get("label", "")})
@@ -1387,7 +1600,7 @@ func _step_death_save(state: CombatState, ctx: ResolutionContext, step: Dictiona
 		nat = int(step["_luck"])
 	if nat < 10 and Creature.has_feature(c, "life_preservation"):
 		nat = 10      # Periapt of Wound Closure
-	var bless := bless_total(c, res, 1) + (1 if Creature.has_effect(c, "warding_bond") else 0)
+	var bless := bless_total(c, res, 1) + (1 if Creature.has_effect(c, "warding_bond") else 0) + state.protection_aura(c)
 	var total := nat + bless
 	var s := int(c["death"].get("s", 0))
 	var f := int(c["death"].get("f", 0))

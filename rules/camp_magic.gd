@@ -7,7 +7,7 @@ const LAY := "lay_on_hands"
 const RITUAL_MINUTES := 10
 const COMBAT_ONLY := ["reaction"]
 const BERRY := "goodberry"
-const HANDLED := ["heal", "temp_hp", "hp_max_bonus", "remove_one_of", "remove_condition", "revive", "remove_curses"]
+const HANDLED := ["heal", "temp_hp", "hp_max_bonus", "remove_one_of", "remove_condition", "revive", "remove_curses", "restore"]
 
 
 # --- Nabídka ----------------------------------------------------------------------------------
@@ -27,11 +27,22 @@ static func options(ch: Dictionary, db: ContentDB) -> Array:
 		if not castable(sp):
 			continue
 		out.append({"id": str(sid), "name": str(sp.get("name", sid)), "level": int(sp.get("level", 0)), "auto": is_auto(sp), "ritual_only": not d["spells"].has(sid)})
+	if _divine_left(d):
+		# Divine Intervention: k dispozici jsou i kouzla, která nemá připravená.
+		for sp2 in db.all("spells"):
+			if not ids.has(sp2["id"]) and castable(sp2) and MagicAction.intervention_block(null, d, sp2) == "":
+				out.append({"id": str(sp2["id"]), "name": "%s (Divine Intervention)" % str(sp2["name"]), "level": int(sp2["level"]), "auto": is_auto(sp2), "ritual_only": false, "divine": true})
 	out.sort_custom(func(a, b):
+		if a.has("divine") != b.has("divine"):
+			return b.has("divine")
 		if a["auto"] != b["auto"]:
 			return a["auto"]
 		return a["level"] < b["level"] if a["level"] != b["level"] else a["name"] < b["name"])
 	return out
+
+
+static func _divine_left(d: Dictionary) -> bool:
+	return d["features"].has("divine_intervention") and int(d["resources"].get("divine_intervention", {}).get("current", 0)) > 0
 
 
 static func _book_rituals(ch: Dictionary, db: ContentDB) -> Array:
@@ -68,10 +79,9 @@ static func ways(ch: Dictionary, db: ContentDB, sid: String) -> Array:
 		if known and int(d["resources"].get(rc, {}).get("current", 0)) > 0:
 			out.append({"id": "res", "name": "%s (zbývá %d)" % [str(sp.get("resource_name", rc)), int(d["resources"][rc]["current"])]})
 		return out
-	if known and (d.get("at_will", []) as Array).has(sid):
-		out.append({"id": "free", "name": "zdarma"})
-	elif known and int(d["free_casts"].get(sid, {}).get("current", 0)) > 0:
-		out.append({"id": "free", "name": "zdarma (zbývá %d)" % int(d["free_casts"][sid]["current"])})
+	var free := MagicAction.free_source(d, sid) if known else ""
+	if free != "":
+		out.append({"id": "free", "name": "zdarma" if free == "will" else "zdarma (zbývá %d)" % RulesEngine.resource_value(d, free)})
 	if bool(sp.get("ritual", false)) and (known or _book_rituals(ch, db).has(sid)):
 		out.append({"id": "ritual", "name": "rituál (+%d minut, bez slotu)" % RITUAL_MINUTES})
 	if known:
@@ -80,6 +90,8 @@ static func ways(ch: Dictionary, db: ContentDB, sid: String) -> Array:
 		for k in ks:
 			if int(k) >= int(sp.get("level", 1)) and int(d["slots"][k]["current"]) > 0:
 				out.append({"id": "slot:%s" % k, "name": "slot %s. kruhu (zbývá %d)" % [k, int(d["slots"][k]["current"])]})
+	if _divine_left(d) and MagicAction.intervention_block(null, d, sp) == "":
+		out.append({"id": "divine", "name": "Divine Intervention (zbývá %d)" % int(d["resources"]["divine_intervention"]["current"])})
 	return out
 
 
@@ -135,12 +147,15 @@ static func cast(chars: Dictionary, caster_id: String, sid: String, way: String,
 		for t in tids:      # Protection from Poison zároveň léčí otravu
 			if sp.get("effects", []).any(func(e): return HANDLED.has(str(e.get("type", "")))):
 				var c1: Dictionary = changed.get(t, chars[t].duplicate(true))
-				_apply(c1, sp, me, slot, db, dice, is_dm)
+				_apply(c1, sp, me, slot, db, dice, is_dm, option)
 				changed[t] = c1
 		return _finish(chars, caster_id, sp, way, db, changed, notes, clock)
+	var healed_other := false
 	for t in tids:
 		var c: Dictionary = chars[t].duplicate(true)
-		var r := _apply(c, sp, me, slot, db, dice, is_dm)
+		var before := int(c.get("hp", {}).get("current", 0))
+		var r := _apply(c, sp, me, slot, db, dice, is_dm, option)
+		healed_other = healed_other or (t != caster_id and int(c.get("hp", {}).get("current", 0)) > before)
 		if r["reason"] != "" and tids.size() == 1:
 			return _no(r["reason"])
 		if r["note"] != "":
@@ -148,6 +163,12 @@ static func cast(chars: Dictionary, caster_id: String, sid: String, way: String,
 			notes.append("%s %s" % [str(c.get("name", "")), r["note"]])
 	if is_auto(sp) and changed.is_empty():
 		return _no("Nikdo z vybraných to teď nepotřebuje.")
+	if healed_other and Creature.has_feature(me, "blessed_healer") and bool(me["by_slot"]):
+		var c2: Dictionary = changed.get(caster_id, ch.duplicate(true))
+		var got := _heal(c2, 2 + slot, int(CharacterBuilder.derive(c2, db)["hp_max"]))
+		if got > 0:
+			changed[caster_id] = c2
+			notes.append("Blessed Healer: %s +%d HP" % [str(c2.get("name", "")), got])
 	return _finish(chars, caster_id, sp, way, db, changed, notes, clock)
 
 
@@ -165,7 +186,7 @@ static func _finish(chars: Dictionary, caster_id: String, sp: Dictionary, way: S
 	var c: Dictionary = changed.get(caster_id, chars[caster_id].duplicate(true))
 	_pay(c, sp, way, db)
 	changed[caster_id] = c
-	var how: String = {"free": "zdarma", "ritual": "rituál, +%d minut" % RITUAL_MINUTES, "res": str(sp.get("resource_name", ""))}.get(way, "slot %d. kruhu" % slot_of(sp, way))
+	var how: String = {"free": "zdarma", "divine": "Divine Intervention", "ritual": "rituál, +%d minut" % RITUAL_MINUTES, "res": str(sp.get("resource_name", ""))}.get(way, "slot %d. kruhu" % slot_of(sp, way))
 	return {"ok": true, "reason": "", "changed": changed, "text": "sesílá %s (%s)%s" % [str(sp.get("name", "")), how,
 		": " + ", ".join(notes) if not notes.is_empty() else ("" if is_auto(sp) else " – účinek popíše DM")]}
 
@@ -176,17 +197,17 @@ static func _pay(c: Dictionary, sp: Dictionary, way: String, db: ContentDB) -> v
 		var k := way.get_slice(":", 1)
 		c["slots"] = d["slots"].duplicate(true)
 		c["slots"][k]["current"] = int(c["slots"][k]["current"]) - 1
-	elif way == "free" and not (d.get("at_will", []) as Array).has(sp["id"]):
+	elif way == "free" and MagicAction.free_source(d, str(sp["id"])).begins_with("free:"):
 		c["free_casts"] = d["free_casts"].duplicate(true)
 		c["free_casts"][sp["id"]]["current"] = int(c["free_casts"][sp["id"]]["current"]) - 1
-	elif way == "res":
-		var rc := str(sp["resource_cost"])
+	elif way == "res" or way == "divine" or (way == "free" and MagicAction.free_source(d, str(sp["id"])).begins_with("res:")):
+		var rc: String = "divine_intervention" if way == "divine" else (str(sp["resource_cost"]) if way == "res" else MagicAction.free_source(d, str(sp["id"])).trim_prefix("res:"))
 		var res: Dictionary = c.get("resources", {})
 		res[rc] = {"max": int(d["resources"][rc]["max"]), "current": int(d["resources"][rc]["current"]) - 1}
 		c["resources"] = res
 
 
-static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db: ContentDB, dice: Dice, is_dm: bool) -> Dictionary:
+static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db: ContentDB, dice: Dice, is_dm: bool, option: String = "") -> Dictionary:
 	# Účinek na jednu postavu (mění c). {reason: proč to na ni nejde, note: co se stalo}
 	var nm := str(c.get("name", ""))
 	var dead := bool(c.get("dead", false))
@@ -200,6 +221,8 @@ static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db:
 	var reason := ""
 	var notes: Array = []
 	for e in sp.get("effects", []):
+		if e.has("option") and not MagicAction._for_option(e, MagicAction.option_of(sp, option)):
+			continue
 		var t := str(e.get("type", ""))
 		if dead and t != "revive":
 			reason = "%s je po smrti." % nm
@@ -256,6 +279,12 @@ static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db:
 					hp["current"] = 0
 					_heal(c, 1, mx)
 					notes.append("ožívá s 1 HP")
+			"restore":
+				var did := _restore(c, str(e.get("what", "")))
+				if did == "":
+					reason = "%s nic takového netrápí." % nm
+					continue
+				notes.append(did)
 			"remove_curses":
 				var gone := Lasting.remove_curses(c)
 				if gone.is_empty():
@@ -273,6 +302,36 @@ static func _apply(c: Dictionary, sp: Dictionary, me: Dictionary, slot: int, db:
 					c["mage_armor"] = true
 					notes.append("má AC 13 + Dex do dlouhého odpočinku")
 	return {"reason": reason if notes.is_empty() else "", "note": ", ".join(notes)}
+
+
+static func _restore(c: Dictionary, what: String) -> String:
+	# Greater Restoration na kartě postavy; "" = nebylo co léčit.
+	var conds: Array = c.get("conditions", [])
+	match what:
+		"charmed", "petrified":
+			var rest := conds.filter(func(x): return (str(x.get("id", "")) if x is Dictionary else str(x)) != what)
+			if rest.size() == conds.size():
+				return ""
+			c["conditions"] = rest
+			return "už není %s" % what.capitalize()
+		"exhaustion":
+			for x in conds:
+				if x is Dictionary and str(x.get("id", "")) == "exhaustion":
+					x["level"] = int(x.get("level", 1)) - 1
+					c["conditions"] = conds.filter(func(y): return not (y is Dictionary and str(y.get("id", "")) == "exhaustion" and int(y["level"]) <= 0))
+					return "vyčerpání −1"
+		"curse":
+			var gone := Lasting.remove_curses(c)
+			return "" if gone.is_empty() else "už netrápí %s" % ", ".join(gone)
+		"drain":
+			var had := int(c.get("hp_max_loss", 0))
+			var weak := Lasting.list(c).filter(func(x): return (x.get("effects", []) as Array).any(func(e): return str(e.get("kind", "")) == "str_drain"))
+			if had <= 0 and weak.is_empty():
+				return ""
+			c.erase("hp_max_loss")
+			Lasting.set_list(c, Lasting.list(c).filter(func(x): return not weak.has(x)))
+			return "maximum HP a Síla jsou zpátky"
+	return ""
 
 
 static func _heal(c: Dictionary, n: int, mx: int) -> int:

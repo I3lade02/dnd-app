@@ -636,12 +636,15 @@ func _begin_attack(attack_id: String, amode: String, variant: String, extra: Dic
 
 
 func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false, dtype: String = "", option: String = "") -> void:
-	var sp: Dictionary = eng.content.spell(spell_id)
+	var sid := spell_id.trim_prefix("di:")      # "di:" = Divine Intervention
+	var sp: Dictionary = eng.content.spell(sid)
 	var actor := cs.combat_state().creature(actor_id)
-	var base := {"type": "cast", "spell_id": spell_id, "slot_level": slot, "free": free}
+	var base := {"type": "cast", "spell_id": sid, "slot_level": slot, "free": free}
 	if repeat:
 		# Běžící kouzlo (Spiritual Weapon, přesun Hex…) se opakuje bez slotu.
-		base = {"type": "cast", "spell_id": spell_id, "repeat": true}
+		base = {"type": "cast", "spell_id": sid, "repeat": true}
+	elif sid != spell_id:
+		base = {"type": "cast", "spell_id": sid, "slot_level": slot, "intervention": true}
 	elif actions.metamagic != "":
 		base["metamagic"] = actions.metamagic
 	if actions.empowered and not repeat:
@@ -650,13 +653,13 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 	if choices.size() > 0 and dtype == "" and not repeat and str(actor.get("breath_type", "")) == "":
 		_choose(choices.map(func(t): return {"id": str(t), "name": "Zranění: %s" % str(EventFormat.DMG_CS.get(str(t), t))}), func(t): _begin_spell(spell_id, slot, free, repeat, t))
 		return
-	if str(base.get("metamagic", "")) == "transmuted" and dtype == "":
+	if MagicAction.has_mm(base.get("metamagic", ""), "transmuted") and dtype == "":
 		var to := MagicAction.transmute_options(sp)
 		if to.size() > 0:
 			_choose(to.map(func(t): return {"id": str(t), "name": "Změnit na: %s" % str(EventFormat.DMG_CS.get(str(t), t))}), func(t): _begin_spell(spell_id, slot, free, repeat, t))
 			return
 	var opts := MagicAction.options(sp)
-	if opts.size() > 0 and option == "" and not repeat:
+	if opts.size() > 0 and option == "" and (not repeat or bool(sp.get("repeat", {}).get("choose", false))):
 		_choose(opts, func(o): _begin_spell(spell_id, slot, free, repeat, dtype, o))
 		return
 	if dtype != "":
@@ -675,11 +678,11 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 		_act(a0)
 		return
 	if tmode == "area":
-		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "targets": []})
+		_set_mode("spell", {"action": base, "spell_id": sid, "area": true, "targets": []})
 		_hint("Zamiř oblast kouzla a klikni")
 		return
 	if tmode == "point":
-		_set_mode("spell", {"action": base, "spell_id": spell_id, "area": true, "point": true, "targets": []})
+		_set_mode("spell", {"action": base, "spell_id": sid, "area": true, "point": true, "targets": []})
 		_hint("Klikni na volné pole v dosahu %d ft" % int(sp.get("target", {}).get("range_ft", sp.get("range_ft", 0))))
 		return
 	var targets := actions.targets_for(cs.combat_state(), base, "targets")
@@ -690,7 +693,7 @@ func _begin_spell(spell_id: String, slot: int, free: bool, repeat: bool = false,
 	var is_mm := maxn > 0
 	if not is_mm:
 		maxn = MagicAction.max_targets(sp, maxi(slot, int(sp.get("level", 0))), actor, base)
-	_set_mode("spell", {"action": base, "spell_id": spell_id, "targets": targets, "chosen": [], "max": maxn, "mm": is_mm})
+	_set_mode("spell", {"action": base, "spell_id": sid, "targets": targets, "chosen": [], "max": maxn, "mm": is_mm})
 	if not _touch_ui():
 		show_toast("Vyber %s (max %d)" % ["cíle šipek" if is_mm else "cíl", maxn])
 
@@ -749,7 +752,7 @@ func _on_cell_hovered(cell: Vector2i) -> void:
 		var actor := st.creature(actor_id)
 		var sp: Dictionary = eng.content.spell(str(mode_data.get("spell_id", "")))
 		if not actor.is_empty():
-			grid.area = MagicAction.area_cells_for(st, actor, sp, [cell.x, cell.y], int(mode_data["action"].get("slot_level", 0)))
+			grid.area = MagicAction.area_cells_for(st, actor, sp, [cell.x, cell.y], int(mode_data["action"].get("slot_level", 0)), str(mode_data["action"].get("option", "")))
 			grid.queue_redraw()
 	elif mode == "" and grid.move_cells.size() > 0:
 		_preview_path(pending_move if pending_move.x >= 0 else cell)

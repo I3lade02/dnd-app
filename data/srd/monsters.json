@@ -11486,5 +11486,487 @@
   ],
   "bonus_actions": [],
   "reactions": []
+ },
+ {
+  "id": "summon_centipede",
+  "name": "Giant Insect (stonožka)",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "large",
+  "type": "beast",
+  "ac": 15,
+  "hp": {
+   "avg": 30,
+   "dice": ""
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 40
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 13,
+   "con": 15,
+   "int": 4,
+   "wis": 14,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 12
+  },
+  "languages": "Rozumí tvým jazykům",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě."
+   }
+  ],
+  "actions": [
+   {
+    "id": "poison_jab",
+    "name": "Poison Jab",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d6+7",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d4",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "poison_jab": 2
+   },
+   "text": "Počet útoků = polovina kruhu kouzla."
+  },
+  "specials": [
+   {
+    "id": "venomous_spew",
+    "name": "Venomous Spew",
+    "casting_time": "bonus",
+    "range_ft": 10,
+    "target": {
+     "mode": "creature",
+     "count": 1,
+     "range_ft": 10
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "con",
+      "on_fail": [
+       {
+        "type": "add_condition",
+        "condition": "poisoned",
+        "ends": {
+         "type": "start_of_turn",
+         "of": "caster"
+        }
+       }
+      ]
+     }
+    ],
+    "desc": "Bonusová akce: tvor do 10 stop, záchrana CON proti DC tvých kouzel, jinak Poisoned do začátku dalšího tahu hmyzu."
+   }
+  ]
+ },
+ {
+  "id": "summon_spider",
+  "name": "Giant Insect (pavouk)",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "large",
+  "type": "beast",
+  "ac": 15,
+  "hp": {
+   "avg": 30,
+   "dice": ""
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 40
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 13,
+   "con": 15,
+   "int": 4,
+   "wis": 14,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 12
+  },
+  "languages": "Rozumí tvým jazykům",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě."
+   }
+  ],
+  "actions": [
+   {
+    "id": "poison_jab",
+    "name": "Poison Jab",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d6+7",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d4",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   },
+   {
+    "id": "web_bolt",
+    "name": "Web Bolt",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d10+7",
+      "type": "bludgeoning"
+     }
+    ],
+    "on_hit": [
+     {
+      "type": "speed_zero",
+      "ends": {
+       "type": "start_of_turn",
+       "of": "caster"
+      }
+     }
+    ],
+    "kind": "ranged_weapon",
+    "range": [
+     60,
+     60
+    ]
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "poison_jab": 2,
+    "web_bolt": 2
+   },
+   "text": "Počet útoků = polovina kruhu kouzla."
+  }
+ },
+ {
+  "id": "summon_wasp",
+  "name": "Giant Insect (vosa)",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "large",
+  "type": "beast",
+  "ac": 15,
+  "hp": {
+   "avg": 30,
+   "dice": ""
+  },
+  "speed": {
+   "walk": 40,
+   "climb": 40,
+   "fly": 40
+  },
+  "abilities": {
+   "str": 17,
+   "dex": 13,
+   "con": 15,
+   "int": 4,
+   "wis": 14,
+   "cha": 3
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "darkvision": 60,
+   "passive_perception": 12
+  },
+  "languages": "Rozumí tvým jazykům",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 1,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "features": [],
+  "traits": [
+   {
+    "id": "spider_climb",
+    "name": "Spider Climb",
+    "text": "Leze po stěnách i po stropě."
+   }
+  ],
+  "actions": [
+   {
+    "id": "poison_jab",
+    "name": "Poison Jab",
+    "to_hit": 6,
+    "damage": [
+     {
+      "dice": "1d6+7",
+      "type": "piercing"
+     },
+     {
+      "dice": "1d4",
+      "type": "poison"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 2,
+   "attacks": {
+    "poison_jab": 2
+   },
+   "text": "Počet útoků = polovina kruhu kouzla."
+  }
+ },
+ {
+  "id": "summon_dragon_spirit",
+  "name": "Draconic Spirit",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "large",
+  "type": "dragon",
+  "ac": 19,
+  "hp": {
+   "avg": 50,
+   "dice": ""
+  },
+  "speed": {
+   "walk": 30,
+   "fly": 60,
+   "swim": 30
+  },
+  "abilities": {
+   "str": 19,
+   "dex": 14,
+   "con": 17,
+   "int": 10,
+   "wis": 14,
+   "cha": 14
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 30,
+   "darkvision": 60,
+   "passive_perception": 12
+  },
+  "languages": "Rozumí tvým jazykům",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 2,
+  "resistances": [
+   "acid",
+   "cold",
+   "fire",
+   "lightning",
+   "poison"
+  ],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [
+   "charmed",
+   "frightened",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [
+   {
+    "id": "shared_resistances",
+    "name": "Shared Resistances",
+    "text": "Ten, kdo ho přivolal, má rezistenci vůči zvolenému typu zranění."
+   }
+  ],
+  "actions": [
+   {
+    "id": "rend",
+    "name": "Rend",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "1d6+9",
+      "type": "piercing"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 10
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": [],
+  "multiattack": {
+   "count": 3,
+   "attacks": {
+    "rend": 2,
+    "dragon_breath": 1
+   },
+   "text": "Rend v počtu poloviny kruhu kouzla a Breath Weapon."
+  },
+  "specials": [
+   {
+    "id": "dragon_breath",
+    "name": "Breath Weapon",
+    "casting_time": "action",
+    "replaces_attack": true,
+    "dtype_from": "breath_type",
+    "choose_type": [
+     "acid",
+     "cold",
+     "fire",
+     "lightning",
+     "poison"
+    ],
+    "range_ft": 0,
+    "target": {
+     "mode": "area",
+     "shape": "cone",
+     "size_ft": 30,
+     "origin": "self"
+    },
+    "effects": [
+     {
+      "type": "save",
+      "ability": "dex",
+      "on_fail": [
+       {
+        "type": "damage",
+        "dice": "2d6",
+        "damage_type": "chosen"
+       }
+      ],
+      "on_success": [
+       {
+        "type": "damage",
+        "dice": "2d6",
+        "damage_type": "chosen",
+        "multiplier": 0.5
+       }
+      ]
+     }
+    ],
+    "desc": "Kužel 30 stop, záchrana DEX proti DC tvých kouzel, 2d6 zranění zvoleného typu, úspěch polovina."
+   }
+  ]
+ },
+ {
+  "id": "summon_object",
+  "name": "Oživený předmět",
+  "source": "SRD 5.2.1",
+  "summon": true,
+  "size": "medium",
+  "type": "construct",
+  "ac": 15,
+  "hp": {
+   "avg": 10,
+   "dice": ""
+  },
+  "speed": {
+   "walk": 30
+  },
+  "abilities": {
+   "str": 16,
+   "dex": 10,
+   "con": 10,
+   "int": 3,
+   "wis": 3,
+   "cha": 1
+  },
+  "saves": {},
+  "skills": {},
+  "senses": {
+   "blindsight": 30,
+   "passive_perception": 6
+  },
+  "languages": "Rozumí tvým jazykům",
+  "cr": "0",
+  "xp": 0,
+  "pb": 2,
+  "initiative": 0,
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [
+   "poison",
+   "psychic"
+  ],
+  "condition_immunities": [
+   "charmed",
+   "exhaustion",
+   "frightened",
+   "paralyzed",
+   "poisoned"
+  ],
+  "features": [],
+  "traits": [],
+  "actions": [
+   {
+    "id": "slam",
+    "name": "Slam",
+    "to_hit": 7,
+    "damage": [
+     {
+      "dice": "1d4+3",
+      "type": "force"
+     }
+    ],
+    "kind": "melee_weapon",
+    "reach_ft": 5
+   }
+  ],
+  "bonus_actions": [],
+  "reactions": []
  }
 ]
