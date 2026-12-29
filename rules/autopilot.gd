@@ -122,7 +122,7 @@ static func strikes(eng, st: CombatState, me: Dictionary) -> Array:
 		out.append({"key": str(a["id"]), "melee": melee, "reach": int(a.get("reach", 5)) if melee else int(rng[0]), "far": int(a.get("reach", 5)) if melee else int(rng[1]), "atk": a})
 	for sid in me.get("spells", []):
 		var sp := MagicAction.spell_def(eng, str(sid))
-		if bool(sp.get("replaces_attack", false)) and str(sp.get("target", {}).get("mode", "")) == "creature":
+		if MagicAction.in_multi(sp, me) and str(sp.get("target", {}).get("mode", "")) == "creature":
 			var base := cast_base(eng, st, me, str(sid), sp)
 			if not base.is_empty():
 				var r := MagicAction.range_ft(sp, me)
@@ -132,7 +132,7 @@ static func strikes(eng, st: CombatState, me: Dictionary) -> Array:
 
 static func _strike_value(eng, st: CombatState, me: Dictionary, t: Dictionary, s: Dictionary) -> float:
 	if s.has("sp"):
-		return effects_value(eng, st, me, t, s["sp"].get("effects", []), s["sp"], 0)
+		return effects_value(eng, st, me, t, s["sp"].get("effects", []), s["sp"], MagicAction.cast_level(me, s["sp"], s["act"])) if MagicAction.needs_ok(s["sp"], me, t) else 0.0
 	return attack_value(eng, st, me, t, s["atk"])
 
 
@@ -181,7 +181,7 @@ static func round_value(eng, st: CombatState, me: Dictionary, t: Dictionary, lis
 	if left > 0:
 		used = AttackAction._multi_used(eng, st, me).duplicate()
 	else:
-		left = int(me.get("attacks_per_action", 1)) if caps.is_empty() or caps.has(can[0][1]["key"]) else 1
+		left = AttackAction.per_action(me) if caps.is_empty() or caps.has(can[0][1]["key"]) else 1
 	var total := 0.0
 	var first: Dictionary = can[0][1]
 	for x in can:
@@ -281,7 +281,7 @@ static func best_plan(eng, st: CombatState, me: Dictionary, foes: Array, reach: 
 					plans.append({"score": worth(st, me, t, float(rv["value"]), tactic) - risk.call(x) - 0.02 * int(reach[x]["cost"]), "cell": x, "act": act})
 	for sid in me.get("spells", []):
 		var sp := MagicAction.spell_def(eng, str(sid))
-		if str(MagicAction.casting_time(sp, {})) != cost or bool(sp.get("replaces_attack", false)) or bool(sp.get("rider", false)) or bool(sp.get("weapon_cantrip", false)):
+		if str(MagicAction.casting_time(sp, {}, me)) != cost or (MagicAction.in_multi(sp, me) and str(sp.get("target", {}).get("mode", "")) == "creature") or bool(sp.get("rider", false)) or bool(sp.get("weapon_cantrip", false)):
 			continue
 		var base := cast_base(eng, st, me, str(sid), sp)
 		if not base.is_empty():
@@ -348,7 +348,7 @@ static func _spots(st: CombatState, me: Dictionary, t: Dictionary, list: Array, 
 
 static func _cast_plans(eng, st: CombatState, me: Dictionary, foes: Array, reach: Dictionary, cells: Array, tactic: String, sp: Dictionary, base: Dictionary, plans: Array, risk: Callable) -> void:
 	var here := Creature.pos(me)
-	var slot := int(base.get("slot_level", sp.get("level", 0)))
+	var slot := MagicAction.cast_level(me, sp, base)
 	var effs: Array = sp.get("effects", [])
 	var mode := str(sp.get("target", {}).get("mode", "creature"))
 	var rng := maxi(5, MagicAction.range_ft(sp, me))
@@ -375,6 +375,8 @@ static func _cast_plans(eng, st: CombatState, me: Dictionary, foes: Array, reach
 				return
 			var spot := {}      # políčko -> [[hodnota, cíl]]
 			for t in foes:
+				if not MagicAction.needs_ok(sp, me, t):
+					continue
 				for x in [here] + cells.filter(func(y): return st.gap_ft_at(me, y, t) <= rng).slice(0, 3):
 					if st.gap_ft_at(me, x, t) > rng:
 						continue
@@ -536,6 +538,8 @@ static func answer(eng, st: CombatState, prompt: Dictionary) -> Dictionary:
 	match str(prompt.get("kind", "")):
 		"physical_roll":
 			return {}
+		"legendary":
+			return {"choice": LegendaryActions.best(eng, st, me, d.get("options", []))}
 		"opportunity_attack":
 			var t := st.creature(str(d.get("mover_id", "")))
 			var best := ""

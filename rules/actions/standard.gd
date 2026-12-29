@@ -32,6 +32,8 @@ static func bonus_allowed(actor: Dictionary, t: String) -> bool:
 		return true
 	if Creature.has_feature(actor, "nimble_escape") and (t == "disengage" or t == "hide"):
 		return true
+	if Creature.has_feature(actor, "deathless_agility") and (t == "dash" or t == "disengage"):
+		return true
 	if Creature.has_feature(actor, "shadow_stealth") and t == "hide":
 		return true
 	if Creature.has_feature(actor, "cunning_action") and (t == "dash" or t == "disengage" or t == "hide"):

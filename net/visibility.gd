@@ -10,7 +10,8 @@ const MONSTER_SECRET_KEYS := ["hp", "hp_max", "hp_max_bonus", "temp_hp", "ac", "
 	"skill_prof", "attacks", "spells", "slots", "resources", "free_casts", "features", "traits_text", "bonus_actions",
 	"stealth", "cr", "xp", "initiative_bonus", "resist", "vuln", "immune", "cond_immune", "spellcasting", "pb",
 	"masteries", "sneak_dice", "concentration", "monster_id", "level", "class_levels", "darkvision", "blindsight", "truesight",
-	"multiattack", "recharge", "parry", "regeneration", "senses", "shape", "shape_orig"]
+	"multiattack", "recharge", "parry", "regeneration", "senses", "shape", "shape_orig",
+	"at_will", "cast_at", "quick", "absorb", "hit_back", "stench", "end_aura", "gaze", "legendary"]
 const PC_PRIVATE_KEYS := ["abilities", "save_bonus", "skill_bonus", "skill_prof", "attacks", "spells", "slots", "resources",
 	"free_casts", "features", "spellcasting", "masteries", "sneak_dice", "stealth", "bonus_actions", "traits_text"]
 const CHAR_SUMMARY_KEYS := ["id", "name", "class", "species", "background", "level", "owner_user_id", "approved", "hp",

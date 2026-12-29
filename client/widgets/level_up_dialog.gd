@@ -26,14 +26,14 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, send: 
 	d.cancel_button_text = "Zrušit"
 	me.body = VBoxContainer.new()
 	me.body.add_theme_constant_override("separation", 8)
-	me.body.custom_minimum_size = Vector2(UITheme.fit(690).x - 50, 0)
+	me.body.custom_minimum_size = Vector2(UITheme.fit(730).x - 90, 0)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = UITheme.fit(690, 480)
+	sc.custom_minimum_size = Vector2(UITheme.fit(730).x - 40, UITheme.fit(690, 480).y)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.add_child(me.body)
 	me.err_l = UITheme.label("", 13, UISkin.DANGER)
 	me.err_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	me.err_l.custom_minimum_size = Vector2(UITheme.fit(690).x - 50, 0)
+	me.err_l.custom_minimum_size = Vector2(UITheme.fit(730).x - 90, 0)
 	d.add_child(UITheme.vbox([sc, me.err_l]))
 	d.set_meta("model", me)   # drží instanci naživu po dobu dialogu
 	d.confirmed.connect(func(): send.call(Protocol.CHAR_LEVEL_UP, {"char_id": str(character.get("id", "")), "changes": me.changes}))

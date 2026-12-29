@@ -130,8 +130,15 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 # útok, který tam není, je samostatná akce (jeden útok). Postavy (prázdné omezení) útoky kombinují libovolně.
 
 static func multi_caps(c: Dictionary) -> Dictionary:
+	if Creature.has_feature(c, "multiple_heads"):
+		return {"bite": int(c.get("resources", {}).get("heads", {}).get("current", 1))}      # Hydra: tolik kousnutí, kolik má hlav
 	var ma = c.get("multiattack")      # po návratu z Wild Shape tu může být i null
 	return ma.get("attacks", {}) if ma is Dictionary else {}
+
+
+static func per_action(c: Dictionary) -> int:
+	# Kolik útoků dá jedna akce Attack.
+	return maxi(1, int(multi_caps(c)["bite"])) if Creature.has_feature(c, "multiple_heads") else int(c.get("attacks_per_action", 1))
 
 
 static func _multi_used(eng, state: CombatState, c: Dictionary) -> Dictionary:
@@ -164,7 +171,7 @@ static func spend_main_attack(eng, state: CombatState, ctx: ResolutionContext, c
 		eng.spend(state, ctx, c["id"], "attacks_left")
 	else:
 		var caps := multi_caps(c)
-		var per := int(c.get("attacks_per_action", 1)) if caps.is_empty() or caps.has(key) else 1
+		var per := per_action(c) if caps.is_empty() or caps.has(key) else 1
 		var before := int(c.get("turn", {}).get("attacks_left", 0))
 		eng.spend(state, ctx, c["id"], "action")
 		if per > 1 or before > 0:
@@ -445,6 +452,9 @@ static func attack_advantage(eng, state: CombatState, a: Dictionary, t: Dictiona
 	if Creature.has_feature(a, "bloodied_frenzy") and Creature.is_bloodied(a):
 		adv = true
 		reasons.append("+Bloodied Frenzy")
+	if Creature.has_effect(a, "battle_cry"):
+		adv = true
+		reasons.append("+War Cry")
 	if state.in_authority_aura(a):
 		adv = true
 		reasons.append("+Aura of Authority")
@@ -926,9 +936,13 @@ static func _parry(eng, state: CombatState, ctx: ResolutionContext, step: Dictio
 
 
 static func _hp_max_drain(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
-	# Life Drain: maximum HP klesne o právě utržené zranění. Na nule cíl umírá.
+	# Life Drain: maximum HP klesne o právě utržené zranění (dtype = jen o zranění toho typu). Na nule cíl umírá.
 	var t := state.creature(step["target"])
 	var dealt := int(ctx.vars.get("dealt_" + str(step["target"]), 0))
+	if str(step.get("dtype", "")) != "":
+		dealt = int(ctx.vars.get("dealt_by_" + str(step["target"]), {}).get(str(step["dtype"]), 0))
+	if bool(step.get("heal", false)) and dealt > 0:
+		ctx.push_front([{"op": "heal.apply", "target": str(step.get("source", "")), "amount": dealt, "source": str(step.get("source", "")), "reason": "drain"}])
 	if t.is_empty() or Creature.is_dead(t) or dealt <= 0:
 		return CONT
 	var before := int(t.get("hp_max", 1))
@@ -972,8 +986,14 @@ static func on_hit_steps(eng, state: CombatState, a: Dictionary, t: Dictionary, 
 		match str(oh.get("type", "")):
 			"add_condition":
 				var s := {"op": "cond.add", "target": t["id"], "condition": oh.get("condition", ""), "source": a["id"], "ends": ends}
-				if oh.has("escape_dc"):
-					s["extra"] = {"escape_dc": int(oh["escape_dc"])}
+				var extra := {}
+				for k in ["escape_dc", "with", "start_damage"]:
+					if oh.has(k):
+						extra[k] = oh[k]
+				if str(oh.get("condition", "")) == "grappled":
+					extra["ft"] = maxi(5, int(atk.get("reach", 5)))
+				if not extra.is_empty():
+					s["extra"] = extra
 				out.append(s)
 			"save":
 				var conds: Array = []
@@ -985,8 +1005,14 @@ static func on_hit_steps(eng, state: CombatState, a: Dictionary, t: Dictionary, 
 					"on_fail": on_hit_steps(eng, state, a, t, atk, oh.get("on_fail", []))})
 			"push":
 				out.append({"op": "move.forced", "cid": t["id"], "from": a["id"], "cells": int(int(oh.get("distance_ft", 10)) / 5), "reason": "push"})
+			"pull":
+				out.append({"op": "move.forced", "cid": t["id"], "from": a["id"], "cells": int(int(oh.get("distance_ft", 10)) / 5), "reason": "pull", "toward": true})
+			"effect":
+				# Obecný účinek: {kind, value, ends, on: "self" = na útočníka}
+				out.append({"op": "effect.add", "target": a["id"] if str(oh.get("on", "")) == "self" else t["id"], "kind": str(oh.get("kind", "")),
+					"fields": {"name": str(atk.get("name", "")), "value": oh.get("value", 0), "source_id": a["id"], "ends": ends}})
 			"hp_max_drain":
-				out.append({"op": "attack.hp_max_drain", "target": t["id"]})
+				out.append({"op": "attack.hp_max_drain", "target": t["id"], "source": a["id"], "dtype": str(oh.get("dtype", "")), "heal": bool(oh.get("heal", false))})
 			"speed_zero":
 				out.append({"op": "effect.add", "target": t["id"], "kind": "speed_zero", "fields": {"name": str(atk.get("name", "")), "source_id": a["id"], "ends": ends}})
 			"ignite", "drain_str", "curse":
@@ -1073,6 +1099,10 @@ static func _resolve(eng, state: CombatState, ctx: ResolutionContext, step: Dict
 		var m := base.duplicate(true)
 		m["op"] = "attack.mastery"
 		next.append(m)
+	elif bool(MagicAction.spell_def(eng, str(atk.get("spell_id", ""))).get("half_on_miss", false)):
+		var hd: Dictionary = atk["damage"][0]      # Acid Arrow: i vedle stříkne polovina prvního zranění
+		next.append({"op": "magic.dice", "kind": "damage", "cid": a["id"], "target": t["id"], "spell_id": str(atk["spell_id"]),
+			"dice": str(hd.get("dice", "1d4")), "bonus": 0, "damage_type": str(hd.get("type", "acid")), "multiplier": 0.5})
 	elif str(atk.get("source", "")) == "spell" and Creature.has_feature(a, "potent_cantrip") and int(atk.get("slot", 0)) == 0 \
 			and atk.get("damage", []).size() > 0 and int(MagicAction.spell_def(eng, str(atk.get("spell_id", ""))).get("level", 0)) == 0:
 		# Potent Cantrip (Evoker): minutí cantripem = polovina zranění, žádný další efekt.
@@ -1267,6 +1297,10 @@ static func _damage(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	for e in Creature.effects_of(t, "fire_shield"):
 		if str(atk.get("kind", "melee")) == "melee" and state.gap_ft(a, t) <= 5:
 			next.append({"op": "magic.dice", "kind": "damage", "cid": t["id"], "target": a["id"], "spell_id": "", "label": "Fire Shield", "dice": "2d8", "bonus": 0, "damage_type": str(e.get("dtype", "fire"))})
+	var hb: Dictionary = t.get("hit_back", {})
+	if not hb.is_empty() and str(atk.get("kind", "melee")) == "melee":      # Corrosive Form: kdo ho udeří zblízka, popálí se
+		next.append({"op": "magic.dice", "kind": "damage", "cid": t["id"], "target": a["id"], "spell_id": "", "label": str(hb.get("name", "")), "dice": str(hb.get("dice", "1d8")),
+			"bonus": 0, "damage_type": str(hb.get("type", "acid"))})
 	if str(atk.get("spell_id", "")) == "chromatic_orb":
 		# Přeskok koule: na dvou osmistěnkách stejné číslo. Nejvýš tolikrát, kolikátý byl slot, a na každého jen jednou.
 		var orb: Dictionary = ctx.vars.get("orb", {"hit": [], "left": maxi(1, int(atk.get("slot", 1)))})

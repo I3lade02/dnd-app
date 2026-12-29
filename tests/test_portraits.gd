@@ -136,8 +136,14 @@ func test_npc_token_and_homebrew_portrait() -> void:
 
 func test_everything_has_a_portrait() -> void:
 	var db := ContentDB.load_default()
+	var missing: Array = []
 	for m in db.all("monsters"):
-		assert_has(PortraitList.IDS, "m_" + str(m["id"]))
+		var por := str(m.get("portrait", "m_" + str(m["id"])))
+		if not PortraitList.IDS.has(por):
+			missing.append(m["id"])
+			assert_eq(UISkin.portrait_texture(por), null, "bez obrázku: kolečko s iniciálami")
+	missing.sort()
+	assert_eq(missing, ["archelon", "black_pudding", "elephant", "hippopotamus", "mammoth", "otyugh", "roper", "shambling_mound", "treant", "xorn"], "na tyhle zatím obrázek není")
 	for s in db.all("species"):
 		for c in db.all("classes"):
 			for g in ["m", "f"]:

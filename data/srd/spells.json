@@ -3058,6 +3058,61 @@
   "desc": "Neviditelný sluha na drobné práce."
  },
  {
+  "id": "acid_arrow",
+  "name": "Acid Arrow",
+  "level": 2,
+  "school": "evocation",
+  "classes": [
+   "wizard"
+  ],
+  "casting_time": "action",
+  "range_ft": 90,
+  "components": [
+   "V",
+   "S",
+   "M"
+  ],
+  "concentration": false,
+  "duration": "instant",
+  "target": {
+   "mode": "creature",
+   "count": 1,
+   "range_ft": 90,
+   "allow": "any"
+  },
+  "half_on_miss": true,
+  "effects": [
+   {
+    "type": "attack",
+    "attack": "ranged_spell",
+    "on_hit": [
+     {
+      "type": "damage",
+      "dice": "4d4",
+      "damage_type": "acid"
+     },
+     {
+      "type": "modifier",
+      "stat": "end_turn_damage",
+      "ends": {
+       "type": "end_of_turn",
+       "of": "target"
+      },
+      "scale": true,
+      "fields": {
+       "dice": "2d4",
+       "damage_type": "acid"
+      }
+     }
+    ]
+   }
+  ],
+  "upcast": {
+   "dice_per_level": "1d4"
+  },
+  "desc": "Útok kouzlem na dálku: 4d4 kyselinou a další 2d4 na konci příštího tahu cíle. Při minutí polovina prvního zranění. Vyšší slot +1d4 k oběma."
+ },
+ {
   "id": "aid",
   "name": "Aid",
   "level": 2,

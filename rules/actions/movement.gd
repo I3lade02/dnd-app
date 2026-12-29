@@ -287,15 +287,20 @@ static func _thorn_steps(state: CombatState, cid: String, thorns: Dictionary) ->
 	return out
 
 
-static func _check_grapple_range(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+static func _check_grapple_range(eng, state: CombatState, ctx: ResolutionContext, _cid: String) -> void:
 	# Ve v1 se chycený cíl netáhne: když se držitel vzdálí, Grappled končí (a naopak). Stejně tak pouto Warding Bond.
 	Wards.refresh_bonds(eng, state, ctx)
+	check_grapples(eng, state, ctx)
+
+
+static func check_grapples(eng, state: CombatState, ctx: ResolutionContext) -> void:
+	# Sevření končí i smrtí nebo vyřazením držitele. Monstra s dlouhýma rukama drží na svůj dosah (ft).
 	for o in state.creatures():
 		var gr := Conditions.get_entry(o, "grappled")
 		if gr.is_empty():
 			continue
 		var src := state.creature(str(gr.get("source", "")))
-		if src.is_empty() or Creature.is_dead(src) or Conditions.is_incapacitated(src) or state.gap_ft(src, o) > 5:
+		if src.is_empty() or Creature.is_dead(src) or Conditions.is_incapacitated(src) or state.gap_ft(src, o) > int(gr.get("ft", 5)):
 			eng.remove_condition(state, ctx, o["id"], "grappled", "out_of_reach")
 
 
@@ -324,7 +329,10 @@ static func _forced(eng, state: CombatState, ctx: ResolutionContext, step: Dicti
 	var n := Creature.size_cells(c)
 	var others := state.creature_cells([c["id"]])
 	var cur := start
+	var toward := bool(step.get("toward", false))      # přitažení místo odstrčení
 	for i in int(step.get("cells", 1)):
+		if toward:
+			dir = TacticalGrid.push_dir(cur, src_pos)
 		var nxt := cur + dir
 		if not g.can_step(cur, nxt, n):
 			break

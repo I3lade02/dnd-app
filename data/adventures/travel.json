@@ -20,7 +20,13 @@
     "bandit_captain",
     "griffon",
     "allosaurus",
-    "hobgoblin_captain"
+    "hobgoblin_captain",
+    "elephant",
+    "bulette",
+    "triceratops",
+    "gorgon",
+    "chimera",
+    "wyvern"
    ]
   },
   "f": {
@@ -44,7 +50,13 @@
     "panther",
     "giant_wolf_spider",
     "worg",
-    "scout"
+    "scout",
+    "wereboar",
+    "weretiger",
+    "shambling_mound",
+    "werebear",
+    "drider",
+    "young_green_dragon"
    ]
   },
   "h": {
@@ -66,7 +78,13 @@
     "griffon",
     "giant_goat",
     "manticore",
-    "hill_giant"
+    "hill_giant",
+    "gorgon",
+    "bulette",
+    "chimera",
+    "wyvern",
+    "stone_giant",
+    "cloud_giant"
    ]
   },
   "m": {
@@ -87,7 +105,13 @@
     "gargoyle",
     "hill_giant",
     "troll",
-    "brown_bear"
+    "brown_bear",
+    "chimera",
+    "wyvern",
+    "stone_giant",
+    "frost_giant",
+    "young_red_dragon",
+    "roc"
    ]
   },
   "s": {
@@ -108,7 +132,13 @@
     "giant_constrictor_snake",
     "troll",
     "shadow",
-    "swarm_of_venomous_snakes"
+    "swarm_of_venomous_snakes",
+    "chuul",
+    "black_pudding",
+    "otyugh",
+    "giant_crocodile",
+    "young_black_dragon",
+    "hydra"
    ]
   },
   "r": {
@@ -126,7 +156,12 @@
     "tough",
     "tough_boss",
     "hobgoblin_warrior",
-    "ogre"
+    "ogre",
+    "warrior_veteran",
+    "gladiator",
+    "mage",
+    "oni",
+    "assassin"
    ]
   },
   "w": {
@@ -139,7 +174,11 @@
    "monsters": [
     "pirate",
     "giant_crab",
-    "crocodile"
+    "crocodile",
+    "chuul",
+    "giant_crocodile",
+    "water_elemental",
+    "pirate_captain"
    ]
   }
  },
@@ -157,7 +196,12 @@
     "lion",
     "mummy",
     "swarm_of_insects",
-    "giant_hyena"
+    "giant_hyena",
+    "lamia",
+    "air_elemental",
+    "bulette",
+    "young_blue_dragon",
+    "efreeti"
    ]
   },
   "arctic": {
@@ -168,7 +212,12 @@
     "saber_toothed_tiger",
     "wolf",
     "dire_wolf",
-    "white_dragon_wyrmling"
+    "white_dragon_wyrmling",
+    "troll",
+    "mammoth",
+    "young_white_dragon",
+    "frost_giant",
+    "remorhaz"
    ]
   }
  },
@@ -179,7 +228,11 @@
   "shadow",
   "specter",
   "swarm_of_bats",
-  "wight"
+  "wight",
+  "ghost",
+  "vampire_spawn",
+  "wraith",
+  "night_hag"
  ],
  "weather": [
   {

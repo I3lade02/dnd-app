@@ -7,12 +7,12 @@ const MASTERIES := ["cleave", "graze", "nick", "push", "sap", "slow", "topple", 
 const DAMAGE_TYPES := ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison",
 	"psychic", "radiant", "slashing", "thunder"]
 const ON_HIT_TYPES := ["add_condition", "save", "push", "hp_max_drain", "next_attack_advantage", "next_attack_disadvantage",
-	"ignite", "drain_str", "curse", "speed_zero"]
+	"ignite", "drain_str", "curse", "speed_zero", "pull", "effect"]
 const EFFECT_TYPES := ["hp_max_drain", "remove_curses", "form", "teleport", "hp_max_bonus", "remove_one_of", "preserve_life",
 	"attack", "save", "damage", "heal", "temp_hp", "add_condition", "remove_condition", "modifier",
 	"push", "next_attack_advantage", "no_opportunity_attacks", "stabilize", "magic_missile",
 	"note", "dash", "burst", "heal_half", "dispel", "revive", "end_concentration", "next_attack_disadvantage",
-	"summon", "polymorph", "dominate", "restore"]
+	"summon", "polymorph", "dominate", "restore", "pull", "immune_after"]
 const CASTING_TIMES := ["action", "bonus", "reaction", "minute", "hour"]
 
 
@@ -146,6 +146,18 @@ static func _check_monster_extras(errs: Array, db: ContentDB, m: Dictionary) -> 
 		if sp.has("recharge") and (int(sp["recharge"]) < 2 or int(sp["recharge"]) > 6):
 			errs.append("monsters/%s/%s: recharge musí být 2–6" % [mid, sid])
 		_check_effects(errs, "monsters/%s/%s" % [mid, sid], sp.get("effects", []))
+	var ms: Dictionary = m.get("spellcasting", {})
+	ids.append_array(ms.get("at_will", []))
+	ids.append_array(ms.get("per_day", {}).keys())
+	for k in ms.get("quick", []) + ms.get("cast_at", {}).keys():
+		if not ids.has(str(k)):
+			errs.append("monsters/%s: quick/cast_at odkazuje na kouzlo %s, které neumí" % [mid, k])
+	for o in m.get("legendary", {}).get("options", []):
+		_req(errs, "monsters/%s/legendary" % mid, o, ["id", "name", "text", "kind"])
+		if str(o.get("kind", "")) == "attack" and not m.get("actions", []).any(func(x): return str(x.get("id", "")) == str(o.get("attack", ""))):
+			errs.append("monsters/%s: legendární akce %s odkazuje na neznámý útok" % [mid, o.get("id")])
+		if str(o.get("kind", "")) == "cast" and db.spell(str(o.get("spell", ""))).is_empty():
+			errs.append("monsters/%s: legendární akce %s odkazuje na neznámé kouzlo" % [mid, o.get("id")])
 	var ma: Dictionary = m.get("multiattack", {})
 	if not ma.is_empty():
 		if int(ma.get("count", 0)) < 2:

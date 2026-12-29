@@ -657,3 +657,22 @@ Pro změny map vznikla větev `maps-v2`.
 - **CES-2 – zjednodušení.** Záchrana proti krutému mrazu a horku se hází jednou za etapu, ne každou hodinu. Voda se hlídá jen v suchém podnebí (měch = den).
 - **CES-3 – jídlo se jí při dlouhém odpočinku na cestě**, v bezpečném místě (pin „bezpečné místo“) ne. Hlad začne vyčerpávat pátým dnem.
 - **CES-4 – hráči vidí** čas, počasí, tempo a okolí cesty, kterou prošli. Hody, bloudění a chystaná setkání vidí jen DM.
+- **ÚRO-1 – strop 10. úroveň a 5. kruh** (`CharacterBuilder.MAX_LEVEL`, `MAX_SPELL_CIRCLE`). Data podtříd od 6. úrovně jsou v `subclass.levels`.
+- **ÚRO-2 – Heroic Inspiration** se nabídne po minutém útoku (nejvýš jednou za tah) a po nepovedené záchraně, ne u každého hodu.
+- **ÚRO-3 – co se vybírá samo.** Typ zranění u Divine Strike a spol. je ten, proti kterému se cíl nejhůř brání. Self-Restoration sundá první
+  z Frightened, Charmed, Poisoned. Gift of the Protectors zachrání prvního, kdo by padl.
+- **ÚRO-4 – aury paladina** platí, dokud je při vědomí; kdo do ní vejde, Frightened a Charmed ztratí na začátku svého tahu.
+- **ÚRO-5 – přivolaní tvorové** jednají hned po sesilateli a zmizí s koncem soustředění. Základ mají v `monsters.json` se `summon: true`.
+- **ÚRO-6 – Dominate** přehodí ovládanému stranu a ovladače, původní si pamatuje v `own`. Postavu ovládnutou monstrem hraje DM.
+- **ÚRO-7 – Polymorph** nechá cíli jeho HP a HP podoby přidá jako dočasné; když dojdou, proměna končí.
+- **MON-7 – monstra CR 4+** vznikla převodem textu SRD (čísla) a ručním dopsáním zvláštních akcí. Nová pole: `target.needs` (cíl musí být ve stavu,
+  `needs_mine` = drží ho tenhle tvor), `with` (stav trvá, dokud trvá jiný od stejného zdroje), `start_damage` (zranění na začátku tahu, dokud
+  stav trvá), `ft` (na jakou dálku drží sevření), `absorb`, `hit_back`, `end_aura`, `stench`, `gaze`, `pools`, `spellcasting.cast_at` a `quick`.
+- **MON-8 – zjednodušení.** Tvora může svírat jen jeden držitel. Barbed Hide, Whelm a Vortex zraňují na začátku tahu oběti (podle SRD na začátku
+  tahu monstra). Spolknutí je Blinded, Restrained a zranění, úplné krytí a vyvrhnutí řeší DM. Rozdělení slizu, posednutí duchem, vír džina
+  a oživení stromů řeší DM. Protective Magic má pevně 2× Shield a 1× Counterspell. Half-Dragon je po rudém drakovi.
+- **MON-9 – dech a aury velkých tvorů** vycházejí z políčka nejblíž k cíli, emanace se měří od okraje jejich prostoru.
+- **MON-10 – kouzlo v Multiattacku.** Id kouzla nebo zvláštní akce v `multiattack.attacks` znamená, že jde použít místo jednoho útoku.
+- **LEG-1 – legendární akce** jsou krok po konci tahu (`leg.offer`), nejvýš jedna na tvora. Po tahu spojence se appka ptá, jen když by jinak akce
+  do začátku jeho tahu propadly. Přesun o půl rychlosti vede appka nejkratší cestou a příležitostné útoky platí. V doupěti by byly 4, bereme 3.
+- **POR-1 – odvozené portréty.** Přebarvení a zrcadlení hotových obrázků, než se vygenerují vlastní. Kdo obrázek nemá, má kolečko s iniciálami.

@@ -63,7 +63,7 @@ static func group(t: Dictionary, budget: int, max_n: int, level: int, boss: bool
 	var out: Array = []
 	var left := budget
 	if boss:
-		var can: Array = t["bosses"].filter(func(m): return xp.call(m) <= budget * 0.9 and Ability.cr_value(db.monster(m).get("cr", 0)) <= level + 2)
+		var can: Array = t["bosses"].filter(func(m): return xp.call(m) <= budget * 0.9 and Ability.cr_value(db.monster(m).get("cr", 0)) <= level + (2 if level < 8 else 3))
 		if can.is_empty():
 			can = t["grunts"].filter(func(m): return xp.call(m) <= budget)
 		can.sort_custom(func(x, y): return xp.call(x) > xp.call(y))

@@ -177,10 +177,14 @@ static func format(ev: Dictionary, cs: ClientState) -> String:
 		"concentration_ended":
 			return _b("  %s ztrácí koncentraci" % name_of(cs, str(d.get("creature_id", ""))), UISkin.TEXT_DIM)
 		"reaction_prompted":
+			if str(d.get("kind", "")) == "legendary":
+				return ""      # ptá se po každém tahu, log by se utopil
 			return _b("  … čeká se na reakci (%s)" % _prompt_kind(str(d.get("kind", ""))), UISkin.TEXT_DIM)
 		"reaction_answered":
 			var ch := str(d.get("choice", ""))
-			return _b("  reakce: %s" % ("ano" if ch == "yes" else ("hod zadán" if ch == "roll" else "ne")), UISkin.TEXT_DIM)
+			if str(d.get("kind", "")) == "legendary":
+				return ""
+			return _b("  reakce: %s" % ("ne" if ["no", ""].has(ch) else ("hod zadán" if ch == "roll" else "ano")), UISkin.TEXT_DIM)
 		"dm_override":
 			var what := str(d.get("what", ""))
 			var who := name_of(cs, str(d.get("target_id", "")))
@@ -413,6 +417,8 @@ static func _prompt_kind(k: String) -> String:
 			return "Heroic Inspiration"
 		"dark_luck":
 			return "Dark One's Own Luck"
+		"legendary":
+			return "legendární akce"
 		"legendary_resistance":
 			return "Legendary Resistance"
 		"indomitable":

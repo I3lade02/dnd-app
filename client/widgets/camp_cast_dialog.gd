@@ -32,7 +32,7 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, people
 	d.ok_button_text = "Seslat"
 	d.cancel_button_text = "Zrušit"
 	me.list = ItemList.new()
-	me.list.custom_minimum_size = UITheme.fit(480, 210)
+	me.list.custom_minimum_size = Vector2(UITheme.fit(520).x - 40, UITheme.fit(480, 210).y)
 	for o in me.opts:
 		me.list.add_item("%s%s%s" % [str(o["name"]), "   (%d. kruh)" % int(o["level"]) if int(o["level"]) > 0 else "", "" if o["auto"] else "   ·"])
 	me.list.item_selected.connect(func(_i): me.refresh(true))
@@ -41,13 +41,13 @@ static func open(parent: Node, content: ContentDB, character: Dictionary, people
 	me.pick = OptionButton.new()
 	me.who_label = UITheme.label("", 14)
 	me.who = HFlowContainer.new()
-	me.who.custom_minimum_size = Vector2(UITheme.fit(480).x, 0)
+	me.who.custom_minimum_size = Vector2(UITheme.fit(520).x - 40, 0)
 	me.amount = SpinBox.new()
 	me.amount.prefix = "HP"
 	me.amount.min_value = 1
 	me.info = UITheme.label("", 13, UISkin.TEXT_DIM)
 	me.info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	me.info.custom_minimum_size = Vector2(UITheme.fit(480).x, 54)
+	me.info.custom_minimum_size = Vector2(UITheme.fit(520).x - 40, 54)
 	d.add_child(UITheme.vbox([me.list, me.info, me.way, me.pick, me.who_label, me.who, me.amount]))
 	d.set_meta("model", me)
 	d.confirmed.connect(func():

@@ -235,7 +235,12 @@ static func _fights(a: Dictionary, t: Dictionary, gen: Dictionary, diff: Diction
 			continue
 		var boss: bool = room["role"] == "goal"
 		var cat: String = str(diff["boss"]) if boss else str(diff["fights"][i % diff["fights"].size()])
-		var ids := group(t, int(bud[cat]), max_n, lvl, boss, db, rnd)
+		var pool := t
+		if boss:      # drak nebo obr 3×3 jen tam, kde se do síně vejde
+			var big := MapGen.spots(gen, int(room["room"]), [3], RandomNumberGenerator.new())[0] != null
+			pool = t.duplicate()
+			pool["bosses"] = t["bosses"].filter(func(m): return Creature.size_cells({"size": str(db.monster(m).get("size", "medium"))}) <= (3 if big else 2))
+		var ids := group(pool, int(bud[cat]), max_n, lvl, boss, db, rnd)
 		if ids.is_empty():
 			ids = [str(t["grunts"][0])]
 		if not boss:
@@ -295,10 +300,10 @@ static func _reward(a: Dictionary, db: ContentDB, rnd: RandomNumberGenerator) ->
 	var lvl := avg_level(a["levels"])
 	var k: float = {"easy": 0.8, "normal": 1.0, "hard": 1.3}[a["difficulty"]] * {"short": 0.7, "standard": 1.0, "long": 1.5}[a["length"]]
 	var gold := int(GOLD[mini(lvl, GOLD.size() - 1)] * a["levels"].size() * k * rnd.randf_range(0.8, 1.2) / 5.0) * 5
-	var items: Array = [{"item": "potion_of_healing" if lvl < 5 else "potion_of_greater_healing", "qty": rnd.randi_range(1, 2) + (1 if a["length"] == "long" else 0)}]
+	var items: Array = [{"item": "potion_of_healing" if lvl < 5 else ("potion_of_greater_healing" if lvl < 9 else "potion_of_superior_healing"), "qty": rnd.randi_range(1, 2) + (1 if a["length"] == "long" else 0)}]
 	var by := func(rarity: String) -> Array: return db.all("gear").filter(func(g): return str(g.get("rarity", "")) == rarity and g["id"] != "potion_of_poison" and not str(g["id"]).begins_with("potion_of_healing"))
 	if lvl >= 2 or a["length"] != "short":
-		items.append({"item": str(_pick(by.call("rare" if lvl >= 5 and rnd.randf() < 0.35 else "uncommon"), rnd)["id"]), "qty": 1})
+		items.append({"item": str(_pick(by.call("very_rare" if lvl >= 9 and rnd.randf() < 0.15 else ("rare" if lvl >= 5 and rnd.randf() < (0.35 if lvl < 8 else 0.6) else "uncommon")), rnd)["id"]), "qty": 1})
 	if a["length"] == "long" or (a["difficulty"] == "hard" and lvl >= 3):
 		items.append({"item": str(_pick(by.call("uncommon"), rnd)["id"]), "qty": 1})
 	a["reward"] = {"gold": maxi(10, gold), "items": items}

@@ -277,6 +277,8 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 	# Zvláštní akce a kouzla ze statblocku
 	var spl: Array = []
 	for sx in m.get("specials", []):
+		if bool(sx.get("legendary", false)):
+			continue      # jen jako legendární akce, ve svém tahu ji nenabízí
 		spl.append("%s:%s" % [mid, sx.get("id", "")])
 		if sx.has("recharge") or sx.has("uses"):
 			var n := int(sx.get("uses", 1))
@@ -293,10 +295,25 @@ func monster_to_creature(mid: String, cid: String, display_name: String = "", us
 			"attack": int(msc.get("attack", smod + int(c["pb"])))}
 		for s1 in msc.get("at_will", []):
 			spl.append(str(s1))
+		c["at_will"] = msc.get("at_will", []).duplicate()
+		c["cast_at"] = msc.get("cast_at", {}).duplicate()      # „level 4 version“: na jakém kruhu tvor kouzlo sesílá
+		c["quick"] = msc.get("quick", []).duplicate()      # kouzla, která umí bonusovou akcí
 		for s2 in msc.get("per_day", {}):
 			spl.append(str(s2))
 			c["free_casts"][str(s2)] = {"max": int(msc["per_day"][s2]), "current": int(msc["per_day"][s2])}
 	c["spells"] = spl
+	# Vlastnosti ze statblocku, které engine hlídá sám (viz monster_traits.gd a legendary.gd).
+	for tk in ["absorb", "hit_back", "stench", "end_aura", "gaze", "legendary"]:
+		if m.has(tk):
+			c[tk] = m[tk].duplicate(true)
+	if m.has("legendary"):
+		var ln := int(m["legendary"].get("uses", 3))
+		c["resources"]["legendary"] = {"max": ln, "current": ln, "name": "Legendární akce"}
+		tt.append({"id": "legendary", "name": "Legendární akce (%d za kolo)" % ln, "text": "Po tahu jiného tvora: " + "; ".join(m["legendary"].get("options", []).map(func(x): return "%s – %s" % [x.get("name", ""), x.get("text", "")]))})
+	for pk in m.get("pools", {}):      # zásoby, které hlídá engine (hlavy hydry)
+		c["resources"][str(pk)] = {"max": int(m["pools"][pk]["max"]), "current": int(m["pools"][pk]["max"]), "name": str(m["pools"][pk].get("name", pk))}
+	for sc0 in m.get("start_conditions", []):
+		c["conditions"].append({"id": str(sc0), "source": cid, "ends": {"type": "long"}, "tag": "innate"})
 	for t in m.get("traits", []):
 		tt.append(t)
 	c["traits_text"] = tt

@@ -185,7 +185,33 @@ static func flat_bonus(ctx: ResolutionContext, c: Dictionary, sp: Dictionary, dt
 	return v
 
 
-static func casting_time(sp: Dictionary, action: Dictionary) -> String:
+static func in_multi(sp: Dictionary, c: Dictionary) -> bool:
+	# Jde to použít místo jednoho útoku v Multiattacku (Shield Bash, Vampire Bite, drak a jeho Scorching Ray)?
+	return bool(sp.get("replaces_attack", false)) or (not sp.is_empty() and AttackAction.multi_caps(c).has(attack_key(sp)))
+
+
+static func needs_ok(sp: Dictionary, caster: Dictionary, t: Dictionary) -> bool:
+	# Cíl musí být v některém stavu (Trample jen na Prone, Bite jen na sevřeného); needs_mine = ten stav na něm drží sesilatel.
+	var need: Array = sp.get("target", {}).get("needs", [])
+	if need.is_empty():
+		return true
+	var mine := bool(sp["target"].get("needs_mine", false))
+	return need.any(func(x):
+		var e := Conditions.get_entry(t, str(x))
+		return not e.is_empty() and (not mine or str(e.get("source", "")) == str(caster.get("id", ""))))
+
+
+static func cast_level(c: Dictionary, sp: Dictionary, action: Dictionary) -> int:
+	# Kruh seslání: monstra mají u některých kouzel pevný vyšší kruh („level 4 version“).
+	var lvl := int(sp.get("level", 0))
+	if bool(action.get("free", false)) and c.get("cast_at", {}).has(str(sp.get("id", ""))):
+		return maxi(lvl, int(c["cast_at"][str(sp["id"])]))
+	return int(action.get("slot_level", lvl))
+
+
+static func casting_time(sp: Dictionary, action: Dictionary, caster: Dictionary = {}) -> String:
+	if (caster.get("quick", []) as Array).has(str(sp.get("id", ""))) and str(sp.get("casting_time", "")) == "action":
+		return "bonus"
 	if bool(action.get("intervention", false)):
 		return "action"
 	if bool(action.get("repeat", false)):
@@ -317,7 +343,7 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 	var mmb := _metamagic_block(actor, sp, action)
 	if mmb != "":
 		return mmb
-	var ct := casting_time(sp, action)
+	var ct := casting_time(sp, action, actor)
 	var on_turn: bool = state.acts_now(actor["id"])
 	if ct == "reaction":
 		return "Toto kouzlo se sesílá jako reakce (nabídne se samo)."
@@ -328,14 +354,14 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 			return "Nejsi na tahu."
 	elif ct == "bonus" and int(turn.get("bonus", 0)) <= 0:
 		return "Nemáš bonusovou akci."
-	elif ct == "action" and bool(sp.get("replaces_attack", false)):
+	elif ct == "action" and in_multi(sp, actor):
 		var why := AttackAction.main_attack_block(eng, state, actor, attack_key(sp))
 		if why != "":
 			return why
 	elif ct == "action" and int(turn.get("action", 0)) <= 0:
 		return "Nemáš akci."
 	var lvl := int(sp.get("level", 0))
-	var slot := int(action.get("slot_level", lvl))
+	var slot := cast_level(actor, sp, action)
 	var free := bool(action.get("free", false))
 	var rcost := str(sp.get("resource_cost", ""))
 	if rcost != "":
@@ -400,6 +426,8 @@ static func validate(eng, state: CombatState, actor: Dictionary, action: Diction
 					return "Cíl nesmí mít zbroj."
 				if allow == "other" and t["id"] == actor["id"]:
 					return "Cíl musí být jiný tvor."
+				if not needs_ok(sp, actor, t):
+					return "Cíl musí být: %s." % ", ".join((sp["target"]["needs"] as Array).map(func(x): return Conditions.label(str(x))))
 				var ctypes: Array = sp.get("target", {}).get("creature_types", [])
 				if not ctypes.is_empty() and not ctypes.has(str(t.get("creature_type", "humanoid"))):
 					return "Na %s to nefunguje." % t.get("name", "")
@@ -505,8 +533,22 @@ static func area_cells_for(state: CombatState, actor: Dictionary, sp: Dictionary
 	var from_self := str(t.get("origin", "self")) == "self"
 	# Fog Cloud: vyšší slot zvětší oblast.
 	var size := int(t.get("size_ft", 5)) + int(sp.get("upcast", {}).get("size_per_level", 0)) * maxi(0, slot - int(sp.get("level", 0)))
-	return state.grid().area_cells(str(t.get("shape", "sphere")), size, Creature.pos(actor),
-		TacticalGrid.v2i(point), from_self, int(t.get("width_ft", 5)))
+	var at := TacticalGrid.v2i(point)
+	var from := Creature.pos(actor)
+	var body: Array = Creature.footprint(actor)
+	if from_self and body.size() > 1:
+		if str(t.get("shape", "")) == "emanation":
+			# Aura velkého tvora se měří od okraje jeho prostoru, ne z levého horního rohu.
+			var all := {}
+			for b in body:
+				for x in state.grid().area_cells("emanation", size, b, b, true):
+					all[x] = true
+			return all.keys().filter(func(x): return not body.has(x))
+		for b in body:      # dech vychází z políčka nejblíž k cíli
+			if Vector2(b - at).length() < Vector2(from - at).length() - 0.01:
+				from = b
+		return state.grid().area_cells(str(t["shape"]), size, from, at, true, int(t.get("width_ft", 5))).filter(func(x): return not body.has(x))
+	return state.grid().area_cells(str(t.get("shape", "sphere")), size, from, at, from_self, int(t.get("width_ft", 5)))
 
 
 static func creatures_in_cells(state: CombatState, cells: Array, exclude: String = "") -> Array:
@@ -780,25 +822,28 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		if tr_to == "":
 			tr_to = str(transmute_options(spell_def(eng, sid))[0])
 	ctx.vars["transmute"] = {"spell_id": sid, "by": str(c["id"]), "type": tr_to} if tr_to != "" else {}
+	var paid := not bool(step.get("legendary", false))      # legendární akce už je zaplacená
 	ctx.vars["slot_of"] = [sid, int(rep.get("slot", 0)) if repeat else int(a.get("slot_level", 0))]
 	var sp := spell_for(eng, ctx, sid, c)
 	var cid: String = c["id"]
 	var lvl := int(sp.get("level", 0))
-	var slot := int(a.get("slot_level", lvl))
+	var slot := cast_level(c, sp, a)
 	if repeat:
 		slot = int(rep.get("slot", lvl))
 	if lvl == 0:
 		slot = 0
 	var on_turn: bool = state.acts_now(cid)
-	var ct := casting_time(sp, a)
+	var ct := casting_time(sp, a, c)
 	if mm != "":
 		eng.spend(state, ctx, cid, "res:sorcery_points", mm_cost(mm))
-	if not on_turn:
+	if not paid:
+		pass
+	elif not on_turn:
 		eng.spend(state, ctx, cid, "reaction")
 		eng.restore(state, ctx, cid, "ready_window", 0)
 	elif ct == "bonus":
 		eng.spend(state, ctx, cid, "bonus")
-	elif bool(sp.get("replaces_attack", false)):
+	elif in_multi(sp, c):
 		AttackAction.spend_main_attack(eng, state, ctx, c, attack_key(sp))
 	else:
 		eng.spend(state, ctx, cid, "action")
@@ -817,7 +862,7 @@ static func _cast(eng, state: CombatState, ctx: ResolutionContext, step: Diction
 		slot = 0
 	elif div:
 		eng.spend(state, ctx, cid, "res:divine_intervention")
-	elif lvl > 0 and not repeat:
+	elif lvl > 0 and not repeat and paid:
 		if bool(a.get("free", false)):
 			if free_source(c, sid) != "will":
 				eng.spend(state, ctx, cid, free_source(c, sid))
@@ -1024,12 +1069,19 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 				out.append({"op": "magic.dash", "cid": tid})
 			"end_concentration":
 				out.append({"op": "magic.end_conc", "target": tid, "spell_id": sid})
+			"immune_after":
+				out.append({"op": "effect.add", "target": tid, "kind": "special_immune", "fields": {"name": "", "spell_id": sid, "source_id": cid, "ends": {"type": "long"}}})
+			"pull":
+				out.append({"op": "move.forced", "cid": tid, "from": cid, "cells": int(int(e.get("distance_ft", 10)) / 5), "reason": sid, "toward": true})
 			"add_condition":
 				var extra := {}
+				for k0 in ["with", "ft", "start_damage"]:
+					if e.has(k0):
+						extra[k0] = e[k0]
 				if e.has("repeat_save"):
 					extra["repeat_save"] = {"ability": str(e["repeat_save"].get("ability", "wis")),
 						"dc": save_dc(sp, caster), "label": str(sp.get("name", sid))}
-					for k in ["on_fail", "once", "no_los"]:
+					for k in ["on_fail", "once", "no_los", "again"]:
 						if e["repeat_save"].has(k):
 							extra["repeat_save"][k] = e["repeat_save"][k]
 				if e.has("escape_dc"):
@@ -1046,7 +1098,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					ca["max_size"] = str(e["max_size"])
 				out.append(ca)
 			"hp_max_drain":
-				out.append({"op": "attack.hp_max_drain", "target": tid})
+				out.append({"op": "attack.hp_max_drain", "target": tid, "source": cid, "dtype": str(e.get("dtype", "")), "heal": bool(e.get("heal", false))})
 			"hp_max_bonus":
 				var lv := int(sp.get("level", 0))
 				var amount := int(e.get("value", 5)) + int(sp.get("upcast", {}).get("value_per_level", 0)) * maxi(0, slot - lv)
@@ -1085,6 +1137,8 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 					fields[k] = str(opt.get("id", "")) if str(e["fields"][k]) == "$option" else e["fields"][k]
 				if fields.has("dice") and ["aura_damage", "aura_strike"].has(stat):
 					fields["dice"] = scale_dice(str(fields["dice"]), sp, caster, slot)
+				elif bool(e.get("scale", false)):
+					fields["dice"] = scale_dice(str(fields.get("dice", "")), sp, caster, slot)
 				if stat == "start_turn_temp":
 					fields["value"] = maxi(1, spell_mod(caster))
 				if stat == "warding_bond":
@@ -1127,7 +1181,7 @@ static func effect_steps(eng, state: CombatState, ctx: ResolutionContext, sp: Di
 			"dominate":
 				out.append({"op": "effect.add", "target": tid, "kind": "dominated", "fields": {"name": sp.get("name", sid), "source_id": cid, "spell_id": sid,
 					"side": caster.get("side", ""), "controller": caster.get("controller", "dm"), "save_on_damage": {"ability": "wis", "dc": save_dc(sp, caster)},
-					"ends": {"type": "concentration", "of": cid}}})
+					"ends": convert_ends(eng, state, e.get("ends", {"type": "concentration"}), cid, tid)}})
 			"stabilize":
 				out.append({"op": "magic.stabilize", "target": tid})
 	return out
@@ -1244,6 +1298,8 @@ static func _save_target(eng, state: CombatState, ctx: ResolutionContext, step: 
 		return CONT
 	var sp := spell_for(eng, ctx, step["spell_id"], c)
 	var e: Dictionary = step["effect"]
+	if Creature.effects_of(t, "special_immune").any(func(x): return str(x.get("spell_id", "")) == str(sp.get("id", "")) and str(x.get("source_id", "")) == str(c.get("id", ""))):
+		return CONT      # jednou odolal (Horrific Visage, Moan), teď už se toho nebojí
 	if (e.get("not_species", []) as Array).has(str(t.get("species", ""))) or (e.has("not_immune") and Conditions.is_immune(t, str(e["not_immune"]))):
 		eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: na %s kouzlo nepůsobí." % [sp.get("name", ""), t.get("name", "")]})
 		return CONT

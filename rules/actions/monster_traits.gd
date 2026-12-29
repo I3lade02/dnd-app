@@ -60,37 +60,102 @@ static func stench_steps(state: CombatState, c: Dictionary) -> Array:
 	var out: Array = []
 	if not Creature.is_active(c) or Conditions.is_immune(c, "poisoned"):
 		return out
+	# Pole stench {dc, ft, repeat}: Hezrou má silnější smrad a úspěch před ním nechrání napořád.
 	for o in state.creatures():
-		if o["id"] == c["id"] or not Creature.has_feature(o, "stench") or not Creature.is_active(o) or state.gap_ft(o, c) > 5:
+		if o["id"] == c["id"] or not Creature.has_feature(o, "stench") or not Creature.is_active(o) or state.gap_ft(o, c) > int(o.get("stench", {}).get("ft", 5)):
 			continue
 		if Creature.effects_of(c, "stench_immune").any(func(e): return str(e.get("source_id", "")) == str(o["id"])):
 			continue
-		out.append({"op": "save.roll", "cid": c["id"], "ability": "con", "dc": 10, "source": o["id"], "label": "Stench", "vs_condition": "poisoned", "magic": false,
+		out.append({"op": "save.roll", "cid": c["id"], "ability": "con", "dc": int(o.get("stench", {}).get("dc", 10)), "source": o["id"], "label": "Stench", "vs_condition": "poisoned", "magic": false,
 			"on_fail": [{"op": "cond.add", "target": c["id"], "condition": "poisoned", "source": o["id"],
 				"ends": {"type": "start_of_turn", "of": c["id"], "at": int(c.get("turns_taken", 0)) + 1}}],
-			"on_success": [{"op": "effect.add", "target": c["id"], "kind": "stench_immune", "fields": {"name": "", "source_id": o["id"], "ends": {"type": "long"}}}]})
+			"on_success": [] if bool(o.get("stench", {}).get("repeat", false)) else [{"op": "effect.add", "target": c["id"], "kind": "stench_immune", "fields": {"name": "", "source_id": o["id"], "ends": {"type": "long"}}}]})
 	return out
+
+
+static func gaze_steps(eng, state: CombatState, ctx: ResolutionContext, c: Dictionary) -> Array:
+	# Unnerving Gaze (Chain Devil): reakcí na začátku tahu nepřítele do 30 stop, který ho vidí. Kdo odolá, má do zítřka klid.
+	var out: Array = []
+	if not Creature.is_active(c):
+		return out
+	for o in state.enemies_of(c):
+		var g: Dictionary = o.get("gaze", {})
+		if g.is_empty() or not Creature.is_active(o) or not Creature.has_reaction(o) or state.gap_ft(o, c) > int(g.get("ft", 30)) \
+				or not state.can_see(o, c) or not state.can_see(c, o) or Conditions.is_immune(c, str(g["condition"])) \
+				or Creature.effects_of(c, "gaze_immune").any(func(e): return str(e.get("source_id", "")) == str(o["id"])):
+			continue
+		eng.spend(state, ctx, o["id"], "reaction")
+		out.append({"op": "save.roll", "cid": c["id"], "ability": str(g.get("ability", "wis")), "dc": int(g.get("dc", 10)), "source": o["id"], "label": str(g.get("name", "")),
+			"vs_condition": str(g["condition"]), "magic": false,
+			"on_fail": [{"op": "cond.add", "target": c["id"], "condition": str(g["condition"]), "source": o["id"], "ends": eng.ends_end_this(state, c["id"])}],
+			"on_success": [{"op": "effect.add", "target": c["id"], "kind": "gaze_immune", "fields": {"name": "", "source_id": o["id"], "ends": {"type": "long"}}}]})
+	return out
+
+
+# --- Hydra ------------------------------------------------------------------------------------
+
+static func lose_head(eng, state: CombatState, ctx: ResolutionContext, cid: String, dealt: int, types: Array) -> void:
+	# 25 a víc zranění za jeden tah = jedna hlava dolů. Oheň zabrání dorůstání do konce jejího dalšího tahu.
+	var c := state.creature(cid)
+	if types.has("fire") and not Creature.has_effect(c, "heads_burned"):
+		eng.add_effect(state, ctx, cid, "heads_burned", {"name": "Vypálené pahýly", "source_id": cid,
+			"ends": eng.ends_end_this(state, cid) if state.current_id() == cid else eng.ends_end_next(state, cid)})
+	var sum := int(eng.flag_value(state, cid, "head_dmg", 0)) + dealt
+	eng.set_flag(state, ctx, cid, "head_dmg", sum)
+	if sum < 25 or eng.flag(state, cid, "head_lost"):
+		return
+	eng.set_flag(state, ctx, cid, "head_lost")
+	eng.spend(state, ctx, cid, "res:heads")
+	eng.add_effect(state, ctx, cid, "head_lost", {"name": "Useknutá hlava", "source_id": cid, "ends": {"type": "long"}})
+	var left := int(state.creature(cid)["resources"]["heads"]["current"])
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s přichází o hlavu! Zbývá %d." % [c.get("name", ""), left]})
+	if left <= 0 and not Creature.is_dead(state.creature(cid)):
+		eng.die(state, ctx, cid, "heads")
+
+
+static func regrow_heads(eng, state: CombatState, ctx: ResolutionContext, cid: String) -> void:
+	# Konec tahu: za každou hlavu ztracenou od minula narostou dvě a +20 HP. Vypálené pahýly nedorostou.
+	var c := state.creature(cid)
+	var lost := Creature.effects_of(c, "head_lost")
+	if lost.is_empty():
+		return
+	for e in lost.duplicate():
+		eng.remove_effect(state, ctx, cid, int(e["eid"]), "end")
+	if Creature.has_effect(c, "heads_burned"):
+		eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: vypálené hlavy nedorostly." % c.get("name", "")})
+		return
+	var n := int(c["resources"]["heads"]["current"]) + 2 * lost.size()
+	eng.restore(state, ctx, cid, "res:heads", n)
+	eng.emit(state, ctx, EventTypes.NOTE, {"text": "%s: místo useknuté hlavy narostly dvě! Má jich %d." % [c.get("name", ""), n]})
+	ctx.push_front([{"op": "heal.apply", "target": cid, "amount": 20, "source": cid, "reason": "regeneration"}])
 
 
 # --- Oheň -------------------------------------------------------------------------------------
 
 static func _fire_aura(eng, state: CombatState, ctx: ResolutionContext, step: Dictionary) -> int:
 	# Na konci tahu: každý do 10 stop 1d10 ohněm (jeden hod pro všechny) a začne hořet.
+	# Pole end_aura {name, dice, type, ft, foes} = jiná aura (Salamander jen na nepřátele, Remorhaz na všechny), bez hoření.
 	var c := state.creature(str(step["cid"]))
 	if not Creature.is_active(c):
 		return CONT
-	var near: Array = state.creatures().filter(func(o): return o["id"] != c["id"] and not Creature.is_dead(o) and state.gap_ft(c, o) <= 10)
+	var own: Dictionary = c.get("end_aura", {})
+	var expr := str(own.get("dice", "1d10"))
+	var label := str(own.get("name", "Fire Aura"))
+	var near: Array = state.creatures().filter(func(o): return o["id"] != c["id"] and not Creature.is_dead(o) and state.gap_ft(c, o) <= int(own.get("ft", 10)) \
+		and (not bool(own.get("foes", false)) or Creature.is_hostile(c, o)))
 	if near.is_empty():
 		return CONT
-	var res = eng.roll_cached(state, ctx, step, "r", c["id"], [10], "Fire Aura")
+	var res = eng.roll_cached(state, ctx, step, "r", c["id"], Dice.sides_list(expr), label)
 	if res == null:
 		return PAUSE
-	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "damage", "dice": "1d10", "results": res, "modifier": 0,
-		"total": int(res[0]), "label": "Fire Aura"})
+	var total := Dice.sum_with_signs(expr, res)
+	eng.emit_roll(state, ctx, step, "r", {"roller_id": c["id"], "kind": "damage", "dice": expr, "results": res, "modifier": 0,
+		"total": total, "label": label})
 	var next: Array = []
 	for o in near:
-		next.append({"op": "dmg.apply", "target": o["id"], "source": c["id"], "parts": [{"amount": int(res[0]), "type": "fire"}], "crit": false})
-		next.append({"op": "mon.ignite", "target": o["id"], "source": c["id"]})
+		next.append({"op": "dmg.apply", "target": o["id"], "source": c["id"], "parts": [{"amount": total, "type": str(own.get("type", "fire"))}], "crit": false})
+		if own.is_empty():
+			next.append({"op": "mon.ignite", "target": o["id"], "source": c["id"]})
 	ctx.push_front(next)
 	return CONT
 

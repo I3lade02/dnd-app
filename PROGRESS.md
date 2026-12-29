@@ -280,6 +280,23 @@ Poslední aktualizace: 2026-12-29
 - Setkání s nepřáteli jde jedním tlačítkem proměnit v namalovanou mapu a připravený souboj (`client/ambush_gen.gd`).
 - Ověřeno: `tests/test_travel.gd`, zátěžové testy soubojů i serveru, obrazovky na počítači i v rozměru telefonu.
 
+## Etapa 5 – úrovně 6–10 a silnější monstra (29. 12. 2026) – větev `etapa-5-urovne`
+
+- **Všech 12 povolání do 10. úrovně** včetně podtříd: opakované zvýšení vlastností, Magical Secrets a Magical Discoveries, aury paladina,
+  Brutal Strike, Tactical Master, Indomitable, Evasion, Countercharm, Reliable Talent, Sorcery Incarnate, Divine Intervention a další.
+  Dialog postupu nabízí všechny nové volby.
+- **Všech 72 kouzel 4. a 5. kruhu** ze SRD a doplněný Acid Arrow (2. kruh, chyběl): přivolaní tvorové, Polymorph, Dominate, Banishment,
+  kouzelné zdi, opožděné zranění, Death Ward… Co nejde odehrát na mapě, má popis pro DM.
+- **Heroic Inspiration** jde konečně použít: nabídne se po minutém útoku a po nepovedené záchraně.
+- **85 monster CR 4–17** (`data/srd/monsters.json`): draci mladí i dospělí, obři, démoni a ďáblové, golemové, upír, medúza, hydra, aboleth…
+  Hlídá se zkamenění, svázaná sevření (Constrict, Engulf), kousnutí upíra, hlavy hydry, vstřebávání živlů, kouzla na vyšším kruhu.
+- **Legendární akce** (`rules/actions/legendary.gd`): po tahu jiného tvora se appka DM zeptá, co drak udělá; s autopilotem odpoví sama.
+  Legendary Resistance se nabídne po nepovedené záchraně.
+- Výpravy, setkání na cestách i kořist počítají s úrovněmi do 10; „Přidat monstrum“ v souboji má hledání.
+- Portréty nových monster jsou odvozené z těch hotových (`tools/derive_portraits.py`); deset jich zatím má jen iniciály.
+- Ověřeno: `tests/test_levels_6_10.gd`, `test_spells_4_5.gd`, `test_strong_monsters.gd`, zátěžové testy soubojů i serveru,
+  obrazovky `tools/ui_high_levels.gd` na počítači i v rozměru telefonu.
+
 ## Známé chyby a omezení
 
 - Okna `run_local.sh` se rozmisťují podle obrazovky, na které se otevřou; na hodně malém displeji bude písmo menší

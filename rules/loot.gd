@@ -4,7 +4,8 @@ class_name Loot
 extends RefCounted
 
 # Průměr zlaťáků na nepřítele podle CR (vlastní tabulka; kdo nemá kapsy, nemá peníze).
-const COINS := {"0": 0.1, "1/8": 0.6, "1/4": 1.5, "1/2": 3.0, "1": 7.0, "2": 14.0, "3": 25.0, "4": 38.0, "5": 80.0, "6": 110.0, "7": 140.0, "8": 180.0, "9": 230.0, "10": 300.0}
+const COINS := {"0": 0.1, "1/8": 0.6, "1/4": 1.5, "1/2": 3.0, "1": 7.0, "2": 14.0, "3": 25.0, "4": 38.0, "5": 80.0, "6": 110.0, "7": 140.0, "8": 180.0, "9": 230.0, "10": 300.0,
+	"11": 400.0, "12": 500.0, "13": 650.0, "14": 800.0, "15": 1000.0, "16": 1250.0, "17": 1500.0}
 const RICH := ["humanoid", "giant", "fey", "dragon", "fiend", "undead", "celestial"]      # druhy, které něco vlastní
 const ARMED := ["humanoid", "giant", "fey", "undead", "fiend"]
 const SALVAGE := 0.35      # šance, že je kus výbavy ještě k něčemu
@@ -40,7 +41,7 @@ static func from_monsters(defs: Array, db, rnd: RandomNumberGenerator) -> Dictio
 		if RICH.has(kind):
 			owners += 1
 			top = maxf(top, cr)
-			cp += Money.from_gp(float(COINS.get(str(m.get("cr", "0")), 300.0)) * rnd.randf_range(0.4, 1.6))
+			cp += Money.from_gp(float(COINS.get(str(m.get("cr", "0")), 1500.0)) * rnd.randf_range(0.4, 1.6))
 		if ARMED.has(kind):
 			for id in gear_of(m, db):
 				if rnd.randf() < SALVAGE:
@@ -51,7 +52,7 @@ static func from_monsters(defs: Array, db, rnd: RandomNumberGenerator) -> Dictio
 				var v := pick_valuable(tier(top), rnd)
 				items = Items.add(items, valuable(v[0], v[1]), 1)
 		if rnd.randf() < clampf(xp / 2500.0, 0.05, 0.6):
-			items = Items.add(items, "potion_of_healing", 1)
+			items = Items.add(items, "potion_of_healing" if top < 5.0 else ("potion_of_greater_healing" if top < 10.0 else "potion_of_superior_healing"), 1)
 	return {"cp": cp, "items": items}
 
 

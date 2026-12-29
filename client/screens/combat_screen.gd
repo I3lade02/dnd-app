@@ -1013,23 +1013,36 @@ func _menu_conditions(cid: String) -> void:
 
 
 func _menu_add_monster() -> void:
-	var m := PopupMenu.new()
-	var mons: Array = eng.content.all("monsters")
-	for i in mons.size():
-		m.add_item("%s (CR %s)" % [str(mons[i].get("name", "")), str(mons[i].get("cr", ""))], i)
-	m.add_separator()
-	m.add_check_item("přidat skrytě", 999)
-	var hidden := {"v": false}
-	m.hide_on_checkable_item_selection = false
-	m.id_pressed.connect(func(id):
-		if id == 999:
-			hidden["v"] = not hidden["v"]
-			m.set_item_checked(m.get_item_index(999), hidden["v"])
-			return
-		_set_mode("dm_place", {"monster_id": mons[id]["id"], "name": mons[id].get("name", ""), "hidden": hidden["v"]})
-		m.queue_free())
-	add_child(m)
-	m.popup(Rect2i(get_global_mouse_position(), Vector2i(10, 10)))
+	# Monster je přes dvě stě: seznam s hledáním podle názvu, druhu nebo CR („cr 5“).
+	var find := UITheme.line_edit("hledat: název, druh nebo cr 5")
+	find.clear_button_enabled = true
+	var list := ItemList.new()
+	list.custom_minimum_size = Vector2(0, minf(420.0, UITheme.screen_size().y - 260.0))
+	var hidden := CheckBox.new()
+	hidden.text = "přidat skrytě"
+	var mons: Array = eng.content.all("monsters").filter(func(x): return not bool(x.get("summon", false)))
+	mons.sort_custom(func(a, b): return [Ability.cr_value(a.get("cr", "0")), str(a.get("name", ""))] < [Ability.cr_value(b.get("cr", "0")), str(b.get("name", ""))])
+	var fill := func(q: String) -> void:
+		list.clear()
+		q = q.strip_edges().to_lower()
+		for x in mons:
+			if q == "" or (q.begins_with("cr ") and str(x.get("cr", "")) == q.substr(3).strip_edges()) or str(x.get("name", "")).to_lower().contains(q) or str(x.get("type", "")).to_lower().contains(q):
+				var k := list.add_item("%s   CR %s, %s" % [str(x.get("name", "")), str(x.get("cr", "")), str(x.get("type", ""))])
+				list.set_item_metadata(k, x["id"])
+		if list.item_count > 0:
+			list.select(0)
+	find.text_changed.connect(fill)
+	fill.call("")
+	var place := func() -> void:
+		if not list.get_selected_items().is_empty():
+			var id := str(list.get_item_metadata(list.get_selected_items()[0]))
+			_set_mode("dm_place", {"monster_id": id, "name": str(eng.content.monster(id).get("name", id)), "hidden": hidden.button_pressed})
+	_dialog("Přidat monstrum", UITheme.vbox([find, list, hidden]), "Umístit na mapu", place)
+	var dlg := list.get_window() as ConfirmationDialog
+	list.item_activated.connect(func(_i):
+		place.call()
+		dlg.queue_free())
+	find.call_deferred("grab_focus")
 
 
 func _dlg_hidden_roll() -> void:

@@ -34,6 +34,12 @@ a zveřejni, hráči si věci rozeberou sami a peníze se rozdělí rovným díl
 **Nový obchod**: vyber druh (kovář, kupec, alchymista, magie, chrám) a velikost místa, zboží a ceny se doplní podle SRD. Dokud ho neotevřeš,
 hráči o něm nevědí. V otevřeném nakupují i prodávají za svoje postavy sami.
 
+## Úrovně a monstra
+
+Postavy jdou od 1. do 10. úrovně, kouzla do 5. kruhu, monstra do CR 17. Na další úroveň postoupí hráč sám, jakmile má dost XP
+(DM je rozdává na záložce Postavy), nebo ji DM přidá kdykoli. Draci, upír, aboleth a jednorožec mají **legendární akce**: po tahu někoho jiného vyskočí DM okno
+s nabídkou, „Ne“ si akci nechá na později.
+
 ## Monstra na autopilota
 
 V souboji má DM dole **Zahraj za mě**: appka dohraje tah monstra, které je na tahu. V nabídce **Autopilot** zapneš, která monstra hraje sama
@@ -89,7 +95,7 @@ scripts/test.sh --no-integration # jen jednotkové
 ```
 
 UI testy s okny a screenshoty: `tools/ui_shots.gd` (lokální režim), `tools/ui_bot.gd` (DM/hráč přes server),
-`tools/ui_classes.gd` (povolání), `tools/ui_light.gd` (osvětlení), `tools/ui_zones.gd` (oblasti kouzel), `tools/ui_handout.gd` (handouty), `tools/ui_items.gd` (vybavení), `tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
+`tools/ui_classes.gd` (povolání), `tools/ui_high_levels.gd` (úrovně 6–10, draci), `tools/ui_light.gd` (osvětlení), `tools/ui_zones.gd` (oblasti kouzel), `tools/ui_handout.gd` (handouty), `tools/ui_items.gd` (vybavení), `tools/web_check.py` (webový build v headless Chrome). Viz PROGRESS.md.
 
 ## Struktura
 

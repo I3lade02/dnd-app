@@ -157,7 +157,7 @@ static func apply(state: CombatState, ev: Dictionary) -> void:
 				entry["level"] = int(d.get("level", 1))
 			if d.has("tag"):
 				entry["tag"] = d["tag"]
-			for k in ["repeat_save", "escape_dc", "ends_on_damage"]:
+			for k in ["repeat_save", "escape_dc", "ends_on_damage", "with", "ft", "start_damage"]:
 				if d.has(k):
 					entry[k] = d[k]
 			conds.append(entry)

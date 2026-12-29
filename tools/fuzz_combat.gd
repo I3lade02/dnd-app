@@ -16,6 +16,7 @@ var db: ContentDB
 var problems := {}          # text -> [počet, první kontext]
 var stats := {"akcí": 0, "odmítnuto": 0, "kol": 0, "dohráno": 0}
 var used := {}              # co všechno se opravdu provedlo
+var last_events: Array = []      # s --verbose se vypíšou u prvního výskytu problému
 var verbose := false
 var autopilot := false      # nepřátele v tomhle souboji hraje Autopilot
 var auto_all := false       # --auto: hraje úplně všechny
@@ -77,6 +78,9 @@ func _some(pool: Array, n: int) -> Array:
 func _problem(text: String, ctx: String) -> void:
 	if not problems.has(text):
 		problems[text] = [0, ctx]
+		if verbose:
+			for e in last_events:
+				print("      ", str(e.get("type", "")), " ", str(e.get("data", {})).left(260))
 	problems[text][0] += 1
 
 
@@ -251,6 +255,7 @@ func _combat(seed_v: int, rounds: int) -> void:
 				var evs4 := _finish(eng, st, r, dice)
 				log.append_array(evs4)
 				stats["akcí"] += 1
+				last_events = evs4
 				_check(st, seed_v, what, evs4.size())
 				c = st.creature(cid)
 				if _t == 13:
@@ -286,6 +291,7 @@ func _combat(seed_v: int, rounds: int) -> void:
 			if a.has("metamagic") or a.has("empowered"):
 				used["mm:%s%s" % [a.get("metamagic", ""), "+empowered" if a.has("empowered") else ""]] = true
 			used[str(a["type"]) + ":" + str(a.get("spell_id", a.get("attack_id", a.get("form", ""))))] = true
+			last_events = evs
 			_check(st, seed_v, what, evs.size())
 			acted += 1
 			c = st.creature(cid)
@@ -296,6 +302,7 @@ func _combat(seed_v: int, rounds: int) -> void:
 			r = eng.resolve(st, cid, {"type": "end_turn"}, dice)
 			var evs2 := _finish(eng, st, r, dice)
 			log.append_array(evs2)
+			last_events = evs2
 			_check(st, seed_v, what, evs2.size())
 			if st.is_active() and st.current_id() == cid and st.data["creatures"].size() > 1 and evs2.filter(func(e): return e["type"] == EventTypes.TURN_STARTED).is_empty():
 				_problem("tah se neposunul", "seed %d %s" % [seed_v, what])
@@ -421,7 +428,7 @@ func _check(st: CombatState, seed_v: int, what: String, n_events: int) -> void:
 				_problem("rozbité spojení jezdce a oře", ctx + " – " + nm)
 		if c.has("rider") and str(st.creature(str(c["rider"])).get("mount", "")) != str(c["id"]):
 			_problem("oř s jezdcem, který na něm nesedí", ctx + " – " + nm)
-		if Creature.is_dead(c) or c.has("mount"):
+		if not Creature.blocks_space(c):
 			continue
 		for cell in Creature.footprint(c):
 			if not g.in_bounds(cell):

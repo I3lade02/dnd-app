@@ -338,7 +338,7 @@ func rebuild() -> void:
 			if sp.has("resource_cost"):
 				var rc: Dictionary = c.get("resources", {}).get(str(sp["resource_cost"]), {})
 				tag = " [%d/%d]" % [int(rc.get("current", 0)), int(rc.get("max", 0))]
-			if MagicAction.casting_time(sp, act2) == "bonus":
+			if MagicAction.casting_time(sp, act2, c) == "bonus":
 				tag += " (B)"
 			var rep := MagicAction.repeat_effect(c, sid)
 			if not rep.is_empty():
@@ -346,8 +346,10 @@ func rebuild() -> void:
 				var rr := _spell_reason(st, ra, mode)
 				g2.add_child(_btn("%s: %s%s" % [nm, "přesunout" if str(sp["repeat"].get("when", "")) == "mark_down" else "znovu",
 					" (B)" if str(sp["repeat"].get("cast", "")) == "bonus" else ""], rr, func(): begin_spell.emit(sid, int(rep.get("slot", 0)), false, true), "Kouzlo běží – další použití nestojí slot"))
-			g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false, false), _spell_tip(sp)))
 			var fsrc := MagicAction.free_source(c, sid)
+			var no_slots: bool = c.get("slots", {}).values().all(func(x): return int(x.get("max", 0)) <= 0)
+			if lvl == 0 or fsrc == "" or not no_slots:      # monstra sloty nemají, stačí jim tlačítko „zdarma“
+				g2.add_child(_btn(nm + tag, reason2, func(): begin_spell.emit(sid, slot if lvl > 0 else 0, false, false), _spell_tip(sp)))
 			if lvl > 0 and fsrc != "":
 				var act3 := act2.duplicate()
 				act3["free"] = true
@@ -358,7 +360,9 @@ func rebuild() -> void:
 					r3 = _valid(st, act3)
 					if r3 != "":
 						r3 = first_reason(st, act3, "targets")
-				g2.add_child(_btn(nm + " (zdarma%s)" % ("" if fsrc == "will" else " %d×" % RulesEngine.resource_value(c, fsrc)), r3, func(): begin_spell.emit(sid, lvl, true, false), "Seslání bez slotu"))
+				var at := MagicAction.cast_level(c, sp, act3)
+				g2.add_child(_btn(nm + " (zdarma%s%s)%s" % ["" if fsrc == "will" else " %d×" % RulesEngine.resource_value(c, fsrc), ", %d. kruh" % at if at > lvl else "", " (B)" if MagicAction.casting_time(sp, act3, c) == "bonus" else ""], r3,
+					func(): begin_spell.emit(sid, at, true, false), "Seslání bez slotu"))
 	# Akce
 	_section("Akce")
 	var g3 := _grid()
@@ -502,7 +506,7 @@ func _items(st: CombatState, c: Dictionary, ids: Array) -> void:
 			me["targets"] = [actor_id]
 			if _valid(st, me) == "":
 				why = ""
-		g.add_child(_btn("%s ×%d%s" % [str(sp["name"]), int(c["resources"][sid]["current"]), " (B)" if MagicAction.casting_time(sp, act) == "bonus" else ""], why,
+		g.add_child(_btn("%s ×%d%s" % [str(sp["name"]), int(c["resources"][sid]["current"]), " (B)" if MagicAction.casting_time(sp, act, c) == "bonus" else ""], why,
 			func(): begin_spell.emit(sid, int(sp.get("level", 0)), false, false), _spell_tip(sp)))
 
 
